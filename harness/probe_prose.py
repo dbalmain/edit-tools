@@ -5,7 +5,7 @@
 # ///
 """The three things the A2.2 prose projection has to be true for.
 
-    ./harness/probe_prose.py [--quiet]
+    ./harness/probe_prose.py [--quiet | --comments-only]
 
 `harness/prose.py` admits a paragraph by a whitelist, and the argument for each
 admitted character is written there. This is the evidence for that argument.
@@ -32,7 +32,10 @@ is attached to the atom on its content side.
 
 Under A1 this check demanded no named node at all. A2.1 admitted three whole;
 A2.2 additionally descends through `emphasis` and `strong_emphasis`, including
-nested combinations. `image`, `shortcut_link` and `full_reference_link` still
+nested combinations. Complete HTML comments now join the protected-whole
+subset; other `html_tag` ranges stay refused. The comment controls also test
+directional gap protection and continuation ownership through the real gate 3.
+`image`, `shortcut_link` and `full_reference_link` still
 occur and must still refuse. The partition checks are what a block reparse
 cannot do: the block grammar sees a paragraph's interior as one opaque node.
 
@@ -116,6 +119,7 @@ import tree_sitter as ts
 import tree_sitter_markdown as tsmd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gate3  # noqa: E402
 import gen_trees  # noqa: E402
 import manifest as mf  # noqa: E402
 import prose  # noqa: E402
@@ -312,7 +316,8 @@ def phase_a_inline(inline_parser, docs) -> int:
     reparses the run's own bytes and asserts two things the projection claims.
 
     **Every named node is admitted.** Protected-whole constructs stop the walk;
-    emphasis and strong recurse, and every other named node still refuses.
+    complete HTML comments stop it too, emphasis and strong recurse, and
+    every other named node still refuses.
 
     **Every admitted construct lies wholly inside one atom.** This is the
     "protected whole" claim stated as a property of the emitted partition, and
@@ -349,7 +354,13 @@ def phase_a_inline(inline_parser, docs) -> int:
             def check(child, in_emphasis=False):
                 first = start + child.start_byte
                 last = start + child.end_byte
-                if child.type in prose.CONSTRUCTS:
+                comment = (
+                    child.type == "html_tag"
+                    and child.children
+                    and child.children[0].type == "<!--"
+                    and child.children[-1].type == "-->"
+                )
+                if child.type in prose.CONSTRUCTS or comment:
                     if inside_atom(first, last) is None:
                         raise Failed(
                             f"{path}: a {child.type} at {first}..{last} is split "
@@ -566,9 +577,124 @@ def phase_c(parser, inline_parser, packages: Path, docs) -> int:
     return checked
 
 
-def main(quiet: bool = False) -> int:
+def phase_comments(parser, inline_parser) -> int:
+    """Real-parser controls for admission, directional gaps and owned prefixes.
+
+    Expected output discriminates against a break before the comment, freezing
+    its following gap, refusing it outright, admitting all HTML, or splitting
+    a comment at an owned continuation. No test-only projection is built here.
+    """
+    cases = (
+        (
+            "optimal fill must not break before a comment",
+            "alpha <!-- beta gamma --> delta epsilon\n",
+            20,
+            "alpha <!-- beta gamma -->\ndelta epsilon\n",
+            "eligible",
+        ),
+        (
+            "blockquotes@80 joins words after the comment",
+            "> outer quote <!-- trailing on the first quoted line -->\n> still outer\n",
+            80,
+            "> outer quote <!-- trailing on the first quoted line --> still outer\n",
+            "eligible",
+        ),
+        (
+            "inline span remains refused",
+            "alpha <span>x</span> beta gamma delta\n",
+            20,
+            "alpha <span>x</span> beta gamma delta\n",
+            "inline construct",
+        ),
+        (
+            "comment straddles a quoted continuation as one truthful atom",
+            "> a <!-- b\n> c --> d\n",
+            8,
+            "> a <!-- b\n> c -->\n> d\n",
+            "eligible",
+        ),
+        (
+            "a U+FEFF before the opener keeps the atom a non-comment in both runtimes",
+            "alpha \ufeff<!-- beta --> delta epsilon\n",
+            12,
+            "alpha\n\ufeff<!-- beta -->\ndelta\nepsilon\n",
+            "eligible",
+        ),
+    )
+    manifest = markdown_manifest()
+    path = ADMITTED
+    docs = []
+    for name, text, _, _, verdict in cases:
+        source = text.encode()
+        doc = parse(parser, source, path, inline_parser)
+        if doc is None:
+            raise Failed(f"{name}: input does not parse")
+        reasons = [why for _, why in prose.reasons(doc)]
+        if reasons != [verdict]:
+            raise Failed(f"{name}: paragraph verdicts {reasons}, want {[verdict]}")
+        docs.append((path, source, prose.project(doc)))
+    # Both real producers must emit the same complete document and verdict.
+    phase_b(parser, inline_parser, docs)
+
+    original = "Paragraph with an <!-- inline html comment --> in the middle of the text.\n"
+    reference = "Paragraph with an\n<!-- inline html comment --> in the\nmiddle of the text.\n"
+    root = parser.parse(reference.encode()).root_node
+    blocks = root.named_children[0].named_children
+    if [node.type for node in blocks] != ["paragraph", "html_block", "paragraph"]:
+        raise Failed(f"comment reference reparse changed: {root}")
+    if blocks[1].text != b"<!-- inline html comment --> in the\n":
+        raise Failed("comment reference no longer swallows the trailing words")
+    if gate3.signature(original, manifest, parser) == gate3.signature(reference, manifest, parser):
+        raise Failed("gate 3 accepts comment reclassification as harmless reflow")
+
+    with tempfile.TemporaryDirectory(prefix="prose-comments-") as tmp:
+        tree_path = Path(tmp) / "doc.tree.json"
+        for (name, text, width, expected, _), (_, _, doc) in zip(cases, docs, strict=True):
+            for exe in ("fmt-rust", "fmt-js"):
+                tree_path.write_text(json.dumps(doc), encoding="utf-8")
+                output = subprocess.run(
+                    [str(ROOT / exe), str(tree_path), str(width)],
+                    capture_output=True, text=True, timeout=120,
+                )
+                if output.returncode:
+                    raise Failed(f"{name}: {exe} refused: {output.stderr.strip()}")
+                if gate3.signature(text, manifest, parser) != gate3.signature(output.stdout, manifest, parser):
+                    raise Failed(f"{name}: {exe} output fails gate 3")
+                if output.stdout != expected:
+                    raise Failed(f"{name}: {exe} emitted {output.stdout!r}, want {expected!r}")
+                again = parse(parser, output.stdout.encode(), path, inline_parser)
+                if again is None:
+                    raise Failed(f"{name}: {exe} output does not parse")
+                tree_path.write_text(json.dumps(prose.project(again)), encoding="utf-8")
+                second = subprocess.run(
+                    [str(ROOT / exe), str(tree_path), str(width)],
+                    capture_output=True, text=True, timeout=120,
+                )
+                if second.returncode or second.stdout != expected:
+                    raise Failed(f"{name}: {exe} is not idempotent: {second.stderr.strip()}")
+    # A continuation is source syntax inside this atom, never a fill gap.
+    by_name = {case[0]: doc for case, doc in zip(cases, docs)}
+    _, source, straddling = by_name["comment straddles a quoted continuation as one truthful atom"]
+    if [text for _, _, text in atoms(straddling)] != ["a <!-- b\nc -->", "d"]:
+        raise Failed("straddling comment is not one logical atom")
+    atom = runs(straddling)[0]["children"][0]
+    if [part["type"] for part in atom["children"]] != [
+        prose.SEGMENT, prose.CONTINUATION, prose.SEGMENT
+    ]:
+        raise Failed("straddling comment lost its owned continuation")
+    for part in atom["children"]:
+        if part["text"].encode() != source[part["start"] : part["end"]]:
+            raise Failed("straddling comment has an untruthful source leaf")
+    return len(cases)
+
+
+def main(quiet: bool = False, comments_only: bool = False) -> int:
     parser = ts.Parser(ts.Language(tsmd.language()))
     inline_parser = ts.Parser(ts.Language(tsmd.inline_language()))
+    comments = phase_comments(parser, inline_parser)
+    if comments_only:
+        print(f"prose projection: {comments} inline-comment controls held")
+        return 0
     docs = []
     skipped = 0
     for path in markdown_files():
@@ -650,7 +776,8 @@ def main(quiet: bool = False) -> int:
             f"{reflows} reflow-reparse checks, "
             f"{inlines} inline-oracle checks, "
             f"{projections} producer paragraph verdicts, "
-            f"{formats} runtime/idempotence checks; {control}; "
+            f"{formats} runtime/idempotence checks, "
+            f"{comments} inline-comment controls; {control}; "
             f"{REFUSED.name} still refuses every paragraph and "
             f"{ADMITTED.name} still admits every paragraph"
         )
@@ -659,7 +786,7 @@ def main(quiet: bool = False) -> int:
 
 if __name__ == "__main__":
     try:
-        raise SystemExit(main("--quiet" in sys.argv[1:]))
+        raise SystemExit(main("--quiet" in sys.argv[1:], "--comments-only" in sys.argv[1:]))
     except Failed as exc:
         print(f"FAIL prose projection: {exc}", file=sys.stderr)
         raise SystemExit(1) from None

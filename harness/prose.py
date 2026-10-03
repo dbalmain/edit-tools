@@ -23,12 +23,17 @@ character can begin an inline construct whose meaning a gap flip could change**.
 A2.0 built a secondary inline CST beside the block tree. A2.1 reads it, and
 that changes the shape of the answer in two places:
 
-- **`code_span`, `inline_link` and `uri_autolink` are admitted, each protected
-  whole.** The construct's whole source range lands inside one atom, so no gap
-  inside it is ever layout and its interior bytes are emitted verbatim. A double
-  space inside a code span is therefore not a "whitespace run", and a `~` inside
-  one is not a refused byte -- neither ever becomes a gap. Every other named
-  node the inline grammar produces still refuses the paragraph.
+- **`code_span`, `inline_link`, `uri_autolink` and complete HTML comments
+  are admitted, each protected whole.** The construct's whole source range
+  lands inside one atom, so no gap inside it is ever layout and its interior
+  bytes are emitted verbatim. A double space inside a code span is therefore not
+  a "whitespace run", and a `~` inside one is not a refused byte -- neither ever
+  becomes a gap. Every other named node the inline grammar produces still
+  refuses the paragraph, except the emphasis shapes described below. Comments
+  share the `html_tag` kind with raw tags, so only complete `<!--…-->` ranges
+  qualify. Their preceding gap stays exact: a line-start comment would interrupt
+  the paragraph as an HTML block. Their following gap remains layout; a comment
+  ending a line opens no block.
 - **Block safety moved from `refusal()` into the partition.** A1 refused a
   paragraph when any atom could open a block. A2.1 instead marks the gaps on
   **both** sides of such an atom non-breakable, so the atom cannot reach a line
@@ -90,8 +95,8 @@ ampersand, backslash, plus, equals -- refuses the paragraph when it appears
 outside a protected range. Grammar-confirmed emphasis delimiters are
 protected leaves, not members of this whitelist. Backtick, bracket and
 angle are no longer in that list at the *construct* level: they are admitted
-when the inline grammar says they open a `code_span`, `inline_link` or
-`uri_autolink`, and refused when it does not.
+when the inline grammar says they open a `code_span`, `inline_link`,
+`uri_autolink` or a complete HTML comment, and refused when it does not.
 
 A2.3 admits every non-ASCII scalar as atom content. The gaps stay ASCII
 space and newline; nothing else is a wrap opportunity, including NBSP,
@@ -194,10 +199,12 @@ _ACQUIRES = re.compile(r"^(?:[-+>#=|~]|[0-9]+[.)]|```|~~~|:-+:?\Z)")
 # now begin with either. The argument is the classification itself: the only
 # `[`-initial block is a link reference definition, which needs `]:` -- and a
 # range the inline grammar called an `inline_link` is, by construction, not
-# that. The only `<`-initial block is HTML, whose opener must be a tag, and a
-# `uri_autolink` is disjoint from tag syntax. Checked against the pinned block
-# grammar as well: neither construct changes the block tree when moved to a
-# line start or isolated on one.
+# that. HTML also starts with `<`, including a `<!--` comment opener, but a
+# `uri_autolink` is disjoint from HTML-block syntax. Checked against the pinned
+# block grammar: neither link construct changes the block tree at a line start.
+# Complete comments are admitted separately from other `html_tag` ranges. A
+# comment opener is protected on its left only in `_block_safe`: unlike a
+# setext marker, it interrupts a paragraph regardless of its trailing words.
 #
 # Everything else the inline grammar names -- `image`, `shortcut_link`,
 # `full_reference_link`, `backslash_escape` (A2.4) -- refuses the paragraph.
@@ -373,6 +380,7 @@ def secondary_index(doc: dict) -> dict[tuple[int, int], dict]:
 def _protected(
     inline: dict,
     record: dict | None,
+    source: bytes,
     owned: list[tuple[int, int]] = [],
 ) -> tuple[list[tuple[int, int]] | None, str | None]:
     """Opaque construct and delimiter ranges, or the reason for refusal.
@@ -382,11 +390,11 @@ def _protected(
     name; that question is subsumed here by a grammar that actually parses the
     inline layer, so a named node is classified rather than guessed at.
 
-    Code spans and links stop the walk and stay protected whole. Emphasis does
-    the opposite: descend through it, protect only its delimiter leaves, and
-    leave its implicit interior text visible to the ordinary gap scan. Nested
-    emphasis and protected constructs inside emphasis therefore compose without
-    a second partitioning mechanism.
+    Code spans, links and complete HTML comments stop the walk and stay
+    protected whole. Emphasis does the opposite: descend through it, protect
+    only its delimiter leaves, and leave its implicit interior text visible to
+    the ordinary gap scan. Nested emphasis and protected constructs inside
+    emphasis therefore compose without a second partitioning mechanism.
     """
     if record is None:
         return None, "no inline parse"
@@ -401,7 +409,11 @@ def _protected(
         ):
             return True
         kind = child["type"]
-        if kind in CONSTRUCTS:
+        if kind in CONSTRUCTS or (
+            kind == "html_tag"
+            and source[child["start"] : child["end"]].startswith(b"<!--")
+            and source[child["start"] : child["end"]].endswith(b"-->")
+        ):
             out.append((child["start"], child["end"]))
             return True
         if kind in EMPHASIS:
@@ -467,7 +479,7 @@ def analyse(
     continuations = _continuations(inline, source)
 
     owned = [(prefix_start, prefix_end) for _, prefix_start, prefix_end in continuations]
-    ranges, why = _protected(inline, secondary.get((start, end)), owned)
+    ranges, why = _protected(inline, secondary.get((start, end)), source, owned)
     if ranges is None:
         return why, []
 
@@ -558,10 +570,15 @@ def _block_safe(
     candidates: list[tuple[int, int]],
     continuations: list[tuple[int, int, int]] = [],
 ) -> list[tuple[int, int]]:
-    """`candidates`, less every gap flanking an atom that could open a block.
+    """`candidates`, less gaps whose removal could acquire a block.
 
-    **Bilateral, not predecessor-only, and that is the whole of this slice's
-    block policy.** Binding a hazardous atom only to the gap *before* it does
+    A complete HTML comment binds only its preceding gap: a line-start `<!--`
+    interrupts a paragraph regardless of what follows `-->`. Ending its line
+    after `-->` opens nothing, so its following gap may still wrap or join.
+    Other block hazards need bilateral protection.
+
+    **Bilateral, not predecessor-only, for markers whose trailing text matters.**
+    Binding a hazardous atom only to the gap *before* it does
     not move the atom off a line start -- when that gap was a source newline it
     *keeps* it there -- and if the resulting item is over-width, `fill` must
     break the separator after it, isolating the marker on its own line and
@@ -585,7 +602,12 @@ def _block_safe(
     edges = [start, *[gap_end for _, gap_end in candidates]]
     stops = [*[gap_start for gap_start, _ in candidates], end]
     for index, (first, last) in enumerate(zip(edges, stops)):
-        if not _hazardous(_logical_text(source, first, last, continuations)):
+        atom = _logical_text(source, first, last, continuations)
+        if atom.startswith("<!--"):
+            if index > 0:
+                drop.add(candidates[index - 1])
+            continue
+        if not _hazardous(atom):
             continue
         if index > 0:
             drop.add(candidates[index - 1])

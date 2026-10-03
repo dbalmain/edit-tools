@@ -44,27 +44,79 @@
         "end": 114,
         "children": [
          {
-          "type": "container_inline",
+          "type": "prose_run",
           "start": 44,
           "end": 112,
           "children": [
            {
-            "type": "prose_segment",
+            "type": "prose_atom",
             "start": 44,
-            "end": 98,
-            "text": "outer quote <!-- trailing on the first quoted line -->"
+            "end": 49,
+            "children": [
+             {
+              "type": "prose_segment",
+              "start": 44,
+              "end": 49,
+              "text": "outer"
+             }
+            ]
            },
            {
-            "type": "prose_continuation",
+            "type": "prose_gap",
+            "start": 49,
+            "end": 50,
+            "text": " "
+           },
+           {
+            "type": "prose_atom",
+            "start": 50,
+            "end": 98,
+            "children": [
+             {
+              "type": "prose_segment",
+              "start": 50,
+              "end": 98,
+              "text": "quote <!-- trailing on the first quoted line -->"
+             }
+            ]
+           },
+           {
+            "type": "prose_gap",
             "start": 98,
             "end": 101,
             "text": "\n> "
            },
            {
-            "type": "prose_segment",
+            "type": "prose_atom",
             "start": 101,
+            "end": 106,
+            "children": [
+             {
+              "type": "prose_segment",
+              "start": 101,
+              "end": 106,
+              "text": "still"
+             }
+            ]
+           },
+           {
+            "type": "prose_gap",
+            "start": 106,
+            "end": 107,
+            "text": " "
+           },
+           {
+            "type": "prose_atom",
+            "start": 107,
             "end": 112,
-            "text": "still outer"
+            "children": [
+             {
+              "type": "prose_segment",
+              "start": 107,
+              "end": 112,
+              "text": "outer"
+             }
+            ]
            }
           ]
          },

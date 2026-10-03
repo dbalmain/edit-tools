@@ -227,8 +227,9 @@ across 139 tracked files at two widths, 183 rejected, **every rejection
 soft-wrap only and none structural**. Container prefixes and HTML-comment
 reclassification -- the two reasons `docs/prose-projection.md` gave for needing
 a range-aware redesign first -- cannot arise while the projection stays
-top-level, the second because a bare inline HTML comment refuses the paragraph
-outright. The hard break is the one cause that survives. Note the separation
+top-level, the second because at `8747b24` a bare inline HTML comment refused
+the paragraph outright. (Comments are admitted now; the gap before one is never
+a break, which is the argument in `docs/prose-projection.md`.) The hard break is the one cause that survives. Note the separation
 this exposes: shipping reflow for the A2.1 subset and moving markdown's live
 reference to `proseWrap=always` are different questions, and only the second
 needs to agree with Prettier inside containers.
