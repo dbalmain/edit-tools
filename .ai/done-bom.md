@@ -95,13 +95,12 @@ before and after. Only the Python `unittest discover` count moved:
 
 ## Divergences from the brief
 
-- **Worktree seeding.** The brief says "`web/data/blobs` is seeded", but the
-  blobs were actually present flat at `web/data/*.blob.json`, with no
-  `web/data/blobs/` directory. `test.sh` and `probe_injection_parity.py`
-  both hard-require the subdirectory. I symlinked `web/data/blobs/*.blob.json`
-  → `../*.blob.json` to match what the gates expect; this is gitignored and
-  not part of the commit. Worth fixing in whatever seeds future `bom`-style
-  worktrees.
+- **Worktree seeding.** The brief says the parse-table blobs were seeded, but
+  they had been copied flat into the generated-data directory rather than into
+  its gitignored blobs subdirectory, which `test.sh` and
+  `probe_injection_parity.py` both require. I symlinked them into place
+  (gitignored, not committed). The orchestrator's copy omitted the `mkdir -p`
+  step its own seeding note prescribes.
 - Everything else matched the brief; no disagreement with the stated
   diagnosis. The "whitespace sets differ elsewhere" claim (Python has
   U+001C-U+001F/U+0085 that JS lacks; JS has U+FEFF that Python lacks) was
