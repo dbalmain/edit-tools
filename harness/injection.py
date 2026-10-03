@@ -15,7 +15,7 @@ import manifest as mf
 # this, because JS's `\s` differs again -- it also treats U+FEFF as
 # whitespace -- so an info string holding any of those characters would route
 # to a different guest in only one runtime.
-_WORD_RE = re.compile("[^\t\n\f\r    -   　]+")
+_WORD_RE = re.compile("[^\t\n\f\r \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+")
 
 
 @dataclass(frozen=True)

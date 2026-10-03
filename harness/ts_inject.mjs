@@ -54,7 +54,7 @@ const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 // additionally treats U+001C-U+001F and U+0085 as whitespace, so an info
 // string holding any of those would route to a different guest -- or no
 // guest -- in only one runtime. `injection.py`'s `_WORD_RE` mirrors this.
-const WORD_RE = /[^\t\n\f\r    -   　]+/gu;
+const WORD_RE = /[^\t\n\f\r \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+/gu;
 
 /** The first direct child with this type, or null. */
 function childOfType(node, type) {

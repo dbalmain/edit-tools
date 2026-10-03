@@ -131,7 +131,7 @@ function directChild(node, kind) {
 // JS's `\s` -- which also treats U+FEFF as whitespace, the same defect fixed
 // in `ts_inject.mjs`'s `WORD_RE` (and `injection.py`'s `_WORD_RE`), which this
 // mirrors.
-const WORD_RE = /[^\t\n\f\r    -   　]+/gu;
+const WORD_RE = /[^\t\n\f\r \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+/gu;
 
 function regionFor(node, src, host, aliases) {
   const site = host.injections.find((s) => s.node === node.type);
