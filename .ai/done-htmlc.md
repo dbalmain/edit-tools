@@ -85,3 +85,62 @@ outputs are structurally destructive, and reference validation cannot accept
 those. Their reasons will be updated from “separate slice” to the measured
 reparse. blockquotes@80 can match while its file remains excluded at all widths.
 There are no existing ledger rows for these three excluded fixtures to retire.
+
+## Implementation and discriminating controls
+
+Both mirrors now protect complete comment html_tag ranges whole and remove
+only the preceding gap from layout. Other html_tag ranges remain refused.
+No package or runtime changes are needed. Named integration controls in
+harness/probe_prose.py --comments-only drive the real parsers, secondary table,
+both projections, both runtimes, gate 3 and idempotence:
+
+- optimal fill must not break before a comment (width 20); the over-width
+  predecessor/comment stays together and the gap after it wraps;
+- blockquotes@80 joins words after the comment;
+- inline span remains refused;
+- comment straddles a quoted continuation as one truthful atom (width 8),
+  including exact leaf source-byte checks and owned-continuation structure.
+
+All four controls pass. The complete pinned-parser step-zero reparse is also
+asserted in this gate, including HTML-block ownership of `in the`.
+Added admitted/refused real-parser fixtures, including an incomplete opener.
+
+Mutation performed in BOTH mirrors, with restoration in a finally block:
+removing predecessor-gap protection exits 1. The first run hit the explicit
+straddling-atom assertion. Reordered semantic runtime checks first and reran:
+`optimal fill must not break before a comment: fmt-rust output fails gate 3`.
+After restoration, all four controls pass again. No mutant remains.
+
+The repository generator moved four formatter trees: blockquotes, comments,
+lists, and additionally links. links.md contains a trailing inline comment
+beside an admitted link; that paragraph now wraps and agrees with Prettier.
+Its @40 ledger hash is consequently stale, and its remaining differences are
+only the out-of-scope image and reference-definition wraps (two, not three).
+This additional improvement was not discussed in the brief and will be
+re-reviewed explicitly. References need no content change because input and
+reference policy have not changed; their generator will check them.
+
+Post-change prose sweep in progress. Final full gate and ledger writes pending.
+
+## Ledger verdicts recorded — each requires the user's review
+
+Recorded with harness/review_formatter.py, reviewer sol:
+
+- markdown/blockquotes.md@40 — reference quirk: line-start comment reparses as
+  html_block in the quote; width 80 now agrees.
+- markdown/comments.md@40 — reference quirk: TWO locations, top-level and
+  quoted; html_block interrupts the paragraph and owns `in the` in the first.
+- markdown/lists.md@40 — reference quirk: indented line-start comment reparses
+  as html_block inside the item, splitting the paragraph.
+- markdown/links.md@40 — design limit, REVISED: comment paragraph now agrees;
+  the two remaining differences are the refused image and definition layout.
+
+No ledger retirement was applicable: blockquotes@80 had no ledger entry.
+The three incomparable manifest reasons were updated to name the measured
+HTML-block reparse instead of claiming comment support is a future slice.
+This is a necessary reason-currency edit outside the brief's enumerated files.
+
+First complete post-change prose sweep passed: 5663 eligible, 144 files
+(1 unparseable), 762 reflow checks, 3523 inline checks, 6317 paragraph verdicts,
+84 runtime/idempotence checks plus 4 named comment controls. Later done-note
+edits move the tracked-prose census; final counts will be from the final gate.

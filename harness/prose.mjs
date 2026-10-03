@@ -136,7 +136,7 @@ export function secondaryIndex(doc) {
 }
 
 /** Opaque construct and emphasis-delimiter ranges, or a refusal reason. */
-function protectedRanges(inline, record, owned = []) {
+function protectedRanges(inline, record, source, owned = []) {
   if (record === undefined) return [null, "no inline parse"];
   if (record.outcome !== "clean") return [null, "dirty inline parse"];
   const out = [];
@@ -144,7 +144,11 @@ function protectedRanges(inline, record, owned = []) {
     if (owned.some(([first, last]) => first <= child.start && child.end <= last)) {
       return true;
     }
-    if (CONSTRUCTS.has(child.type)) {
+    const comment = child.type === "html_tag"
+      ? decoder.decode(source.subarray(child.start, child.end))
+      : "";
+    if (CONSTRUCTS.has(child.type) ||
+        (comment.startsWith("<!--") && comment.endsWith("-->"))) {
       out.push([child.start, child.end]);
       return true;
     }
@@ -172,9 +176,9 @@ const inside = (ranges, at) =>
   ranges.some(([start, end]) => start <= at && at < end);
 
 /**
- * `candidates`, less every gap flanking an atom that could open a block.
- * Bilateral, not predecessor-only; `prose.py` carries the counterexample and
- * the reason removing from one set is what unions the merges into connected
+ * Complete HTML comments bind only their preceding gap; their following
+ * gap cannot acquire an HTML block. Other block hazards stay bilateral;
+ * `prose.py` carries the counterexample and the reason removing from one set is what unions the merges into connected
  * components.
  */
 function blockSafe(start, end, source, candidates, continuationRanges = []) {
@@ -188,6 +192,10 @@ function blockSafe(start, end, source, candidates, continuationRanges = []) {
       stops[index],
       continuationRanges,
     );
+    if (atom.startsWith("<!--")) {
+      if (index > 0) drop.add(candidates[index - 1]);
+      continue;
+    }
     if (!ACQUIRES.test(atom)) continue;
     if (index > 0) drop.add(candidates[index - 1]);
     if (index < candidates.length) drop.add(candidates[index]);
@@ -239,6 +247,7 @@ export function analyse(paragraph, source, secondary) {
   const [ranges, why] = protectedRanges(
     inline,
     secondary.get(`${start},${end}`),
+    source,
     continuationRanges.map(([, prefixStart, prefixEnd]) => [prefixStart, prefixEnd]),
   );
   if (ranges === null) return [why, []];

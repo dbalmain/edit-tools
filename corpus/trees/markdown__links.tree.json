@@ -33,105 +33,60 @@
       "end": 124,
       "children": [
        {
-        "type": "inline",
+        "type": "prose_run",
         "start": 49,
         "end": 123,
         "children": [
          {
-          "type": "[",
+          "type": "prose_atom",
+          "start": 49,
+          "end": 50,
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 49,
+            "end": 50,
+            "text": "A"
+           }
+          ]
+         },
+         {
+          "type": "prose_gap",
+          "start": 50,
+          "end": 51,
+          "text": " "
+         },
+         {
+          "type": "prose_atom",
           "start": 51,
-          "end": 52,
-          "text": "["
-         },
-         {
-          "type": "-",
-          "start": 58,
-          "end": 59,
-          "text": "-"
-         },
-         {
-          "type": "]",
-          "start": 84,
-          "end": 85,
-          "text": "]"
-         },
-         {
-          "type": "(",
-          "start": 85,
-          "end": 86,
-          "text": "("
-         },
-         {
-          "type": "/",
-          "start": 86,
-          "end": 87,
-          "text": "/"
-         },
-         {
-          "type": "\"",
-          "start": 91,
-          "end": 92,
-          "text": "\""
-         },
-         {
-          "type": "\"",
-          "start": 97,
-          "end": 98,
-          "text": "\""
-         },
-         {
-          "type": ")",
-          "start": 98,
           "end": 99,
-          "text": ")"
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 51,
+            "end": 99,
+            "text": "[padded-looking but already tight](/url \"title\")"
+           }
+          ]
          },
          {
-          "type": ".",
-          "start": 104,
-          "end": 105,
-          "text": "."
+          "type": "prose_gap",
+          "start": 99,
+          "end": 100,
+          "text": " "
          },
          {
-          "type": "<",
-          "start": 106,
-          "end": 107,
-          "text": "<"
-         },
-         {
-          "type": "!",
-          "start": 107,
-          "end": 108,
-          "text": "!"
-         },
-         {
-          "type": "-",
-          "start": 108,
-          "end": 109,
-          "text": "-"
-         },
-         {
-          "type": "-",
-          "start": 109,
-          "end": 110,
-          "text": "-"
-         },
-         {
-          "type": "-",
-          "start": 120,
-          "end": 121,
-          "text": "-"
-         },
-         {
-          "type": "-",
-          "start": 121,
-          "end": 122,
-          "text": "-"
-         },
-         {
-          "type": ">",
-          "start": 122,
+          "type": "prose_atom",
+          "start": 100,
           "end": 123,
-          "text": ">"
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 100,
+            "end": 123,
+            "text": "link. <!-- trailing -->"
+           }
+          ]
          }
         ]
        }

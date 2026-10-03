@@ -193,3 +193,11 @@ guarded is now the *partition* -- which gaps came back breakable -- and that
 lives in harness/test_prose.py, together with a mutation control that restores
 predecessor-only protection and requires those cases to fail.
 -->
+
+## An inline span is not an admitted HTML comment
+
+alpha <span>x</span> beta gamma delta
+
+## An incomplete HTML comment is not protected whole
+
+alpha <!-- beta gamma delta

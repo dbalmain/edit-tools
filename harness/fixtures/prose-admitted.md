@@ -198,3 +198,17 @@ alpha ＊ beta gamma delta epsilon zeta eta theta
 > coalesce.
 
 alpha ١. beta gamma delta epsilon zeta eta theta
+
+## A comment whose preceding gap must not break
+
+alpha <!-- beta gamma --> delta epsilon
+
+## A quoted comment whose following words may join at width 80
+
+> outer quote <!-- trailing on the first quoted line -->
+> still outer
+
+## A comment straddling an owned quote continuation
+
+> a <!-- b
+> c --> d

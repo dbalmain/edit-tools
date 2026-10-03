@@ -103,57 +103,174 @@
       "end": 159,
       "children": [
        {
-        "type": "inline",
+        "type": "prose_run",
         "start": 85,
         "end": 158,
         "children": [
          {
-          "type": "<",
-          "start": 103,
-          "end": 104,
-          "text": "<"
+          "type": "prose_atom",
+          "start": 85,
+          "end": 94,
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 85,
+            "end": 94,
+            "text": "Paragraph"
+           }
+          ]
          },
          {
-          "type": "!",
-          "start": 104,
-          "end": 105,
-          "text": "!"
+          "type": "prose_gap",
+          "start": 94,
+          "end": 95,
+          "text": " "
          },
          {
-          "type": "-",
-          "start": 105,
-          "end": 106,
-          "text": "-"
+          "type": "prose_atom",
+          "start": 95,
+          "end": 99,
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 95,
+            "end": 99,
+            "text": "with"
+           }
+          ]
          },
          {
-          "type": "-",
-          "start": 106,
-          "end": 107,
-          "text": "-"
+          "type": "prose_gap",
+          "start": 99,
+          "end": 100,
+          "text": " "
          },
          {
-          "type": "-",
-          "start": 128,
-          "end": 129,
-          "text": "-"
-         },
-         {
-          "type": "-",
-          "start": 129,
-          "end": 130,
-          "text": "-"
-         },
-         {
-          "type": ">",
-          "start": 130,
+          "type": "prose_atom",
+          "start": 100,
           "end": 131,
-          "text": ">"
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 100,
+            "end": 131,
+            "text": "an <!-- inline html comment -->"
+           }
+          ]
          },
          {
-          "type": ".",
-          "start": 157,
+          "type": "prose_gap",
+          "start": 131,
+          "end": 132,
+          "text": " "
+         },
+         {
+          "type": "prose_atom",
+          "start": 132,
+          "end": 134,
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 132,
+            "end": 134,
+            "text": "in"
+           }
+          ]
+         },
+         {
+          "type": "prose_gap",
+          "start": 134,
+          "end": 135,
+          "text": " "
+         },
+         {
+          "type": "prose_atom",
+          "start": 135,
+          "end": 138,
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 135,
+            "end": 138,
+            "text": "the"
+           }
+          ]
+         },
+         {
+          "type": "prose_gap",
+          "start": 138,
+          "end": 139,
+          "text": " "
+         },
+         {
+          "type": "prose_atom",
+          "start": 139,
+          "end": 145,
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 139,
+            "end": 145,
+            "text": "middle"
+           }
+          ]
+         },
+         {
+          "type": "prose_gap",
+          "start": 145,
+          "end": 146,
+          "text": " "
+         },
+         {
+          "type": "prose_atom",
+          "start": 146,
+          "end": 148,
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 146,
+            "end": 148,
+            "text": "of"
+           }
+          ]
+         },
+         {
+          "type": "prose_gap",
+          "start": 148,
+          "end": 149,
+          "text": " "
+         },
+         {
+          "type": "prose_atom",
+          "start": 149,
+          "end": 152,
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 149,
+            "end": 152,
+            "text": "the"
+           }
+          ]
+         },
+         {
+          "type": "prose_gap",
+          "start": 152,
+          "end": 153,
+          "text": " "
+         },
+         {
+          "type": "prose_atom",
+          "start": 153,
           "end": 158,
-          "text": "."
+          "children": [
+           {
+            "type": "prose_segment",
+            "start": 153,
+            "end": 158,
+            "text": "text."
+           }
+          ]
          }
         ]
        }
@@ -352,15 +469,41 @@
         "end": 332,
         "children": [
          {
-          "type": "container_inline",
+          "type": "prose_run",
           "start": 285,
           "end": 330,
           "children": [
            {
-            "type": "prose_segment",
+            "type": "prose_atom",
             "start": 285,
+            "end": 290,
+            "children": [
+             {
+              "type": "prose_segment",
+              "start": 285,
+              "end": 290,
+              "text": "quote"
+             }
+            ]
+           },
+           {
+            "type": "prose_gap",
+            "start": 290,
+            "end": 291,
+            "text": " "
+           },
+           {
+            "type": "prose_atom",
+            "start": 291,
             "end": 330,
-            "text": "quote line <!-- trailing in a block quote -->"
+            "children": [
+             {
+              "type": "prose_segment",
+              "start": 291,
+              "end": 330,
+              "text": "line <!-- trailing in a block quote -->"
+             }
+            ]
            }
           ]
          },

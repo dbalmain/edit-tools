@@ -49,51 +49,41 @@
           "end": 101,
           "children": [
            {
-            "type": "inline",
+            "type": "prose_run",
             "start": 55,
             "end": 100,
             "children": [
              {
-              "type": "<",
-              "start": 67,
-              "end": 68,
-              "text": "<"
+              "type": "prose_atom",
+              "start": 55,
+              "end": 60,
+              "children": [
+               {
+                "type": "prose_segment",
+                "start": 55,
+                "end": 60,
+                "text": "tight"
+               }
+              ]
              },
              {
-              "type": "!",
-              "start": 68,
-              "end": 69,
-              "text": "!"
+              "type": "prose_gap",
+              "start": 60,
+              "end": 61,
+              "text": " "
              },
              {
-              "type": "-",
-              "start": 69,
-              "end": 70,
-              "text": "-"
-             },
-             {
-              "type": "-",
-              "start": 70,
-              "end": 71,
-              "text": "-"
-             },
-             {
-              "type": "-",
-              "start": 97,
-              "end": 98,
-              "text": "-"
-             },
-             {
-              "type": "-",
-              "start": 98,
-              "end": 99,
-              "text": "-"
-             },
-             {
-              "type": ">",
-              "start": 99,
+              "type": "prose_atom",
+              "start": 61,
               "end": 100,
-              "text": ">"
+              "children": [
+               {
+                "type": "prose_segment",
+                "start": 61,
+                "end": 100,
+                "text": "alpha <!-- trailing on a tight item -->"
+               }
+              ]
              }
             ]
            }

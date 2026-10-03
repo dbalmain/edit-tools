@@ -743,6 +743,41 @@ unmasking is why the tilde-beside-`é` fixture exists.
 `./harness/probe_prose.py` at `fbafc0e`: 3,500 eligible in 142 files;
 fixtures hold; 744 reflow-reparse checks and both runtimes at both widths.
 
+## Inline HTML comments: preserve paragraph classification
+
+The pinned inline grammar calls both comments and ordinary tags `html_tag`.
+Only a range whose exact bytes start with `<!--` and end with `-->` is admitted;
+other inline HTML still refuses the paragraph. The complete comment is protected
+whole, including interior spaces and newlines. If it crosses a container
+continuation, `prose_segment` and `prose_continuation` retain truthful source
+ranges inside the same indivisible atom, as they already do for code spans.
+
+A comment differs from the older bilateral block hazards. Its opener starts
+CommonMark HTML block type 2 and can interrupt a paragraph even when trailing
+words follow `-->`. Therefore only its **preceding** gap is frozen into the
+same atom as preceding content. Its following gap stays breakable: a complete
+comment ending a line opens nothing. Hazardous following prose still receives
+the existing bilateral protection independently.
+
+Verified with tree-sitter-markdown 0.5.1: the source paragraph from `comments.md`
+is one paragraph, whereas Prettier's width-40 output reparses as:
+
+```text
+(document (section (paragraph (inline)) (html_block) (paragraph (inline))))
+```
+
+The HTML block owns `<!-- inline html comment --> in the` and its line ending.
+The words `in the` cease to be paragraph text. Gate 3 rejects this reparse.
+Keeping the comment with its preceding word may overflow the requested width;
+that is preferable to changing the document's block structure. At width 80,
+`blockquotes.md` can safely join the words after the comment onto its line.
+
+`harness/probe_prose.py` names four discriminating controls: a fill that would
+break before a comment, the quoted width-80 join, refusal of an inline span,
+and a comment crossing a quoted continuation. They drive both projections,
+both runtimes, reparsing, gate 3 and idempotence. The inline oracle recognises
+comment delimiter children independently of the producer's byte admission.
+
 ## Inputs and ownership
 
 The projection takes the original UTF-8 source, its clean block CST, a clean
@@ -900,9 +935,10 @@ paragraph" stood here, and was too vague to implement.** It is replaced rather
 than deleted, because it was broad enough to be true and an implementer
 following it could not derive the answer. What "sufficient" means, as shipped:
 
-- Coalesce **both** gaps flanking the hazardous atom, never only the preceding
-  one. Predecessor-only binding preserves the opener at a line start instead of
-  moving it off one; the counterexample is above.
+- Coalesce **both** gaps flanking the older marker hazards. Predecessor-only
+  binding preserves an existing opener at a line start; the counterexample is
+  above. Complete inline comments are the directional exception described
+  under **Inline HTML comments**: only their preceding gap needs protection.
 - Coalesce by removing gaps from **one set**, so adjacent hazards become one
   connected component.
 - "Otherwise preserve the paragraph" is the right fallback, and it is reached in
@@ -1023,12 +1059,15 @@ Prettier:
    control that reflows across a `>` prefix is still classified structural, so
    this is the check declining to see a case the walk never produces, not the
    check failing to notice one.
-2. **Comment reclassification cannot arise either**, and for a sharper reason
-   than the sweep: a paragraph holding a bare inline HTML comment is *refused*,
-   with the verdict `inline construct`. The only admitted spelling is one
-   inside a code span, and a backtick at a line start opens no block. That is a
-   property of the predicate, so it does not depend on the corpus or on which
-   widths were tried.
+2. **Comment reclassification is prevented by gap ownership.** The top-level
+   measurement above originally relied on refusing bare inline comments. The
+   inline-comment slice now admits complete `<!--…-->` ranges protected whole
+   and makes the preceding gap exact atom content. Reflow cannot move the
+   opener to a line start: CommonMark HTML block type 2 interrupts a paragraph
+   regardless of the text after its closer. The following gap remains layout;
+   ending a line after `-->` opens no block. This applies in containers too,
+   with any continuation inside the comment retained in its atom partition.
+   Other raw HTML remains refused.
 3. **The hard break is real**, and is the one cause that survives. A two-space
    hard break flattened to a soft one classifies structural, which is what the
    prototype's `_prose_gap` was written to preserve.
