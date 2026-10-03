@@ -1,6 +1,7 @@
 # Inline HTML comments in reflowed markdown prose
 
-Started 2026-10-04 Sydney, branch wt/htmlc, base c025737. No push.
+Completed 2026-10-04 Sydney, branch wt/htmlc, base c025737. No push.
+Implementation: 83127d0. Final full gate on that commit: exit 0, zero warnings.
 
 ## Step zero
 
@@ -46,8 +47,8 @@ The inline node kind is html_tag, shared with other HTML (anticipated in brief).
 The first sandboxed baseline attempt stopped at node highlight tests; a separate
 uv attempt could not write its cache, and a /tmp cache attempt could not fetch
 packages under restricted networking. The required gate is now running with
-approved execution access; no test gate is being skipped. No main checkout or
-other worktree has been touched.
+approved execution access; no test gate is being skipped. No main-checkout files or
+other worktree files have been touched; commits use the shared Git metadata.
 
 ## Validation and ledger
 
@@ -58,7 +59,7 @@ files. Reworded that historical sentence without changing its meaning; this
 one-line done-note repair is necessary for the required gate. Baseline rerun
 pending; additional baseline probes are running on unchanged production code.
 Implementation, discriminating tests, mutation check, generated artifacts,
-ledger verdicts and final gate still pending. No verdict recorded yet.
+ledger verdicts and final gate were pending at this baseline checkpoint.
 
 ## Baseline counts (production unchanged)
 
@@ -116,11 +117,12 @@ lists, and additionally links. links.md contains a trailing inline comment
 beside an admitted link; that paragraph now wraps and agrees with Prettier.
 Its @40 ledger hash is consequently stale, and its remaining differences are
 only the out-of-scope image and reference-definition wraps (two, not three).
-This additional improvement was not discussed in the brief and will be
+This additional improvement was not discussed in the brief and was
 re-reviewed explicitly. References need no content change because input and
-reference policy have not changed; their generator will check them.
+reference policy have not changed; their generator check passed.
 
-Post-change prose sweep in progress. Final full gate and ledger writes pending.
+The first post-change prose sweep and ledger writes were pending at this
+implementation checkpoint; their completed results follow.
 
 ## Ledger verdicts recorded — each requires the user's review
 
@@ -144,3 +146,44 @@ First complete post-change prose sweep passed: 5663 eligible, 144 files
 (1 unparseable), 762 reflow checks, 3523 inline checks, 6317 paragraph verdicts,
 84 runtime/idempotence checks plus 4 named comment controls. Later done-note
 edits move the tracked-prose census; final counts will be from the final gate.
+
+## Final validation (implementation commit 83127d0)
+
+./test.sh exited 0 with zero warnings on the restored, committed implementation.
+No count decreased. Counts below are the full gate's snapshot, before this
+final evidence-only done-note update; this note is itself tracked probe input.
+
+| Check | Before | After |
+| --- | ---: | ---: |
+| Rust tests (8 + 142 + 142 + 22 + 28) | 342 | 342 |
+| JS formatter / highlight / host tests | 113 / 11 / 19 | 113 / 11 / 19 |
+| Python harness tests | 292 | 292 |
+| Corpus coverage / parity / idempotence / nondestruction | 423/423 each | 423/423 each |
+| Gate-3 references / destructive mutations / useful adversarial mutations | 423 / 1207 / 9447 | 423 / 1207 / 9447 |
+| Injection parity | 24/24 | 24/24 |
+| Secondary grammar parity | 3747/3747 | 3747/3747 |
+| Eligible paragraphs | 5650 | 5670 |
+| Parsed Markdown files / unparseable files | 144 / 1 | 144 / 1 |
+| Reflow-reparse checks | 756 | 762 |
+| Inline-oracle checks | 3515 | 3527 |
+| Producer paragraph verdicts | 6304 | 6333 |
+| Runtime/idempotence checks | 84 | 84 |
+| Named inline-comment controls | 0 | 4 |
+
+Markdown's scored agreement remains 27/34 because the three affected files
+still need file-level reference exclusions for their destructive @40 outputs.
+Fresh actual diffs prove blockquotes@80, comments@80 and lists@80 all agree;
+@40 has four intentional locations, now also four unified hunks (1 / 2 / 1).
+All five baseline locations are accounted for: the @80 quote join is repaired.
+The links.md comment paragraph also agrees; its two deferred differences remain.
+The review tool reports no stale/new unreviewed comment or links verdict;
+only eight pre-existing unrelated, excluded token-respelling cases remain
+unreviewed. Each of the four verdicts written here is flagged above.
+
+Generators/checks: gen_trees.py --language markdown wrote the four changed
+formatter trees; gen_reference.py --language markdown --check passed with
+all 48 references unchanged. There are no separately committed formatter
+outputs to regenerate. packages/markdown.json did not need changing.
+
+Open questions: none. User review of the four flagged ledger verdicts remains
+requested by the brief, with no implementation or validation work outstanding.
