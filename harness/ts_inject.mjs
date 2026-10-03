@@ -42,7 +42,19 @@
 
 import { parseRoot } from "./ts_doc.mjs";
 
-const decoder = new TextDecoder("utf-8", { fatal: true });
+// `ignoreBOM` keeps a leading U+FEFF, as Python's `bytes.decode("utf-8")` does
+// (see `ts_doc.mjs`). Keeping it here isn't enough by itself -- `WORD_RE` below
+// is what actually keeps the BOM out of the split.
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+// What counts as whitespace between an info string's words. This is
+// CommonMark's "Unicode whitespace character" (the Zs general category, plus
+// tab/LF/FF/CR) rather than either runtime's built-in notion: JS's `\s`
+// additionally treats U+FEFF as whitespace, and Python's `str.isspace()`
+// additionally treats U+001C-U+001F and U+0085 as whitespace, so an info
+// string holding any of those would route to a different guest -- or no
+// guest -- in only one runtime. `injection.py`'s `_WORD_RE` mirrors this.
+const WORD_RE = /[^\t\n\f\r    -   　]+/gu;
 
 /** The first direct child with this type, or null. */
 function childOfType(node, type) {
@@ -74,7 +86,7 @@ function regionFor(node, sites, aliases, source) {
     const info = childOfType(node, site.info);
     const words = info === null
       ? []
-      : decoder.decode(source.subarray(info.start, info.end)).split(/\s+/).filter(Boolean);
+      : (decoder.decode(source.subarray(info.start, info.end)).match(WORD_RE) ?? []);
     if (words.length > 0) guest = aliases[words[0]] ?? null;
   }
   if (guest === null) return null;

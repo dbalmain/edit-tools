@@ -2022,7 +2022,15 @@ class Formatter {
 function format(tree, packages, cols) {
   const bytes = new TextEncoder().encode(tree.source ?? "");
   validateTree(tree.root, bytes);
-  const fmt = new Formatter(packages, tree.language, bytes, new TextDecoder());
+  // `ignoreBOM` keeps a leading U+FEFF in a leaf's decoded text, as
+  // `ts_doc.mjs`'s `convert()` now does -- otherwise the formatter would drop
+  // it from the first leaf of a document that starts with one.
+  const fmt = new Formatter(
+    packages,
+    tree.language,
+    bytes,
+    new TextDecoder("utf-8", { ignoreBOM: true }),
+  );
   let out = print(fmt.node(tree.root), cols, fmt.pkg.tab_stop);
   out = alignCells(out, fmt.pkg.comment_cells === CELLS_BLOCK, " ".repeat(fmt.commentGap), cols);
   if (fmt.semanticEof) {

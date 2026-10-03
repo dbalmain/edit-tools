@@ -252,7 +252,10 @@ function flatten(root) {
 }
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+// `ignoreBOM` keeps a leading U+FEFF, as `ts_doc.mjs`'s decoder now does --
+// otherwise a slice beginning at byte 0 of a document that opens with one
+// would lose it.
+const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /**
  * Absorb an edit's size delta into the range holding the cursor, and slide

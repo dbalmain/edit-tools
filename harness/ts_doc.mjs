@@ -15,7 +15,10 @@
 
 import { parse, visibleChildren } from "./ts_lr.mjs";
 
-const decoder = new TextDecoder("utf-8", { fatal: true });
+// `ignoreBOM` keeps a leading U+FEFF that Python's `bytes.decode("utf-8")` also
+// keeps; stripping it desyncs `source` from the byte offsets every node in the
+// tree carries (see `ea4e8a5` for the same fix in `prose.mjs`).
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export function convert(lang, node, source) {
   const symbol = node.alias || node.subtree.symbol;

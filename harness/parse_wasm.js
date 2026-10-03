@@ -127,13 +127,19 @@ function directChild(node, kind) {
   return null;
 }
 
+// CommonMark's "Unicode whitespace character" (Zs plus tab/LF/FF/CR), not
+// JS's `\s` -- which also treats U+FEFF as whitespace, the same defect fixed
+// in `ts_inject.mjs`'s `WORD_RE` (and `injection.py`'s `_WORD_RE`), which this
+// mirrors.
+const WORD_RE = /[^\t\n\f\r    -   　]+/gu;
+
 function regionFor(node, src, host, aliases) {
   const site = host.injections.find((s) => s.node === node.type);
   if (!site) return null;
   const content = site.content === null ? node : directChild(node, site.content);
   if (!content) return null;
   const info = site.info === null ? null : directChild(node, site.info);
-  const words = info ? src.slice(info.startIndex, info.endIndex).split(/\s+/).filter(Boolean) : [];
+  const words = info ? (src.slice(info.startIndex, info.endIndex).match(WORD_RE) ?? []) : [];
   let guest = site.guest === null ? null : aliases[site.guest] ?? null;
   if (guest === null && words.length) guest = aliases[words[0]] ?? null;
   return { content, source: src.slice(content.startIndex, content.endIndex), guest };
