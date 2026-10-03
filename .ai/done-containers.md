@@ -90,7 +90,7 @@ the reference/output side; this avoids counting a replacement twice.
 
 Codex hit its usage limit at 34 minutes and 384,692 tokens, with the slice
 integrated but never gated: its own note says "Full gate: not run yet." The
-worktree also had no `web/data/blobs/`, which are gitignored, so `./test.sh`
+worktree also lacked the gitignored parse-table blobs, so `./test.sh`
 could not have run there at all -- it stops with "missing generated parse
 table(s)". Seeding a worktree with those blobs is a prerequisite for any
 offload expected to own the gate.
