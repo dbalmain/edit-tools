@@ -613,6 +613,13 @@ def phase_comments(parser, inline_parser) -> int:
             "> a <!-- b\n> c -->\n> d\n",
             "eligible",
         ),
+        (
+            "a U+FEFF before the opener keeps the atom a non-comment in both runtimes",
+            "alpha \ufeff<!-- beta --> delta epsilon\n",
+            12,
+            "alpha\n\ufeff<!-- beta -->\ndelta\nepsilon\n",
+            "eligible",
+        ),
     )
     manifest = markdown_manifest()
     path = ADMITTED
@@ -666,7 +673,8 @@ def phase_comments(parser, inline_parser) -> int:
                 if second.returncode or second.stdout != expected:
                     raise Failed(f"{name}: {exe} is not idempotent: {second.stderr.strip()}")
     # A continuation is source syntax inside this atom, never a fill gap.
-    straddling = docs[-1][2]
+    by_name = {case[0]: doc for case, doc in zip(cases, docs)}
+    _, source, straddling = by_name["comment straddles a quoted continuation as one truthful atom"]
     if [text for _, _, text in atoms(straddling)] != ["a <!-- b\nc -->", "d"]:
         raise Failed("straddling comment is not one logical atom")
     atom = runs(straddling)[0]["children"][0]
@@ -674,7 +682,6 @@ def phase_comments(parser, inline_parser) -> int:
         prose.SEGMENT, prose.CONTINUATION, prose.SEGMENT
     ]:
         raise Failed("straddling comment lost its owned continuation")
-    source = docs[-1][1]
     for part in atom["children"]:
         if part["text"].encode() != source[part["start"] : part["end"]]:
             raise Failed("straddling comment has an untruthful source leaf")

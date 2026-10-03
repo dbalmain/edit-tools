@@ -89,7 +89,9 @@ const CONTAINERS = new Set([
   "html_block",
 ]);
 
-const decoder = new TextDecoder("utf-8", { fatal: true });
+// `ignoreBOM` keeps a U+FEFF that Python's decoder also keeps; stripping it
+// made `\ufeff<!--` read as a comment opener in JS only.
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const encoder = new TextEncoder();
 
 function continuations(inline, source) {
