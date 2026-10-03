@@ -178,8 +178,8 @@ const inside = (ranges, at) =>
 /**
  * Complete HTML comments bind only their preceding gap; their following
  * gap cannot acquire an HTML block. Other block hazards stay bilateral;
- * `prose.py` carries the counterexample and the reason removing from one set is what unions the merges into connected
- * components.
+ * `prose.py` carries the counterexample and the reason removing from one
+ * set is what unions the merges into connected components.
  */
 function blockSafe(start, end, source, candidates, continuationRanges = []) {
   const drop = new Set();

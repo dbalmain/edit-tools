@@ -25,15 +25,15 @@ that changes the shape of the answer in two places:
 
 - **`code_span`, `inline_link`, `uri_autolink` and complete HTML comments
   are admitted, each protected whole.** The construct's whole source range
-  lands inside one atom, so no gap inside it is ever layout and its interior bytes are emitted verbatim. A double
-  space inside a code span is therefore not a "whitespace run", and a `~` inside
-  one is not a refused byte -- neither ever becomes a gap. Every other named
-  node the inline grammar produces still refuses the paragraph, except the
-  emphasis shapes described below. Comments share the `html_tag` kind with
-  raw tags, so only complete `<!--…-->` ranges qualify. Their preceding gap
-  stays exact: a line-start comment would interrupt the paragraph as an
-  HTML block. Their following gap remains layout; a comment ending a line
-  opens no block.
+  lands inside one atom, so no gap inside it is ever layout and its interior
+  bytes are emitted verbatim. A double space inside a code span is therefore not
+  a "whitespace run", and a `~` inside one is not a refused byte -- neither ever
+  becomes a gap. Every other named node the inline grammar produces still
+  refuses the paragraph, except the emphasis shapes described below. Comments
+  share the `html_tag` kind with raw tags, so only complete `<!--…-->` ranges
+  qualify. Their preceding gap stays exact: a line-start comment would interrupt
+  the paragraph as an HTML block. Their following gap remains layout; a comment
+  ending a line opens no block.
 - **Block safety moved from `refusal()` into the partition.** A1 refused a
   paragraph when any atom could open a block. A2.1 instead marks the gaps on
   **both** sides of such an atom non-breakable, so the atom cannot reach a line
@@ -392,9 +392,9 @@ def _protected(
 
     Code spans, links and complete HTML comments stop the walk and stay
     protected whole. Emphasis does the opposite: descend through it, protect
-    only its delimiter leaves, and leave its implicit interior text visible to the ordinary gap scan. Nested
-    emphasis and protected constructs inside emphasis therefore compose without
-    a second partitioning mechanism.
+    only its delimiter leaves, and leave its implicit interior text visible to
+    the ordinary gap scan. Nested emphasis and protected constructs inside
+    emphasis therefore compose without a second partitioning mechanism.
     """
     if record is None:
         return None, "no inline parse"
