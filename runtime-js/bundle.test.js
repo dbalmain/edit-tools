@@ -51,6 +51,12 @@ test("tree loader accepts a well-formed UTF-8 range", () => {
   assert.equal(runOn(rangePkg(), "xéy", { type: "marker", start: 1, end: 3 }, 80), "é\n");
 });
 
+test("a source slice starting with U+FEFF keeps it", () => {
+  // TextDecoder strips a leading BOM unless told not to; Rust's from_utf8
+  // and Python's decode keep it, so a slice beginning at one must too.
+  assert.equal(runOn(rangePkg(), "x\uFEFFalpha", { type: "marker", start: 1, end: 9 }, 80), "\uFEFFalpha\n");
+});
+
 test("tree loader refuses invalid numeric ranges", () => {
   // These are loader regressions: letting any one through restores the
   // `get`/`subarray` coercion split at downstream source-byte sites.

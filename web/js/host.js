@@ -7,7 +7,10 @@
 // `node --test` without a DOM and without `web/vendor/` having been generated.
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+// `ignoreBOM` keeps a leading U+FEFF in `text` when `offset` lands past it --
+// otherwise `sliceToByte` would return a string one character short of what a
+// byte offset into the re-encoded `text` should slice.
+const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /** Browser key names that have a vi spelling. Anything else of length 1 is itself. */
 const NAMED = {

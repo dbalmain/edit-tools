@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
 import manifest as mf
+
+# What counts as whitespace between an info string's words: CommonMark's
+# "Unicode whitespace character" (the Zs general category, plus tab/LF/FF/CR)
+# rather than Python's own `str.split()`, which additionally treats
+# U+001C-U+001F and U+0085 as whitespace. `ts_inject.mjs`'s `WORD_RE` mirrors
+# this, because JS's `\s` differs again -- it also treats U+FEFF as
+# whitespace -- so an info string holding any of those characters would route
+# to a different guest in only one runtime.
+_WORD_RE = re.compile("[^\t\n\f\r \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]+")
 
 
 @dataclass(frozen=True)
@@ -38,7 +48,7 @@ def region_for(
         return None
     info = _direct(node, site.info) if site.info is not None else None
     words = (
-        source[info.start_byte : info.end_byte].decode("utf-8").split()
+        _WORD_RE.findall(source[info.start_byte : info.end_byte].decode("utf-8"))
         if info is not None
         else []
     )
