@@ -68,7 +68,7 @@ class InjectionWhitespaceParityTests(unittest.TestCase):
         # `ignoreBOM` alone is applied, split it off as whitespace), finding
         # "json"; Python's `str.split()` never treated U+FEFF as whitespace, so
         # it glued the BOM onto "json" as one unmatched word and found no guest.
-        self.check("﻿json".encode("utf-8"), None)
+        self.check("\ufeffjson".encode("utf-8"), None)
 
     def test_x1c_is_not_whitespace_in_either_runtime(self):
         # Python's `str.isspace()` treats U+001C as whitespace; JS's `\s` never

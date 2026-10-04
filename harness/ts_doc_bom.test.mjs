@@ -20,13 +20,13 @@ import { parseDoc } from "./ts_doc.mjs";
 const require = createRequire(import.meta.url);
 const { format } = require("../runtime-js/bundle.js");
 
-const BLOB = JSON.parse(readFileSync(new URL("../web/data/markdown.blob.json", import.meta.url)));
+const BLOB = JSON.parse(readFileSync(new URL("../web/data/blobs/markdown.blob.json", import.meta.url)));
 const PKG = JSON.parse(readFileSync(new URL("../packages/markdown.json", import.meta.url)));
 const PACKAGES = new Map([["markdown", PKG]]);
 const encoder = new TextEncoder();
 
 test("whole-source BOM: parseDoc's source keeps U+FEFF and formatting succeeds", () => {
-  const src = "﻿alpha beta\n";
+  const src = "\uFEFFalpha beta\n";
   const bytes = encoder.encode(src);
   const doc = parseDoc(BLOB, "markdown", bytes);
   // The reported repro: with the BOM stripped from `source` but not from the
@@ -37,11 +37,11 @@ test("whole-source BOM: parseDoc's source keeps U+FEFF and formatting succeeds",
 });
 
 test("leaf BOM: convert keeps U+FEFF in a heading's leaf text and round-trips it", () => {
-  const src = "# ﻿alpha\n";
+  const src = "# \uFEFFalpha\n";
   const bytes = encoder.encode(src);
   const doc = parseDoc(BLOB, "markdown", bytes);
   const heading = doc.root.children[0].children[0];
   const inline = heading.children.find((child) => child.field === "heading_content");
-  assert.equal(inline.text, "﻿alpha", "the leaf must keep the BOM, not silently drop it");
+  assert.equal(inline.text, "\uFEFFalpha", "the leaf must keep the BOM, not silently drop it");
   assert.equal(format(doc, PACKAGES, 80), src, "formatting must round-trip the BOM");
 });
