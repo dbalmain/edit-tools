@@ -238,3 +238,196 @@ No push and no agent CLI were run.
 **merge after fixes** — preserve macro token punctuation; align `trail_min`
 presence/numeric validation, refusal text and validation order between runtimes,
 with shared boundary coverage. The stale `DESIGN.md` paragraph is fixed here.
+
+## Round 2
+
+Reviewed 2026-10-15: fix commits `e77ee0c` and `19556cf`, the complete
+1,235-insertion diff from `8ce733f`, and the done-note from “Macro punctuation”
+onward. Read-only review except this appended report. The original P1 case and
+the fixture compilation supplied by the orchestrator are accepted evidence;
+those compiler checks were not repeated.
+
+### 1. P1 — the spelling `vec` does not identify the standard macro
+
+Location: `packages/rust.json:765`. The exception still sends an arbitrary
+macro through the punctuation-synthesizing list builder when its name happens
+to be `vec`. A local definition can shadow the prelude macro. This leaves the
+same one-argument regression relative to main that Round 1 required fixing.
+
+Exact input, width 30:
+
+```rust
+macro_rules! vec { ($x:ident) => {}; }
+vec!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa);
+```
+
+Observed output, identical in the real Rust and JavaScript formatters:
+
+```rust
+macro_rules! vec { ($x:ident) => {}; }
+vec!(
+    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,
+);
+```
+
+The input compiles with `rustc --edition 2021 --crate-type lib`; current output
+fails with **no rules expected `,`**, while matching `$x:ident`. The main
+package, evaluated with the unchanged default-2 behavior, emits:
+
+```rust
+macro_rules! vec { ($x:ident) => {}; }
+vec!(
+    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+);
+```
+
+That output compiles. Expected: preserve the macro's source punctuation; the
+exact unchanged input is a sufficient correct output. The reproducer's tree
+was derived from the committed one-identifier fixture by renaming both `m`
+identifiers to `vec` and rebasing byte ranges, then passed through both actual
+formatters. Compiler checks establish the change in macro matching.
+
+**Fix:** preserve punctuation for every invocation unless macro identity and
+grammar can actually be established. With this syntax-only interface,
+`verbatim` for all macros, or a whitespace-only macro builder that retains
+every source comma, is sound. Add the shadowed-name case to the fixture.
+Restoring threshold 2 for `vec` would still corrupt multi-item custom macros.
+The standard `vec!` list forms permit a trailing comma; its repeat form has a
+semicolon and falls through the existing token-tree guard to `verbatim`.
+The demonstrated unsafe form is a valid invocation of a different macro named
+`vec`, which the text predicate cannot distinguish.
+
+### 2. P2 — diagnostic parity remains incomplete outside the shared table
+
+Locations: `runtime-js/bundle.js:382`–407, `rust/src/pkg.rs:349`–357.
+`shownTrailMin` cannot reproduce serde_json's display from a parsed JavaScript
+number. It loses integer-versus-float spelling and exact unsafe integer digits;
+the claim that integral numbers at or above 2^64 are the only difference is
+false. Nonempty objects also differ in key order.
+
+Exact input: use the shared fixture's `template`, splice the following raw
+JSON value as `trail_min`, and use its `root` at width 4. Both CLIs refuse with
+exit 1 and empty stdout. These are the exact loader payloads after the common
+prefix `` `trail_min` must be a non-negative safe integer, got ``:
+
+| Raw value | Rust suffix | JavaScript suffix |
+| --- | --- | --- |
+| `-1.0` | `-1.0` | `-1` |
+| `9007199254740993` | `9007199254740993` | `9007199254740992` |
+| `9007199254740992.0` | `9007199254740992.0` | `9007199254740992` |
+| `1e-6` | `1e-6` | `0.000001` |
+| `18446744073709551615` | `18446744073709551615` | `1.8446744073709552e+19` |
+| `{"b":1,"a":2}` | `{"a":2,"b":1}` | `{"b":1,"a":2}` |
+| `[-1.0]` | `[-1.0]` | `[-1]` |
+
+Expected: byte-identical refusal payloads for identical raw packages. For
+example, a value-independent diagnostic
+`` `trail_min` must be a non-negative safe integer `` in both loaders avoids
+the information loss. Alternatively define a shared canonical renderer in
+both runtimes, rather than trying to infer Rust's representation in JS.
+Add the rows above to the shared table and assert the chosen common payload.
+As in Round 1, Rust's existing CLI `malformed package <path>:` wrapper is
+excluded when comparing loader payloads.
+
+**No existing table row disagrees.** All 24 rows passed both the real Rust
+CLI/JS formatter comparison and their own fixture tests. The table does cover
+absence, null, 1.0, 1e0, -0, -1, 1.5, strings, empty containers, booleans,
+MAX_SAFE_INTEGER and larger values, plus three format-gate precedence cases.
+Its selected spellings miss the disagreements above. Null presence, integral
+spellings, safe-integer acceptance and the original format-1/null bypass are
+fixed. An additional overflow probe (`1e309`) also differs at JSON parsing
+(Rust rejects an out-of-range number; JS parses Infinity and reports `got null`);
+the finite examples above establish this finding without depending on that
+broader parser difference.
+
+### 3. P2 — validation order agrees on format gates, but not on values
+
+Locations: `rust/src/pkg.rs:277`–310, `runtime-js/bundle.js:523`–538.
+The fixture checks gates on otherwise well-typed headers. It does not cover
+simultaneously invalid values. Rust checks overlaps before `trail_min`, while
+JS checks `trail_min` before overlaps; their tab conflict checks surround the
+new value check in opposite orders too.
+
+Exact package:
+
+```json
+{"format":"et-doc-rules/4","indent":2,"tokens":[],"rules":{},"comments":["c"],"whitespace_nodes":["c"],"trail_min":null}
+```
+
+Exact tree, width 80, also used for the next probe:
+
+```json
+{"language":"toy","source":"","root":{"type":"file","start":0,"end":0}}
+```
+
+Observed: Rust refuses with
+`` `whitespace_nodes` and `comments` must not overlap ``; JS refuses with
+`` `trail_min` must be a non-negative safe integer, got null ``.
+
+Second exact package:
+
+```json
+{"format":"et-doc-rules/4","indent":2,"tokens":[],"rules":{},"tab_stop":1,"tab_indent":true,"trail_min":null}
+```
+
+Observed: Rust refuses with
+`` `trail_min` must be a non-negative safe integer, got null ``; JS refuses with
+`` `tab_stop` and `tab_indent` both spell the indent; pick one ``.
+All four invocations exit 1 with empty stdout. Expected: the same first error
+in both runtimes. For example, adopting Rust's order yields the overlap error
+for the first package and the `trail_min` error for the second. Align the value
+check order and add both raw packages to the shared fixture.
+
+The comment that every format gate runs before any value check is also too
+broad: Rust deserializes typed fields before entering `TryFrom`. With format 1,
+`comment_gap: -1` and `trail_min: 1`, Rust rejects the negative usize during
+deserialization while JS reports the `trail_min` format gate. Typed-header
+deserialization predates these fixes; the two v4 cases above isolate the new
+field's remaining ordering problem.
+
+### Fix scope, score and tests
+
+The conservative fallback deliberately loses whitespace formatting for
+non-`vec` macro invocations that main previously formatted: they retain their
+original spacing and wrapping, including over-width lines. Qualified standard
+calls such as `std::vec!` also take this fallback. That is a defensible tradeoff
+for preserving arbitrary token syntax, and was allowed by Round 1. It does
+not make a spelling-based exception sound.
+
+Using the current JS evaluator with the main, pre-fix and current package
+snapshots, I visited all **423 corpus width cases**: no output changed between
+pre-fix and current. Applying the manifest's incomparable-file exclusions gives
+**265/394 overall, Rust 24/36**, versus main's 263/394 and Rust 22/36. Thus the
+unchanged-score claim is correct relative to the pre-fix branch. It measures
+the existing corpus, which lacks the shadowed-`vec` case. This was an output
+comparison against frozen references, not a rerun of the scorer's other gates.
+
+The new tests do exercise production code. Rust parses raw text into `Package`
+through its actual deserializer, checks exact errors, then calls `run` on the
+real evaluator for accepted rows. JS parses the same raw text and calls exported
+`format`, which loads the package and evaluates it. Macro tests load the shipped
+Rust package and format the committed trees. Neither test reimplements the
+acceptance predicate or comma rule. The existing one-item discriminator still
+distinguishes threshold 1 from an ignored header. The gaps are fixture coverage,
+not fake test paths; compilation is external evidence, not asserted by the new
+macro unit test itself.
+
+Inspected every file in the fix diff. The large part is the 852-line macro CST
+fixture, the 99-line header table and fixture-driving tests. No additional
+independent blocker was found beyond the three findings above. The done-note,
+REVIEW guard entries and FINDINGS closure overstate completeness until these
+remaining cases are covered.
+
+Validation: Rust `docfmt` unit suite **146 passed**; JS bundle suite **118
+passed**. Builds, caches and temporary probes were kept under `/tmp`; the JS
+suite used an identical temporary copy with the newly built Rust binary at its
+expected relative path and test isolation disabled for this environment.
+`rustfmt --edition 2021 --check` on the two changed Rust sources and the fix
+diff's whitespace check passed. Python probes used `uv run`.
+The six `ProseRoutesResolveTests` passed with the appended report.
+black, taplo, shfmt and ormolu are not installed; their checks were not run.
+No full `./test.sh`, reference regeneration, push or other agent CLI was run.
+
+**merge after fixes** — remove the unsound `vec` name exception, make invalid
+`trail_min` diagnostics identical beyond the selected examples, and align its
+value-validation order with the other headers.
