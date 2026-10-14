@@ -128,3 +128,81 @@ The blob copy in the baseline section is environment, not a product change.
 - Forecloses a construct in that package that should count the comment.
 
 **Recommendation.** Keep A. B scored the same and regressed nothing, and it bought no file A missed. A is the smaller change, and it leaves a group free to count the comment. The fact that would change this: a scored file where a group outside the set above is the one whose suffix decides, and the reference keeps that line flat. B would win that file and A would miss it.
+
+## Review fixes
+
+Sol's review (`350324f`) was merge after removing the unused package-wide
+`ignore_suffix` header and the format 4 that existed only for it. Dave had
+chosen per-construct. This removes that header from both runtimes.
+
+Gone: the package field, the reader and the format-4 gate, the eval OR of
+the header into every `group`, and the same default on the groups `paren`
+and `autoparen` build. Maximum format is 3 again. `et-doc-rules/4` is an
+unknown format in both loaders, and that spelling is now one of the
+refusal cases. The mode parser, the printer flag, and the three
+discriminating tests stay. Mode on at width 5 is `ab cd # x`; mode off, and
+mode on at width 4, break. The header assertion on those tests is gone.
+
+A stray `ignore_suffix` field is an unknown header. Both loaders already
+drop unknown headers, so JSON `null` no longer splits them (Rust used to
+treat it as absent; JavaScript refused it).
+
+`DESIGN.md` describes the mode and formats 1–3. FINDINGS entry 6 records
+the choice and the removal. The body's claim that the IR could not express
+either choice is now past tense, so it does not contradict the update.
+LEDGER row 28 is `+279 B`.
+
+Gzip, `len(gzip.compress(bytes, 9))` of `runtime-js/bundle.js`:
+
+| JS runtime | gzip |
+| --- | ---: |
+| Base `69bc53b` | 20,506 B |
+| Reviewed `350324f` | 21,124 B |
+| After this removal | 20,785 B |
+
+That is 339 B off the reviewed runtime, and +279 B over the base. Sol's
+temporary copy was 20,789 B, a saving of 335 B, leaving +283 B. This
+committed source is 4 B smaller. The scorer prints the same 20,785 B.
+
+`./test.sh` exited 0. Clippy was clean (`-D warnings`).
+
+| Suite | Before | After |
+| --- | ---: | ---: |
+| `align_pass` | 8 | 8 |
+| `bench_format` | 148 | 147 |
+| `docfmt` | 148 | 147 |
+| `hl-rust` | 22 | 22 |
+| `ts_check_trees` | 28 | 28 |
+| `runtime-js/bundle.test.js` | 117 | 116 |
+| `runtime-js/highlight.test.js` | 11 | 11 |
+| `web/js/host.test.js` | 19 | 19 |
+| Python unittest | 298 | 298 |
+
+The Rust before-counts are `cargo test -- --list` on `350324f`. The JS
+before-count is Sol's 117 at that commit. Each drop is the deleted header
+test: one library test, linked into both `bench_format` and `docfmt`, and
+one JS test. The printer test, the Rust `format()` test, and the JS
+`format()` test are still in those totals.
+
+Scorer: 269/394, stale 0, unreviewed 0. YAML 14/32, Ruby 17/28, Rust
+23/36, JavaScript 15/28, TypeScript 15/32.
+
+### Divergences from the review
+
+- The ledger figure is +279 B, not Sol's +283 B. Same gzip convention. The
+  gap is this source against the temporary copy.
+- `et-doc-rules/4` was added to the unknown-format refusal lists. Restoring
+  the expected-format string already refuses it; the extra case names the
+  version that was removed.
+- Ruby `chains.rb@40` still says "hunk" in the singular. Sol noted that
+  both chains share the already-named dot-chain cause, so the reason was
+  not rewritten.
+- `docs/gate-narrowing.md` still sketches a future format 4 for
+  `syntax_view` and `list_layouts`. That proposal is a different header,
+  not the removed `ignore_suffix` support.
+- The parenthesized-expression opt-in and the JavaScript review reason are
+  Sol's, in `350324f`, and were left as committed.
+- The review's off-corpus limits (Ruby helper call sites without a fresh
+  reference, and no claim to have audited every JavaScript group) and the
+  comment-swallowing check were bounds, not defects. No further group was
+  opted in.
