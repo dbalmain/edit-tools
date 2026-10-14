@@ -318,12 +318,12 @@ impl<'a> Ctx<'a> {
     fn eval(&mut self, expr: &Expr, f: &Fmt<'a>) -> Result<Doc, Refusal> {
         match expr {
             Expr::Seq(es) => Ok(Doc::Concat(self.eval_all(es, f)?)),
-            Expr::Group(max, es) => {
+            Expr::Group(max, explicit, es) => {
                 let inner = Doc::Concat(self.eval_all(es, f)?);
-                Ok(match max {
-                    Some(n) => Doc::group_max(inner, *n),
-                    None => Doc::group(inner),
-                })
+                // The header is the default. The mode sets the same flag on
+                // this group. Neither turns the other's choice back off.
+                let ignore_suffix = *explicit || f.pkg.ignore_suffix;
+                Ok(Doc::group_mode(inner, *max, ignore_suffix))
             }
             Expr::Indent(es) => {
                 let mut parts = self.eval_all(es, f)?;
@@ -830,15 +830,21 @@ impl<'a> Ctx<'a> {
         } else {
             Doc::IfBreak(Box::new(Doc::text(")")), Box::new(Doc::nil()))
         };
-        Ok(Doc::group(Doc::Concat(vec![
-            open,
-            Doc::indent_unit(
-                &f.pkg.indent_unit(),
-                Doc::Concat(vec![Doc::Soft, Doc::Concat(inner)]),
-            ),
-            Doc::Soft,
-            close,
-        ])))
+        // `paren` builds the group itself, so the mode cannot name it. The
+        // header is that group's default, the same flag `["group", …]` ORs in.
+        Ok(Doc::group_mode(
+            Doc::Concat(vec![
+                open,
+                Doc::indent_unit(
+                    &f.pkg.indent_unit(),
+                    Doc::Concat(vec![Doc::Soft, Doc::Concat(inner)]),
+                ),
+                Doc::Soft,
+                close,
+            ]),
+            None,
+            f.pkg.ignore_suffix,
+        ))
     }
 
     /// Format a child, adding optional parentheses if its type is one the
@@ -855,12 +861,16 @@ impl<'a> Ctx<'a> {
         if !wrap {
             return Ok(inner);
         }
-        Ok(Doc::group(Doc::Concat(vec![
-            Doc::IfBreak(Box::new(Doc::text("(")), Box::new(Doc::nil())),
-            Doc::indent_unit(&f.pkg.indent_unit(), Doc::Concat(vec![Doc::Soft, inner])),
-            Doc::Soft,
-            Doc::IfBreak(Box::new(Doc::text(")")), Box::new(Doc::nil())),
-        ])))
+        Ok(Doc::group_mode(
+            Doc::Concat(vec![
+                Doc::IfBreak(Box::new(Doc::text("(")), Box::new(Doc::nil())),
+                Doc::indent_unit(&f.pkg.indent_unit(), Doc::Concat(vec![Doc::Soft, inner])),
+                Doc::Soft,
+                Doc::IfBreak(Box::new(Doc::text(")")), Box::new(Doc::nil())),
+            ]),
+            None,
+            f.pkg.ignore_suffix,
+        ))
     }
 
     fn each(&mut self, sel: &Sel, sep: &Expr, f: &Fmt<'a>) -> Result<Doc, Refusal> {
@@ -1928,6 +1938,79 @@ try {{
             .status()
             .expect("spawn node");
         assert!(status.success(), "js runtime disagreed (exit {status})");
+    }
+
+    fn commented_statement(
+        group_head: &[&str],
+        header: bool,
+    ) -> (PackageMap, String, serde_json::Value) {
+        let mut group = vec![json!("group")];
+        for part in group_head {
+            group.push(json!(part));
+        }
+        group.extend([
+            json!(["child", "named"]),
+            json!(["line"]),
+            json!(["child", "named"]),
+        ]);
+        let mut raw = json!({
+            "format": if header { "et-doc-rules/4" } else { "et-doc-rules/1" },
+            "indent": 2,
+            "comments": ["comment"],
+            "rules": {
+                "file": ["child", "named"],
+                "stmt": group,
+            },
+        });
+        if header {
+            raw["ignore_suffix"] = json!(true);
+        }
+        let source = "ab cd # x".to_owned();
+        // The comment is a sibling of `stmt`, so `decorate` puts Suffix and
+        // BreakParent *after* the group. That is the shape fits sees.
+        let root = json!({
+            "type": "file", "start": 0, "end": 9,
+            "children": [
+                {
+                    "type": "stmt", "start": 0, "end": 5,
+                    "children": [
+                        {"type": "name", "start": 0, "end": 2, "text": "ab"},
+                        {"type": "name", "start": 3, "end": 5, "text": "cd"}
+                    ]
+                },
+                {"type": "comment", "start": 6, "end": 9, "text": "# x"}
+            ]
+        });
+        (
+            one(serde_json::from_value(raw).expect("package parses")),
+            source,
+            root,
+        )
+    }
+
+    #[test]
+    fn a_flat_group_keeps_a_trailing_comment_only_when_told_to_ignore_it() {
+        // "ab cd" is 5 columns; the comment takes the line to 9.
+        let off = commented_statement(&[], false);
+        assert_eq!(
+            run_on(&off.0, &off.1, off.2, 5).expect("counts the comment"),
+            "ab\ncd # x\n"
+        );
+        let mode = commented_statement(&["ignore-suffix"], false);
+        assert_eq!(
+            run_on(&mode.0, &mode.1, mode.2.clone(), 5).expect("mode ignores it"),
+            "ab cd # x\n"
+        );
+        // The flat text itself still has to fit.
+        assert_eq!(
+            run_on(&mode.0, &mode.1, mode.2, 4).expect("too narrow"),
+            "ab\ncd # x\n"
+        );
+        let header = commented_statement(&[], true);
+        assert_eq!(
+            run_on(&header.0, &header.1, header.2, 5).expect("header ignores it"),
+            "ab cd # x\n"
+        );
     }
 
     #[test]
@@ -3596,18 +3679,16 @@ try {{
     #[test]
     fn a_prefix_owning_host_marks_every_row_of_the_table_it_contains() {
         let source = "> | a |\n> |-|\n> | bb |\n";
-        let packages = one(
-            serde_json::from_value(json!({
-                "format": "et-doc-rules/1",
-                "indent": 2,
-                "tokens": ["|", "cont", "marker"],
-                "rules": {
-                    "quote": ["prefix", "t:marker", "marker", ["child", "t:table"]],
-                    "table": ["table"],
-                },
-            }))
-            .expect("quoted-table package parses"),
-        );
+        let packages = one(serde_json::from_value(json!({
+            "format": "et-doc-rules/1",
+            "indent": 2,
+            "tokens": ["|", "cont", "marker"],
+            "rules": {
+                "quote": ["prefix", "t:marker", "marker", ["child", "t:table"]],
+                "table": ["table"],
+            },
+        }))
+        .expect("quoted-table package parses"));
         let root = json!({
             "type": "quote", "start": 0, "end": 23,
             "children": [

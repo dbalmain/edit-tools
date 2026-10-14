@@ -251,6 +251,71 @@ test("srcgap preserves horizontal space and safely breaks it", () => {
   assert.throws(() => runOn(pkg, "a  b", reversed, 80), /a valid source gap/);
 });
 
+test("a flat group keeps a trailing comment only when told to ignore it", () => {
+  // "ab cd" is 5 columns; the comment takes the line to 9. The comment is a
+  // sibling of `stmt`, so decorate puts the suffix after the group.
+  const source = "ab cd # x";
+  const root = {
+    type: "file", start: 0, end: 9,
+    children: [
+      {
+        type: "stmt", start: 0, end: 5,
+        children: [span("name", 0, 2, "ab"), span("name", 3, 5, "cd")],
+      },
+      span("comment", 6, 9, "# x"),
+    ],
+  };
+  const pkg = (head, header) => ({
+    format: header ? "et-doc-rules/4" : "et-doc-rules/1",
+    indent: 2,
+    comments: ["comment"],
+    ...(header ? { ignore_suffix: true } : {}),
+    rules: {
+      file: ["child", "named"],
+      stmt: ["group", ...head, ["child", "named"], ["line"], ["child", "named"]],
+    },
+  });
+  assert.equal(runOn(pkg([], false), source, root, 5), "ab\ncd # x\n");
+  assert.equal(runOn(pkg(["ignore-suffix"], false), source, root, 5), "ab cd # x\n");
+  assert.equal(runOn(pkg(["ignore-suffix"], false), source, root, 4), "ab\ncd # x\n");
+  assert.equal(runOn(pkg([], true), source, root, 5), "ab cd # x\n");
+});
+
+test("group ignore-suffix composes with the fraction and refuses a bad mode", () => {
+  const empty = { type: "file", start: 0, end: 0 };
+  const load = (rule) => run(toy({ file: rule }), empty, 80);
+  load(["group", "ignore-suffix", 0.18, ["line"]]);
+  load(["group", 0.18, "ignore-suffix", ["line"]]);
+  assert.throws(
+    () => load(["group", "count-suffix", ["line"]]),
+    (e) => e instanceof Refusal
+      && e.message === "unknown `group` mode `count-suffix`; expected `ignore-suffix`",
+  );
+  assert.throws(
+    () => load(["group", "ignore-suffix", "ignore-suffix", ["line"]]),
+    (e) => e instanceof Refusal && e.message === "`group` takes `ignore-suffix` at most once",
+  );
+  assert.throws(
+    () => load(["group", 0.18, 0.5, ["line"]]),
+    (e) => e instanceof Refusal && e.message === "`group` takes at most one fraction cap",
+  );
+});
+
+test("ignore_suffix requires format 4 and a boolean", () => {
+  assert.throws(
+    () => run(commentsPkg({ ignore_suffix: true }), commentedFile([], 0), 80),
+    (e) => e instanceof Refusal
+      && e.message === "`ignore_suffix` requires package format et-doc-rules/4",
+  );
+  const bad = commentsPkg({ format: "et-doc-rules/4", ignore_suffix: "yes" });
+  assert.throws(
+    () => run(bad, commentedFile([], 0), 80),
+    (e) => e instanceof Refusal && e.message === '`ignore_suffix` must be a boolean, got "yes"',
+  );
+  const ok = commentsPkg({ format: "et-doc-rules/4", ignore_suffix: true });
+  assert.equal(run(ok, commentedFile([], 0), 80), "\n");
+});
+
 test("a group fraction breaks a construct that still fits the line", () => {
   const rule = [
     "group", 0.18, ["tok", "("],
@@ -737,7 +802,7 @@ test("comment fields refuse invalid counts", () => {
 });
 
 const UNKNOWN_FORMAT_EXPECTED =
-  "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3`";
+  "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3` or `et-doc-rules/4`";
 
 test("the current package format is required", () => {
   const pkg = toy({ list: listRule });

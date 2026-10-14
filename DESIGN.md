@@ -257,7 +257,17 @@ not layout in the Wadler sense and a package that does not align uses neither.
 
 `["group", 0.18, e…]` takes an optional leading fraction: the group must fit
 within that fraction of the width, not the whole of it. rustfmt's nine widths are
-what forced it.
+what forced it. `["group", "ignore-suffix", e…]` is the other leading operand
+(FINDINGS 6). `fits` then skips `Suffix` nodes while measuring that group, so a
+trailing comment can overflow the line. The fraction and the mode compose in
+either order, at most one of each. A `BreakParent` inside the group still pins
+it. The header `ignore_suffix` (boolean, absent means false) sets the same flag
+on every group, including the groups `paren` and `autoparen` build. Either
+spelling turns the flag on; neither turns the other's choice off. A present
+`ignore_suffix`, including `false`, requires format 4: an older loader drops an
+unknown header field and would silently count the comment. The mode is an
+operand, which an older runtime already refuses, so a mode-only package stays
+on its current format.
 
 ### Choice
 
@@ -310,11 +320,13 @@ accidentally become block merely because a deeper nested element is block.
 ```
 
 `format` is required. Both runtimes accept `et-doc-rules/1`,
-`et-doc-rules/2` and `et-doc-rules/3`, refusing other values by name. Version 2
-adds the `whitespace_nodes` declaration below; version 3 adds
-`source_partitions`. The 29 opcodes are the same in all three. Packages using
-`whitespace_nodes` must say version 2 or later, including an empty list;
-packages using `source_partitions` must say version 3, including an empty list.
+`et-doc-rules/2`, `et-doc-rules/3` and `et-doc-rules/4`, refusing other values
+by name. Version 2 adds the `whitespace_nodes` declaration below; version 3
+adds `source_partitions`; version 4 adds the `ignore_suffix` header. The 29
+opcodes are the same in all four. Packages using `whitespace_nodes` must say
+version 2 or later, including an empty list; packages using
+`source_partitions` must say version 3, including an empty list. Packages that
+set `ignore_suffix` must say version 4, including when the value is `false`.
 The markdown package uses version 2; older runtimes refuse it at load instead of
 silently ignoring its layout policy. Existing version 1 packages keep their
 behaviour.

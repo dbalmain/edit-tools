@@ -45,7 +45,7 @@ function validateNode(node, bytes) {
 
 const FORMAT_PREFIX = "et-doc-rules/";
 const MIN_FORMAT_VERSION = 1;
-const MAX_FORMAT_VERSION = 3;
+const MAX_FORMAT_VERSION = 4;
 const MAX_MACRO_DEPTH = 32;
 
 function formatName(version) {
@@ -88,6 +88,10 @@ function allowsWhitespaceNodes(version) {
 
 function allowsSourcePartitions(version) {
   return version >= 3;
+}
+
+function allowsIgnoreSuffix(version) {
+  return version >= 4;
 }
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -286,8 +290,7 @@ function validateExpr(value) {
       return;
     }
     case "group": {
-      const body = typeof rest[0] === "number" ? (parseGroupMax(rest[0]), rest.slice(1)) : rest;
-      body.forEach(validateExpr);
+      takeGroupOptions(rest).body.forEach(validateExpr);
       return;
     }
     case "line":
@@ -477,6 +480,7 @@ function buildPackage(pkg) {
   const tab_stop = tabStopField(pkg, comment_cells);
   const comment_gap = gapField(pkg, "comment_gap");
   const blank_cap = gapField(pkg, "blank_cap");
+  const ignore_suffix = ignoreSuffixField(pkg, version);
   const flatten_fields = flattenFields(pkg);
   gapOwnerField(pkg);
   blankOwnerField(pkg);
@@ -523,7 +527,16 @@ function buildPackage(pkg) {
       return [name, expanded];
     }),
   );
-  return { ...pkg, comment_cells, tab_stop, comment_gap, blank_cap, flatten_fields, rules };
+  return {
+    ...pkg,
+    comment_cells,
+    tab_stop,
+    comment_gap,
+    blank_cap,
+    ignore_suffix,
+    flatten_fields,
+    rules,
+  };
 }
 
 // ---------------------------------------------------------------- the Doc IR
@@ -533,13 +546,59 @@ function buildPackage(pkg) {
 // parent through an explicit `breakParent` instead.
 const text = (s) => ({ k: "text", s, brk: false });
 const concat = (parts) => ({ k: "concat", parts, brk: parts.some((p) => p.brk) });
-const group = (d, max) => (max == null ? { k: "group", d, brk: d.brk } : { k: "group", d, brk: d.brk, max });
+const group = (d, max, ignoreSuffix = false) => {
+  const node = { k: "group", d, brk: d.brk, ignoreSuffix };
+  if (max != null) node.max = max;
+  return node;
+};
 
 function parseGroupMax(value) {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 1) {
     throw new Refusal(`\`group\` max must be a fraction in (0, 1], got ${JSON.stringify(value)}`);
   }
   return value;
+}
+
+/** Leading operands of `group`: at most one fraction and `ignore-suffix`, either order. */
+function takeGroupOptions(rest) {
+  let max;
+  let ignoreSuffix = false;
+  let at = 0;
+  while (at < rest.length) {
+    const head = rest[at];
+    if (typeof head === "number") {
+      if (max !== undefined) throw new Refusal("`group` takes at most one fraction cap");
+      max = parseGroupMax(head);
+      at++;
+      continue;
+    }
+    if (typeof head === "string") {
+      if (head !== "ignore-suffix") {
+        throw new Refusal(`unknown \`group\` mode \`${head}\`; expected \`ignore-suffix\``);
+      }
+      if (ignoreSuffix) throw new Refusal("`group` takes `ignore-suffix` at most once");
+      ignoreSuffix = true;
+      at++;
+      continue;
+    }
+    break;
+  }
+  return { max, ignoreSuffix, body: rest.slice(at) };
+}
+
+/** Absent counts the comment. A present field, including false, needs format 4:
+ *  an older runtime would drop it and silently count. */
+function ignoreSuffixField(pkg, version) {
+  if (pkg.ignore_suffix === undefined) return false;
+  if (!allowsIgnoreSuffix(version)) {
+    throw new Refusal("`ignore_suffix` requires package format et-doc-rules/4");
+  }
+  if (typeof pkg.ignore_suffix !== "boolean") {
+    throw new Refusal(
+      `\`ignore_suffix\` must be a boolean, got ${JSON.stringify(pkg.ignore_suffix)}`,
+    );
+  }
+  return pkg.ignore_suffix;
 }
 const indent = (unit, d) => ({ k: "indent", unit, blank: undefined, d, brk: d.brk });
 const resetIndent = { k: "resetIndent", brk: false };
@@ -611,7 +670,7 @@ const BREAK = 1;
 /** Does `next` fit in `rem` columns, given the work still on the printer's
  *  stack? Measuring the rest of the line -- not just the group -- is what
  *  makes a trailing `)` or a trailing comment count against the budget. */
-function fits(next, rest, rem, mustBeFlat = false) {
+function fits(next, rest, rem, mustBeFlat = false, ignoreSuffix = false) {
   const stack = [next];
   let restAt = rest.length;
   for (;;) {
@@ -657,9 +716,12 @@ function fits(next, rest, rem, mustBeFlat = false) {
       case "ifBreak":
         stack.push([ind, mode, mode === BREAK ? doc.b : doc.f]);
         break;
-      // Black counts a trailing comment against the line budget, and so do we.
+      // Black and taplo count a trailing comment. A group opts out with
+      // `ignoreSuffix`: decorate emits the suffix after the group, so it is
+      // on `rest` here, and skipping it is what lets the group stay flat.
+      // A breakParent inside the group still pins it.
       case "suffix":
-        stack.push([ind, FLAT, doc.d]);
+        if (!ignoreSuffix) stack.push([ind, FLAT, doc.d]);
         break;
       case "cell":
       case "cellBreak":
@@ -723,9 +785,9 @@ function print(doc, cols, tabStop = 0) {
           stack.push([pushIndent(ind, d.unit, d.blank), mode, d.d]);
           break;
         case "group": {
-          let flat = !d.brk && fits([ind, FLAT, d.d], stack, cols - pos);
+          let flat = !d.brk && fits([ind, FLAT, d.d], stack, cols - pos, false, d.ignoreSuffix);
           if (flat && d.max != null) {
-            flat = fits([ind, FLAT, d.d], [], Math.round(d.max * cols));
+            flat = fits([ind, FLAT, d.d], [], Math.round(d.max * cols), false, d.ignoreSuffix);
           }
           stack.push([ind, flat ? FLAT : BREAK, d.d]);
           break;
@@ -1353,9 +1415,14 @@ class Ctx {
       case "seq":
         return concat(rest.map((e) => this.eval(e)));
       case "group": {
-        const max = typeof rest[0] === "number" ? parseGroupMax(rest[0]) : undefined;
-        const body = max === undefined ? rest : rest.slice(1);
-        return group(concat(body.map((e) => this.eval(e))), max);
+        // The header is the default. The mode sets the same flag on this
+        // group. Neither turns the other's choice back off.
+        const { max, ignoreSuffix, body } = takeGroupOptions(rest);
+        return group(
+          concat(body.map((e) => this.eval(e))),
+          max,
+          ignoreSuffix || this.fmt.ignoreSuffix,
+        );
       }
       case "indent":
         return indent(
@@ -1750,7 +1817,13 @@ class Ctx {
     } else {
       close = ifBreak(text(")"), nil);
     }
-    return group(concat([open, indent(this.fmt.indentUnit, concat([soft, ...inner])), soft, close]));
+    // `paren` builds the group itself, so the mode cannot name it. The header
+    // is that group's default, the same flag `["group", …]` ORs in.
+    return group(
+      concat([open, indent(this.fmt.indentUnit, concat([soft, ...inner])), soft, close]),
+      undefined,
+      this.fmt.ignoreSuffix,
+    );
   }
 
   /** Format a child, adding optional parentheses if its type is one the
@@ -1762,6 +1835,8 @@ class Ctx {
     if (!wrap) return inner;
     return group(
       concat([ifBreak(text("("), nil), indent(this.fmt.indentUnit, concat([soft, inner])), soft, ifBreak(text(")"), nil)]),
+      undefined,
+      this.fmt.ignoreSuffix,
     );
   }
 
@@ -1958,6 +2033,7 @@ class Formatter {
     this.optionalParens = new Set(this.pkg.optional_parens ?? []);
     this.precedence = this.pkg.precedence ?? {};
     this.commentGap = this.pkg.comment_gap;
+    this.ignoreSuffix = this.pkg.ignore_suffix === true;
     this.blankCap = this.pkg.blank_cap;
     this.flatten = this.pkg.flatten_fields;
     this.semanticEof = false;

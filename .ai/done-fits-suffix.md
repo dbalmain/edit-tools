@@ -38,7 +38,19 @@ FINDINGS 6 is right about the fit, and the comment at `rust/src/doc.rs:402` is a
 
 So the shape is one flag on the group, consulted only by `fits`: skip `Suffix` nodes for that measurement, both inside the group and still on the stack. The package header `ignore_suffix` is the default of that flag. `["group", "ignore-suffix", …]` sets it on one group. A leading fraction and the mode compose in either order. Old runtimes drop unknown header fields, so a present `ignore_suffix` requires `et-doc-rules/4`. The mode string is an operand, which an old runtime already refuses, so a mode-only package stays on its current format.
 
-Entry 3 (`trail` pins via `BreakParent`) and entry 15 (one layout per group) are unchanged.
+Entry 3 (`trail` pins via `BreakParent`) and entry 15 (one layout per group) are unchanged. `paren` and `autoparen` build groups the mode cannot name, so they take the header flag too. Fill's own `fits` calls still count suffixes: fill is not a group (FINDINGS 33). A `GroupMax` cap is the group's own span and gets the same flag.
+
+Runtime gzip, `len(gzip.compress(runtime-js/bundle.js, 9))`: **20506 → 21124 B (+618 B)**. Ledger row 28. Format 4 is required only when the header field is present. Mode-only packages stay on their current format.
+
+## Revert check
+
+Done, then restored. With the `fits` suffix arm forced to count the comment again (the flag left in place but ignored):
+
+- Rust `doc::tests::a_group_can_ignore_a_trailing_comment_when_it_fits_flat` failed: left `"ab\ncd # x"`, right `"ab cd # x"` (`doc.rs` printer test, width 5, mode on).
+- Rust `eval::tests::a_flat_group_keeps_a_trailing_comment_only_when_told_to_ignore_it` failed the same way, through `format()`: left `"ab\ncd # x\n"`, right `"ab cd # x\n"`.
+- JS `a flat group keeps a trailing comment only when told to ignore it` failed: actual `"ab\ncd # x\n"`, expected `"ab cd # x\n"`.
+
+The skip is what those tests measure. Both files were restored; the skip is back.
 
 ## Groups chosen
 
