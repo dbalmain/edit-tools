@@ -724,24 +724,26 @@ can merge without it — no package exists that would exploit the hole.
 **Status:** open · **Cost:** local · **Languages:** YAML, TOML (opposite
 directions)
 
-**Update (2026-10-15, `wt/fits-suffix`):** both spellings exist, and the
-mechanism is the one this entry describes. `decorate` emits the suffix and
-its `BreakParent` after the group's doc, so that `BreakParent` does not pin
-the group. `fits` was counting the suffix because it is still on the printer
-stack. The comment in `doc.rs` about flushing a queued suffix beside
+**Update (2026-10-15, `wt/fits-suffix`):** Dave chose the per-construct mode.
+`["group", "ignore-suffix", …]` sets the flag; absent, the comment still
+counts. The package header and format 4 were removed: once the mode is the
+spelling, a header that ORs on for every group has no consumer, and it cannot
+name a group that should still count the suffix. `decorate` emits the suffix
+and its `BreakParent` after the group's doc, so that `BreakParent` does not
+pin the group. `fits` was counting the suffix because it is still on the
+printer stack. The comment in `doc.rs` about flushing a queued suffix beside
 `BreakParent` is the print-time flush (entry 33), a different question.
-`["group", "ignore-suffix", …]` and the header `ignore_suffix` (format
-`et-doc-rules/4`) set one flag; absent, the comment still counts. On the
-files whose reviews cited this entry, the header and the per-construct mode
-produced the same bytes. Effective agreement, with a resolved review counted
-as agreement: YAML 12/32 → 14/32, Ruby 14/28 → 17/28, Rust 22/36 → 23/36.
-JavaScript stays 15/28 (the final hunk of `comments.js@40` agrees; the file
-still diverges on entry 9). TypeScript stays 15/32. The spelling is still
-open. This entry stays open: the compound files still need entries 9 and 10,
-and the default has to keep counting the comment for black and taplo.
+`paren` and `autoparen` build their own groups and do not take the mode.
+Effective agreement, with a resolved review counted as agreement:
+YAML 12/32 → 14/32, Ruby 14/28 → 17/28, Rust 22/36 → 23/36. JavaScript
+stays 15/28 (the final hunk of `comments.js@40` agrees; the file still
+diverges on entry 9). TypeScript stays 15/32: no group there was the
+deciding one. This entry stays open because the compound files still need
+entries 9 and 10, and the default has to keep counting the comment for
+black and taplo.
 
 References disagree about whether a trailing comment counts toward the width a
-group must fit in, and the IR has no way to say either.
+group must fit in. When this entry was opened, the IR had no way to say either.
 
 - **taplo** counts it: it will break a TOML collection to make room for the
   comment.
@@ -769,10 +771,9 @@ and four more where it compounds with another cause. Ruby's report notes that
 syntax_tree therefore *manufactures* overflow, which is reference behaviour and
 not a package defect.
 
-**Decide when:** the spelling, not the mechanism. Both spellings are in the
-tree on `wt/fits-suffix` and the measurement is in `.ai/done-fits-suffix.md`.
-The entry stays open until that choice is made, and because the compound files
-still need entries 9 and 10.
+**Decide when:** the compound files, entries 9 and 10. The spelling is
+decided: per-construct `ignore-suffix`, no package header. The measurement
+is in `.ai/done-fits-suffix.md`.
 
 ## 7. A rule cannot tell a comment-forced break from a width-forced break
 

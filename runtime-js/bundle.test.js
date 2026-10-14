@@ -265,20 +265,18 @@ test("a flat group keeps a trailing comment only when told to ignore it", () => 
       span("comment", 6, 9, "# x"),
     ],
   };
-  const pkg = (head, header) => ({
-    format: header ? "et-doc-rules/4" : "et-doc-rules/1",
+  const pkg = (head) => ({
+    format: "et-doc-rules/1",
     indent: 2,
     comments: ["comment"],
-    ...(header ? { ignore_suffix: true } : {}),
     rules: {
       file: ["child", "named"],
       stmt: ["group", ...head, ["child", "named"], ["line"], ["child", "named"]],
     },
   });
-  assert.equal(runOn(pkg([], false), source, root, 5), "ab\ncd # x\n");
-  assert.equal(runOn(pkg(["ignore-suffix"], false), source, root, 5), "ab cd # x\n");
-  assert.equal(runOn(pkg(["ignore-suffix"], false), source, root, 4), "ab\ncd # x\n");
-  assert.equal(runOn(pkg([], true), source, root, 5), "ab cd # x\n");
+  assert.equal(runOn(pkg([]), source, root, 5), "ab\ncd # x\n");
+  assert.equal(runOn(pkg(["ignore-suffix"]), source, root, 5), "ab cd # x\n");
+  assert.equal(runOn(pkg(["ignore-suffix"]), source, root, 4), "ab\ncd # x\n");
 });
 
 test("group ignore-suffix composes with the fraction and refuses a bad mode", () => {
@@ -299,21 +297,6 @@ test("group ignore-suffix composes with the fraction and refuses a bad mode", ()
     () => load(["group", 0.18, 0.5, ["line"]]),
     (e) => e instanceof Refusal && e.message === "`group` takes at most one fraction cap",
   );
-});
-
-test("ignore_suffix requires format 4 and a boolean", () => {
-  assert.throws(
-    () => run(commentsPkg({ ignore_suffix: true }), commentedFile([], 0), 80),
-    (e) => e instanceof Refusal
-      && e.message === "`ignore_suffix` requires package format et-doc-rules/4",
-  );
-  const bad = commentsPkg({ format: "et-doc-rules/4", ignore_suffix: "yes" });
-  assert.throws(
-    () => run(bad, commentedFile([], 0), 80),
-    (e) => e instanceof Refusal && e.message === '`ignore_suffix` must be a boolean, got "yes"',
-  );
-  const ok = commentsPkg({ format: "et-doc-rules/4", ignore_suffix: true });
-  assert.equal(run(ok, commentedFile([], 0), 80), "\n");
 });
 
 test("a group fraction breaks a construct that still fits the line", () => {
@@ -802,7 +785,7 @@ test("comment fields refuse invalid counts", () => {
 });
 
 const UNKNOWN_FORMAT_EXPECTED =
-  "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3` or `et-doc-rules/4`";
+  "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3`";
 
 test("the current package format is required", () => {
   const pkg = toy({ list: listRule });
@@ -818,6 +801,7 @@ test("the current package format is required", () => {
 test("an unknown package format names the value found and expected", () => {
   const pkg = toy({ list: listRule });
   for (const found of [
+    "et-doc-rules/4",
     "et-doc-rules/99",
     "et-doc-rules/01",
     "et-doc-rules/1.0",

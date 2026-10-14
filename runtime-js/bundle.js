@@ -45,7 +45,7 @@ function validateNode(node, bytes) {
 
 const FORMAT_PREFIX = "et-doc-rules/";
 const MIN_FORMAT_VERSION = 1;
-const MAX_FORMAT_VERSION = 4;
+const MAX_FORMAT_VERSION = 3;
 const MAX_MACRO_DEPTH = 32;
 
 function formatName(version) {
@@ -88,10 +88,6 @@ function allowsWhitespaceNodes(version) {
 
 function allowsSourcePartitions(version) {
   return version >= 3;
-}
-
-function allowsIgnoreSuffix(version) {
-  return version >= 4;
 }
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -480,7 +476,6 @@ function buildPackage(pkg) {
   const tab_stop = tabStopField(pkg, comment_cells);
   const comment_gap = gapField(pkg, "comment_gap");
   const blank_cap = gapField(pkg, "blank_cap");
-  const ignore_suffix = ignoreSuffixField(pkg, version);
   const flatten_fields = flattenFields(pkg);
   gapOwnerField(pkg);
   blankOwnerField(pkg);
@@ -533,7 +528,6 @@ function buildPackage(pkg) {
     tab_stop,
     comment_gap,
     blank_cap,
-    ignore_suffix,
     flatten_fields,
     rules,
   };
@@ -586,20 +580,6 @@ function takeGroupOptions(rest) {
   return { max, ignoreSuffix, body: rest.slice(at) };
 }
 
-/** Absent counts the comment. A present field, including false, needs format 4:
- *  an older runtime would drop it and silently count. */
-function ignoreSuffixField(pkg, version) {
-  if (pkg.ignore_suffix === undefined) return false;
-  if (!allowsIgnoreSuffix(version)) {
-    throw new Refusal("`ignore_suffix` requires package format et-doc-rules/4");
-  }
-  if (typeof pkg.ignore_suffix !== "boolean") {
-    throw new Refusal(
-      `\`ignore_suffix\` must be a boolean, got ${JSON.stringify(pkg.ignore_suffix)}`,
-    );
-  }
-  return pkg.ignore_suffix;
-}
 const indent = (unit, d) => ({ k: "indent", unit, blank: undefined, d, brk: d.brk });
 const resetIndent = { k: "resetIndent", brk: false };
 const prefixIndent = (unit, blank, d) => concat([
@@ -1415,14 +1395,8 @@ class Ctx {
       case "seq":
         return concat(rest.map((e) => this.eval(e)));
       case "group": {
-        // The header is the default. The mode sets the same flag on this
-        // group. Neither turns the other's choice back off.
         const { max, ignoreSuffix, body } = takeGroupOptions(rest);
-        return group(
-          concat(body.map((e) => this.eval(e))),
-          max,
-          ignoreSuffix || this.fmt.ignoreSuffix,
-        );
+        return group(concat(body.map((e) => this.eval(e))), max, ignoreSuffix);
       }
       case "indent":
         return indent(
@@ -1817,13 +1791,7 @@ class Ctx {
     } else {
       close = ifBreak(text(")"), nil);
     }
-    // `paren` builds the group itself, so the mode cannot name it. The header
-    // is that group's default, the same flag `["group", …]` ORs in.
-    return group(
-      concat([open, indent(this.fmt.indentUnit, concat([soft, ...inner])), soft, close]),
-      undefined,
-      this.fmt.ignoreSuffix,
-    );
+    return group(concat([open, indent(this.fmt.indentUnit, concat([soft, ...inner])), soft, close]));
   }
 
   /** Format a child, adding optional parentheses if its type is one the
@@ -1835,8 +1803,6 @@ class Ctx {
     if (!wrap) return inner;
     return group(
       concat([ifBreak(text("("), nil), indent(this.fmt.indentUnit, concat([soft, inner])), soft, ifBreak(text(")"), nil)]),
-      undefined,
-      this.fmt.ignoreSuffix,
     );
   }
 
@@ -2033,7 +1999,6 @@ class Formatter {
     this.optionalParens = new Set(this.pkg.optional_parens ?? []);
     this.precedence = this.pkg.precedence ?? {};
     this.commentGap = this.pkg.comment_gap;
-    this.ignoreSuffix = this.pkg.ignore_suffix === true;
     this.blankCap = this.pkg.blank_cap;
     this.flatten = this.pkg.flatten_fields;
     this.semanticEof = false;

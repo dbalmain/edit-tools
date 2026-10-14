@@ -318,12 +318,9 @@ impl<'a> Ctx<'a> {
     fn eval(&mut self, expr: &Expr, f: &Fmt<'a>) -> Result<Doc, Refusal> {
         match expr {
             Expr::Seq(es) => Ok(Doc::Concat(self.eval_all(es, f)?)),
-            Expr::Group(max, explicit, es) => {
+            Expr::Group(max, ignore_suffix, es) => {
                 let inner = Doc::Concat(self.eval_all(es, f)?);
-                // The header is the default. The mode sets the same flag on
-                // this group. Neither turns the other's choice back off.
-                let ignore_suffix = *explicit || f.pkg.ignore_suffix;
-                Ok(Doc::group_mode(inner, *max, ignore_suffix))
+                Ok(Doc::group_mode(inner, *max, *ignore_suffix))
             }
             Expr::Indent(es) => {
                 let mut parts = self.eval_all(es, f)?;
@@ -830,21 +827,15 @@ impl<'a> Ctx<'a> {
         } else {
             Doc::IfBreak(Box::new(Doc::text(")")), Box::new(Doc::nil()))
         };
-        // `paren` builds the group itself, so the mode cannot name it. The
-        // header is that group's default, the same flag `["group", …]` ORs in.
-        Ok(Doc::group_mode(
-            Doc::Concat(vec![
-                open,
-                Doc::indent_unit(
-                    &f.pkg.indent_unit(),
-                    Doc::Concat(vec![Doc::Soft, Doc::Concat(inner)]),
-                ),
-                Doc::Soft,
-                close,
-            ]),
-            None,
-            f.pkg.ignore_suffix,
-        ))
+        Ok(Doc::group(Doc::Concat(vec![
+            open,
+            Doc::indent_unit(
+                &f.pkg.indent_unit(),
+                Doc::Concat(vec![Doc::Soft, Doc::Concat(inner)]),
+            ),
+            Doc::Soft,
+            close,
+        ])))
     }
 
     /// Format a child, adding optional parentheses if its type is one the
@@ -861,16 +852,12 @@ impl<'a> Ctx<'a> {
         if !wrap {
             return Ok(inner);
         }
-        Ok(Doc::group_mode(
-            Doc::Concat(vec![
-                Doc::IfBreak(Box::new(Doc::text("(")), Box::new(Doc::nil())),
-                Doc::indent_unit(&f.pkg.indent_unit(), Doc::Concat(vec![Doc::Soft, inner])),
-                Doc::Soft,
-                Doc::IfBreak(Box::new(Doc::text(")")), Box::new(Doc::nil())),
-            ]),
-            None,
-            f.pkg.ignore_suffix,
-        ))
+        Ok(Doc::group(Doc::Concat(vec![
+            Doc::IfBreak(Box::new(Doc::text("(")), Box::new(Doc::nil())),
+            Doc::indent_unit(&f.pkg.indent_unit(), Doc::Concat(vec![Doc::Soft, inner])),
+            Doc::Soft,
+            Doc::IfBreak(Box::new(Doc::text(")")), Box::new(Doc::nil())),
+        ])))
     }
 
     fn each(&mut self, sel: &Sel, sep: &Expr, f: &Fmt<'a>) -> Result<Doc, Refusal> {
@@ -1940,10 +1927,7 @@ try {{
         assert!(status.success(), "js runtime disagreed (exit {status})");
     }
 
-    fn commented_statement(
-        group_head: &[&str],
-        header: bool,
-    ) -> (PackageMap, String, serde_json::Value) {
+    fn commented_statement(group_head: &[&str]) -> (PackageMap, String, serde_json::Value) {
         let mut group = vec![json!("group")];
         for part in group_head {
             group.push(json!(part));
@@ -1953,8 +1937,8 @@ try {{
             json!(["line"]),
             json!(["child", "named"]),
         ]);
-        let mut raw = json!({
-            "format": if header { "et-doc-rules/4" } else { "et-doc-rules/1" },
+        let raw = json!({
+            "format": "et-doc-rules/1",
             "indent": 2,
             "comments": ["comment"],
             "rules": {
@@ -1962,9 +1946,6 @@ try {{
                 "stmt": group,
             },
         });
-        if header {
-            raw["ignore_suffix"] = json!(true);
-        }
         let source = "ab cd # x".to_owned();
         // The comment is a sibling of `stmt`, so `decorate` puts Suffix and
         // BreakParent *after* the group. That is the shape fits sees.
@@ -1991,12 +1972,12 @@ try {{
     #[test]
     fn a_flat_group_keeps_a_trailing_comment_only_when_told_to_ignore_it() {
         // "ab cd" is 5 columns; the comment takes the line to 9.
-        let off = commented_statement(&[], false);
+        let off = commented_statement(&[]);
         assert_eq!(
             run_on(&off.0, &off.1, off.2, 5).expect("counts the comment"),
             "ab\ncd # x\n"
         );
-        let mode = commented_statement(&["ignore-suffix"], false);
+        let mode = commented_statement(&["ignore-suffix"]);
         assert_eq!(
             run_on(&mode.0, &mode.1, mode.2.clone(), 5).expect("mode ignores it"),
             "ab cd # x\n"
@@ -2005,11 +1986,6 @@ try {{
         assert_eq!(
             run_on(&mode.0, &mode.1, mode.2, 4).expect("too narrow"),
             "ab\ncd # x\n"
-        );
-        let header = commented_statement(&[], true);
-        assert_eq!(
-            run_on(&header.0, &header.1, header.2, 5).expect("header ignores it"),
-            "ab cd # x\n"
         );
     }
 

@@ -14,7 +14,7 @@ use crate::Refusal;
 
 const FORMAT_PREFIX: &str = "et-doc-rules/";
 const MIN_FORMAT_VERSION: u32 = 1;
-const MAX_FORMAT_VERSION: u32 = 4;
+const MAX_FORMAT_VERSION: u32 = 3;
 const MAX_MACRO_DEPTH: usize = 32;
 const MAX_JSON_INTEGER: f64 = 9_007_199_254_740_991.0;
 /// Ceiling on the two whitespace-shaped header fields. Neither can allocate
@@ -78,10 +78,6 @@ impl PackageFormat {
 
     fn allows_source_partitions(&self) -> bool {
         self.0 >= 3
-    }
-
-    fn allows_ignore_suffix(&self) -> bool {
-        self.0 >= 4
     }
 }
 
@@ -198,9 +194,6 @@ pub struct Package {
     /// for gaps *between* items; this one governs the gaps the package never
     /// sees, because the runtime owns comment attachment.
     pub blank_cap: usize,
-    /// Default for every group's `ignore-suffix` fit mode. Absent counts a
-    /// trailing comment, which is black and taplo. FINDINGS 6.
-    pub ignore_suffix: bool,
     pub rules: HashMap<String, Expr>,
 }
 
@@ -242,10 +235,6 @@ struct RawPackage {
     comment_gap: usize,
     #[serde(default = "one")]
     blank_cap: usize,
-    /// `Option` so an absent field stays format 1. A present field, including
-    /// `false`, requires format 4: an older runtime would drop it.
-    #[serde(default)]
-    ignore_suffix: Option<Value>,
     #[serde(default)]
     defs: HashMap<String, Value>,
     rules: HashMap<String, Value>,
@@ -263,16 +252,6 @@ impl TryFrom<RawPackage> for Package {
         if raw.source_partitions.is_some() && !raw.format.allows_source_partitions() {
             return Err("`source_partitions` requires package format et-doc-rules/3".to_owned());
         }
-        if raw.ignore_suffix.is_some() && !raw.format.allows_ignore_suffix() {
-            return Err("`ignore_suffix` requires package format et-doc-rules/4".to_owned());
-        }
-        let ignore_suffix = match raw.ignore_suffix {
-            None => false,
-            Some(Value::Bool(value)) => value,
-            Some(other) => {
-                return Err(format!("`ignore_suffix` must be a boolean, got {other}"));
-            }
-        };
         let whitespace_nodes = raw.whitespace_nodes.unwrap_or_default();
         let source_partitions = raw.source_partitions.unwrap_or_default();
         if !whitespace_nodes.is_disjoint(&raw.comments) {
@@ -335,7 +314,6 @@ impl TryFrom<RawPackage> for Package {
             flatten_fields,
             comment_gap: raw.comment_gap,
             blank_cap: raw.blank_cap,
-            ignore_suffix,
             rules,
         })
     }
@@ -676,10 +654,8 @@ pub enum Pred {
 pub enum Expr {
     Seq(Vec<Expr>),
     /// Optional leading fraction is a cap: the group also breaks when its
-    /// own flat span exceeds `round(max * width)`. The bool is the explicit
-    /// `ignore-suffix` mode. Eval ORs it with the package header: the header
-    /// covers a group that does not say the mode, and the mode covers a group
-    /// when the header is off.
+    /// own flat span exceeds `round(max * width)`. The bool is `ignore-suffix`:
+    /// `fits` skips `Suffix` nodes while measuring this group.
     Group(Option<f64>, bool, Vec<Expr>),
     Indent(Vec<Expr>),
     Line,
@@ -1030,7 +1006,6 @@ mod tests {
     const FORMAT: &str = "et-doc-rules/1";
     const WHITESPACE_FORMAT: &str = "et-doc-rules/2";
     const SOURCE_PARTITIONS_FORMAT: &str = "et-doc-rules/3";
-    const IGNORE_SUFFIX_FORMAT: &str = "et-doc-rules/4";
 
     fn package(format: &str) -> Value {
         json!({
@@ -1051,12 +1026,7 @@ mod tests {
 
     #[test]
     fn accepts_the_current_package_formats() {
-        for format in [
-            FORMAT,
-            WHITESPACE_FORMAT,
-            SOURCE_PARTITIONS_FORMAT,
-            IGNORE_SUFFIX_FORMAT,
-        ] {
+        for format in [FORMAT, WHITESPACE_FORMAT, SOURCE_PARTITIONS_FORMAT] {
             serde_json::from_value::<Package>(package(format)).expect(format);
         }
     }
@@ -1064,9 +1034,10 @@ mod tests {
     #[test]
     fn refuses_an_unknown_package_format() {
         // Round-trip spellings an integer parse would otherwise accept.
-        let expected =
-            "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3` or `et-doc-rules/4`";
+        // Format 4 existed only for the removed `ignore_suffix` header.
+        let expected = "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3`";
         for found in [
+            "et-doc-rules/4",
             "et-doc-rules/99",
             "et-doc-rules/01",
             "et-doc-rules/1.0",
@@ -1369,36 +1340,6 @@ mod tests {
         assert!(
             caps.contains("`group` takes at most one fraction cap"),
             "{caps}"
-        );
-    }
-
-    #[test]
-    fn ignore_suffix_header_requires_format_4() {
-        let mut raw = package(FORMAT);
-        raw["ignore_suffix"] = json!(true);
-        let err = serde_json::from_value::<Package>(raw)
-            .err()
-            .expect("format 1 must refuse");
-        assert!(
-            err.to_string()
-                .contains("`ignore_suffix` requires package format et-doc-rules/4"),
-            "{err}"
-        );
-
-        let mut ok = package(IGNORE_SUFFIX_FORMAT);
-        ok["ignore_suffix"] = json!(true);
-        let pkg = serde_json::from_value::<Package>(ok).expect("format 4 accepts the header");
-        assert!(pkg.ignore_suffix);
-
-        let mut bad = package(IGNORE_SUFFIX_FORMAT);
-        bad["ignore_suffix"] = json!("yes");
-        let err = serde_json::from_value::<Package>(bad)
-            .err()
-            .expect("a string is not a boolean");
-        assert!(
-            err.to_string()
-                .contains("`ignore_suffix` must be a boolean, got \"yes\""),
-            "{err}"
         );
     }
 
