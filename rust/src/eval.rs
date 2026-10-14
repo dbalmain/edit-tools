@@ -318,12 +318,9 @@ impl<'a> Ctx<'a> {
     fn eval(&mut self, expr: &Expr, f: &Fmt<'a>) -> Result<Doc, Refusal> {
         match expr {
             Expr::Seq(es) => Ok(Doc::Concat(self.eval_all(es, f)?)),
-            Expr::Group(max, es) => {
+            Expr::Group(max, ignore_suffix, es) => {
                 let inner = Doc::Concat(self.eval_all(es, f)?);
-                Ok(match max {
-                    Some(n) => Doc::group_max(inner, *n),
-                    None => Doc::group(inner),
-                })
+                Ok(Doc::group_mode(inner, *max, *ignore_suffix))
             }
             Expr::Indent(es) => {
                 let mut parts = self.eval_all(es, f)?;
@@ -1928,6 +1925,68 @@ try {{
             .status()
             .expect("spawn node");
         assert!(status.success(), "js runtime disagreed (exit {status})");
+    }
+
+    fn commented_statement(group_head: &[&str]) -> (PackageMap, String, serde_json::Value) {
+        let mut group = vec![json!("group")];
+        for part in group_head {
+            group.push(json!(part));
+        }
+        group.extend([
+            json!(["child", "named"]),
+            json!(["line"]),
+            json!(["child", "named"]),
+        ]);
+        let raw = json!({
+            "format": "et-doc-rules/1",
+            "indent": 2,
+            "comments": ["comment"],
+            "rules": {
+                "file": ["child", "named"],
+                "stmt": group,
+            },
+        });
+        let source = "ab cd # x".to_owned();
+        // The comment is a sibling of `stmt`, so `decorate` puts Suffix and
+        // BreakParent *after* the group. That is the shape fits sees.
+        let root = json!({
+            "type": "file", "start": 0, "end": 9,
+            "children": [
+                {
+                    "type": "stmt", "start": 0, "end": 5,
+                    "children": [
+                        {"type": "name", "start": 0, "end": 2, "text": "ab"},
+                        {"type": "name", "start": 3, "end": 5, "text": "cd"}
+                    ]
+                },
+                {"type": "comment", "start": 6, "end": 9, "text": "# x"}
+            ]
+        });
+        (
+            one(serde_json::from_value(raw).expect("package parses")),
+            source,
+            root,
+        )
+    }
+
+    #[test]
+    fn a_flat_group_keeps_a_trailing_comment_only_when_told_to_ignore_it() {
+        // "ab cd" is 5 columns; the comment takes the line to 9.
+        let off = commented_statement(&[]);
+        assert_eq!(
+            run_on(&off.0, &off.1, off.2, 5).expect("counts the comment"),
+            "ab\ncd # x\n"
+        );
+        let mode = commented_statement(&["ignore-suffix"]);
+        assert_eq!(
+            run_on(&mode.0, &mode.1, mode.2.clone(), 5).expect("mode ignores it"),
+            "ab cd # x\n"
+        );
+        // The flat text itself still has to fit.
+        assert_eq!(
+            run_on(&mode.0, &mode.1, mode.2, 4).expect("too narrow"),
+            "ab\ncd # x\n"
+        );
     }
 
     #[test]
@@ -3596,18 +3655,16 @@ try {{
     #[test]
     fn a_prefix_owning_host_marks_every_row_of_the_table_it_contains() {
         let source = "> | a |\n> |-|\n> | bb |\n";
-        let packages = one(
-            serde_json::from_value(json!({
-                "format": "et-doc-rules/1",
-                "indent": 2,
-                "tokens": ["|", "cont", "marker"],
-                "rules": {
-                    "quote": ["prefix", "t:marker", "marker", ["child", "t:table"]],
-                    "table": ["table"],
-                },
-            }))
-            .expect("quoted-table package parses"),
-        );
+        let packages = one(serde_json::from_value(json!({
+            "format": "et-doc-rules/1",
+            "indent": 2,
+            "tokens": ["|", "cont", "marker"],
+            "rules": {
+                "quote": ["prefix", "t:marker", "marker", ["child", "t:table"]],
+                "table": ["table"],
+            },
+        }))
+        .expect("quoted-table package parses"));
         let root = json!({
             "type": "quote", "start": 0, "end": 23,
             "children": [

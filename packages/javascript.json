@@ -129,6 +129,7 @@
     ],
     "assign": [
       "group",
+      "ignore-suffix",
       ["child", ["$", 0]],
       ["sp"],
       ["tok", "="],
@@ -383,6 +384,7 @@
       ["seq", ["tok", "("], ["child", "named"], ["tok", ")"]],
       [
         "group",
+        "ignore-suffix",
         ["tok", "("],
         ["indent", ["soft"], ["child", "named"]],
         ["soft"],
@@ -392,6 +394,7 @@
 
     "binary_expression": [
       "group",
+      "ignore-suffix",
       [
         "flatten",
         "binary_expression",

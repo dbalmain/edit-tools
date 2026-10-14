@@ -654,8 +654,9 @@ pub enum Pred {
 pub enum Expr {
     Seq(Vec<Expr>),
     /// Optional leading fraction is a cap: the group also breaks when its
-    /// own flat span exceeds `round(max * width)`.
-    Group(Option<f64>, Vec<Expr>),
+    /// own flat span exceeds `round(max * width)`. The bool is `ignore-suffix`:
+    /// `fits` skips `Suffix` nodes while measuring this group.
+    Group(Option<f64>, bool, Vec<Expr>),
     Indent(Vec<Expr>),
     Line,
     Soft,
@@ -751,11 +752,32 @@ impl TryFrom<Value> for Expr {
             "seq" => Ok(Expr::Seq(rest(parts)?)),
             "cellblock" => Ok(Expr::CellBlock(rest(parts)?)),
             "group" => {
-                let max = match parts.first() {
-                    Some(Value::Number(_)) => Some(group_max(&parts.remove(0))?),
-                    _ => None,
-                };
-                Ok(Expr::Group(max, rest(parts)?))
+                let mut max = None;
+                let mut ignore_suffix = false;
+                loop {
+                    match parts.first() {
+                        Some(Value::Number(_)) => {
+                            if max.is_some() {
+                                return Err("`group` takes at most one fraction cap".to_owned());
+                            }
+                            max = Some(group_max(&parts.remove(0))?);
+                        }
+                        Some(Value::String(mode)) if mode == "ignore-suffix" => {
+                            if ignore_suffix {
+                                return Err("`group` takes `ignore-suffix` at most once".to_owned());
+                            }
+                            ignore_suffix = true;
+                            parts.remove(0);
+                        }
+                        Some(Value::String(mode)) => {
+                            return Err(format!(
+                                "unknown `group` mode `{mode}`; expected `ignore-suffix`"
+                            ));
+                        }
+                        _ => break,
+                    }
+                }
+                Ok(Expr::Group(max, ignore_suffix, rest(parts)?))
             }
             "indent" => Ok(Expr::Indent(rest(parts)?)),
             "prefix" => {
@@ -1012,8 +1034,10 @@ mod tests {
     #[test]
     fn refuses_an_unknown_package_format() {
         // Round-trip spellings an integer parse would otherwise accept.
+        // Format 4 existed only for the removed `ignore_suffix` header.
         let expected = "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3`";
         for found in [
+            "et-doc-rules/4",
             "et-doc-rules/99",
             "et-doc-rules/01",
             "et-doc-rules/1.0",
@@ -1264,12 +1288,59 @@ mod tests {
         let pkg = macro_package(json!({}), json!({ "list": ["group", 0.18, ["line"]] }))
             .expect("capped group parses");
         assert!(
-            matches!(pkg.rules["list"], Expr::Group(Some(max), _) if (max - 0.18).abs() < 1e-9)
+            matches!(pkg.rules["list"], Expr::Group(Some(max), false, _) if (max - 0.18).abs() < 1e-9)
         );
 
         let plain = macro_package(json!({}), json!({ "list": ["group", ["line"]] }))
             .expect("plain group still parses");
-        assert!(matches!(plain.rules["list"], Expr::Group(None, _)));
+        assert!(matches!(plain.rules["list"], Expr::Group(None, false, _)));
+    }
+
+    #[test]
+    fn group_ignore_suffix_composes_with_the_fraction_in_either_order() {
+        for rule in [
+            json!(["group", "ignore-suffix", 0.18, ["line"]]),
+            json!(["group", 0.18, "ignore-suffix", ["line"]]),
+        ] {
+            let pkg = macro_package(json!({}), json!({ "list": rule })).expect("mode parses");
+            assert!(matches!(
+                pkg.rules["list"],
+                Expr::Group(Some(max), true, _) if (max - 0.18).abs() < 1e-9
+            ));
+        }
+        let bare = macro_package(
+            json!({}),
+            json!({ "list": ["group", "ignore-suffix", ["line"]] }),
+        )
+        .expect("mode without a cap parses");
+        assert!(matches!(bare.rules["list"], Expr::Group(None, true, _)));
+    }
+
+    #[test]
+    fn group_refuses_an_unknown_mode() {
+        let err = refusal(
+            json!({}),
+            json!({ "list": ["group", "count-suffix", ["line"]] }),
+        );
+        assert!(
+            err.contains("unknown `group` mode `count-suffix`; expected `ignore-suffix`"),
+            "{err}"
+        );
+
+        let twice = refusal(
+            json!({}),
+            json!({ "list": ["group", "ignore-suffix", "ignore-suffix", ["line"]] }),
+        );
+        assert!(
+            twice.contains("`group` takes `ignore-suffix` at most once"),
+            "{twice}"
+        );
+
+        let caps = refusal(json!({}), json!({ "list": ["group", 0.18, 0.5, ["line"]] }));
+        assert!(
+            caps.contains("`group` takes at most one fraction cap"),
+            "{caps}"
+        );
     }
 
     #[test]

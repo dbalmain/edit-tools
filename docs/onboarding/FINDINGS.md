@@ -724,19 +724,36 @@ can merge without it — no package exists that would exploit the hole.
 **Status:** open · **Cost:** local · **Languages:** YAML, TOML (opposite
 directions)
 
+**Update (2026-10-15, `wt/fits-suffix`):** Dave chose the per-construct mode.
+`["group", "ignore-suffix", …]` sets the flag; absent, the comment still
+counts. The package header and format 4 were removed: once the mode is the
+spelling, a header that ORs on for every group has no consumer, and it cannot
+name a group that should still count the suffix. `decorate` emits the suffix
+and its `BreakParent` after the group's doc, so that `BreakParent` does not
+pin the group. `fits` was counting the suffix because it is still on the
+printer stack. The comment in `doc.rs` about flushing a queued suffix beside
+`BreakParent` is the print-time flush (entry 33), a different question.
+`paren` and `autoparen` build their own groups and do not take the mode.
+Effective agreement, with a resolved review counted as agreement:
+YAML 12/32 → 14/32, Ruby 14/28 → 17/28, Rust 22/36 → 23/36. JavaScript
+stays 15/28 (the final hunk of `comments.js@40` agrees; the file still
+diverges on entry 9). TypeScript stays 15/32: no group there was the
+deciding one. This entry stays open because the compound files still need
+entries 9 and 10, and the default has to keep counting the comment for
+black and taplo.
+
 References disagree about whether a trailing comment counts toward the width a
-group must fit in, and the IR has no way to say either.
+group must fit in. When this entry was opened, the IR had no way to say either.
 
 - **taplo** counts it: it will break a TOML collection to make room for the
   comment.
 - **prettier** does not: it will not break a YAML collection to fit one, and
   simply overruns.
 
-Both are defensible, both are observable, and a package can express neither
-choice — the group measures whatever it contains. This is a small, local opcode
-(a group-fit mode that excludes suffix trivia) and the two references between
-them prove both modes are needed, which is unusually clean evidence for adding
-something.
+Both are defensible and both are observable. When this entry was opened, a
+package could express neither choice: the group measured whatever it contained.
+The shape that was asked for is a group-fit mode that excludes suffix trivia,
+and the two references between them prove both modes are needed.
 
 **YAML's stage D produced them: five of its twenty accepted divergences cite
 this entry** (`comments@40`, `keys@40`, `nested@40`, `kitchen@40`, `tags@40`).
@@ -754,10 +771,9 @@ and four more where it compounds with another cause. Ruby's report notes that
 syntax_tree therefore *manufactures* overflow, which is reference behaviour and
 not a package defect.
 
-**Decide when: now — this is the cheapest open entry with real evidence behind
-it.** A local opcode, both modes proven necessary by three references, and
-thirteen divergences across two languages waiting on it. It is the second thing
-to build after `fill` (entry 8), and arguably before.
+**Decide when:** the compound files, entries 9 and 10. The spelling is
+decided: per-construct `ignore-suffix`, no package header. The measurement
+is in `.ai/done-fits-suffix.md`.
 
 ## 7. A rule cannot tell a comment-forced break from a width-forced break
 
