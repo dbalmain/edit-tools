@@ -22,6 +22,7 @@
       ["seq", ["tok", ["$", 0]], ["tok", ["$", 2]]],
       [
         "group",
+        "ignore-suffix",
         ["tok", ["$", 0]],
         [
           "indent",
@@ -111,7 +112,7 @@
             "when",
             ["count", "t:block_node", 1],
             ["indent", ["hard"], ["child", "f:value"]],
-            ["group", ["indent", ["line"], ["child", "f:value"]]]
+            ["group", "ignore-suffix", ["indent", ["line"], ["child", "f:value"]]]
           ]
         ]
       ]
