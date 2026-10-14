@@ -118,14 +118,45 @@ above were recovered from the working diff and the report, ledger row and
 double-format check were completed by the orchestrator, 2026-09-09. 417/417
 corpus files formatted, 796 destructive mutations rejected (792 before). |
 
-| 25 | Markdown | Codex (gpt-6-astra, medium) | Source-range projection design; no shipped capability | Derive a formatter-only partition into contiguous source atoms and explicit whitespace leaves. Existing `fill` + `whitespace_nodes` + atom `verbatim` composes successfully across emphasis in both runtimes. Stale atom/gap text refuses, but removing an atom and gap is accepted: source validation is not a total-coverage check. The proposal requires generic partition validation and a versioned package declaration before adoption, with independent syntax/break checks in the parse layer and gate 3. See `docs/prose-projection.md` for inputs, exact ranges, ownership and a bounded implementation handoff. | **unreviewed design proposal**, 2026-09-10. No runtime, parser, package or corpus changes; 29 opcodes and three mutations remain. Scratch composition double-format identical in JS/Rust at 12/40/80; not an end-to-end markdown prototype. |
+| 25 | Markdown | Codex (gpt-6-astra, medium) | Source-range projection design;
+no shipped capability | Derive a formatter-only partition into contiguous source
+atoms and explicit whitespace leaves. Existing `fill` + `whitespace_nodes` +
+atom `verbatim` composes successfully across emphasis in both runtimes. Stale
+atom/gap text refuses, but removing an atom and gap is accepted: source
+validation is not a total-coverage check. The proposal requires generic
+partition validation and a versioned package declaration before adoption, with
+independent syntax/break checks in the parse layer and gate 3. See
+`docs/prose-projection.md` for inputs, exact ranges, ownership and a bounded
+implementation handoff. | **unreviewed design proposal**, 2026-09-10. No
+runtime, parser, package or corpus changes; 29 opcodes and three mutations
+remain. Scratch composition double-format identical in JS/Rust at 12/40/80; not
+an end-to-end markdown prototype. |
 
 Row 25 validation: `./test.sh` exit 0, zero warnings, all four gates 417/417;
-796 destructive mutations rejected, unchanged from the checked baseline.
-The existing `prose_wrap.md` was also explicitly reparsed and double-formatted
-in JS and Rust at 80 and 40: all four pairs byte-identical (1,019 bytes).
+796 destructive mutations rejected, unchanged from the checked baseline. The
+existing `prose_wrap.md` was also explicitly reparsed and double-formatted in JS
+and Rust at 80 and 40: all four pairs byte-identical (1,019 bytes).
 
-| 26 | Markdown | Claude (orchestrator, in-thread) | Opaque injection regions: `format = false` on an injection site, `opaque` on the node, both runtimes | Roadmap step 3. `html_block` is now an injection site parsed with tree-sitter-html, so the highlighter and an editor see real HTML structure where the block grammar offered stray anonymous tokens; the formatter emits the region's source bytes instead, after the same subtree check `verbatim` makes. Measured, not assumed: letting the html package format these regions corrupts them today -- the host node's extent includes the line terminator its `document` rule does not reproduce, gluing comments onto the block below at three sites in `comments.md`. Ships off because prettier does not format html blocks in markdown at all, and because the ERROR guard misses fragment splitting: under tree-sitter-html 0.23.2 an unbalanced open tag parses as a complete element whenever it carries an attribute (`<div class="x">` clean, bare `<div>` an ERROR). Flipping it to `true` is the `format_html_blocks` opt-in. New fixture `html_blocks.md` writes both halves of the wrapper idiom down. | **unreviewed**, 2026-09-10. Codex was briefed for this and hit its usage limit before writing anything, so the orchestrator took it over per standing instruction. 419/419 all four gates, 800 destructive mutations rejected (796 before), 0 unreviewed divergences, exit 0, zero warnings. 29 opcodes and three sanctioned mutations unchanged. |
+| 26 | Markdown | Claude (orchestrator, in-thread) | Opaque injection regions:
+`format = false` on an injection site, `opaque` on the node, both runtimes |
+Roadmap step 3. `html_block` is now an injection site parsed with
+tree-sitter-html, so the highlighter and an editor see real HTML structure where
+the block grammar offered stray anonymous tokens; the formatter emits the
+region's source bytes instead, after the same subtree check `verbatim` makes.
+Measured, not assumed: letting the html package format these regions corrupts
+them today -- the host node's extent includes the line terminator its `document`
+rule does not reproduce, gluing comments onto the block below at three sites in
+`comments.md`. Ships off because prettier does not format html blocks in
+markdown at all, and because the ERROR guard misses fragment splitting: under
+tree-sitter-html 0.23.2 an unbalanced open tag parses as a complete element
+whenever it carries an attribute (`<div class="x">` clean, bare `<div>` an
+ERROR). Flipping it to `true` is the `format_html_blocks` opt-in. New fixture
+`html_blocks.md` writes both halves of the wrapper idiom down. | **unreviewed**,
+2026-09-10. Codex was briefed for this and hit its usage limit before writing
+anything, so the orchestrator took it over per standing instruction. 419/419 all
+four gates, 800 destructive mutations rejected (796 before), 0 unreviewed
+divergences, exit 0, zero warnings. 29 opcodes and three sanctioned mutations
+unchanged. |
 
 Row 26 validation: `./test.sh` exit 0, zero warnings, all four gates 419/419;
 800 destructive mutations rejected. Output on all 20 pre-existing markdown files
@@ -134,28 +165,56 @@ new `html_blocks.md` was formatted, its output reparsed, and formatted again:
 identical at 80 and 40 in both Rust and JS (1,733 bytes), and `comments.md`
 re-checked the same way (754 / 756 bytes).
 
-| 27 | Markdown | Codex | Gate-3 prose-equivalence probe; no shipped
-narrowing and no reference flip | The suggested `inline` `_tokens` normalization
-was implemented with hard-break preservation and a counted dropped-word
-mutation, then tested against all 24 files at both widths. It reduced
+| 27 | Markdown | Codex | Gate-3 prose-equivalence probe; no shipped narrowing
+and no reference flip | The suggested `inline` `_tokens` normalization was
+implemented with hard-break preservation and a counted dropped-word mutation,
+then tested against all 24 files at both widths. It reduced
 `--prose-wrap always` structural mismatches 32/48 → 20/48, but check 1 still
-failed on 12/40 comparable runs and exposed two larger
-boundaries: prose reflow adds/removes named `block_continuation` nodes in lists
-and quotes, and an inline HTML comment moved to line start becomes an
-`html_block`, changing universal comments and injected regions. The block
-grammar also cannot distinguish a two-space hard break from a soft break; the
-inline grammar can. Correctness therefore requires the block-and-inline logical
-prose projection from `docs/prose-projection.md`, including container-prefix
-ownership and comment reclassification, not a broader `_tokens` waiver. |
-**stopped and reverted**, 2026-09-12. Prototype `1c5d111`, revert `3857f81`.
-Raw agreement re-derived exactly at 33/48 → 10/48; strict gate rejects 32/48.
-Live `preserve` pin and all runtime/package behavior remain unchanged. | 0 B |
+failed on 12/40 comparable runs and exposed two larger boundaries: prose reflow
+adds/removes named `block_continuation` nodes in lists and quotes, and an inline
+HTML comment moved to line start becomes an `html_block`, changing universal
+comments and injected regions. The block grammar also cannot distinguish a
+two-space hard break from a soft break; the inline grammar can. Correctness
+therefore requires the block-and-inline logical prose projection from
+`docs/prose-projection.md`, including container-prefix ownership and comment
+reclassification, not a broader `_tokens` waiver. | **stopped and reverted**,
+2026-09-12. Prototype `1c5d111`, revert `3857f81`. Raw agreement re-derived
+exactly at 33/48 → 10/48; strict gate rejects 32/48. Live `preserve` pin and all
+runtime/package behavior remain unchanged. | 0 B |
 
-| 28 | Rust, JavaScript | grok | `trail_min` header, default 2; declaring it requires package format et-doc-rules/4. Both runtimes gate `trail` with `tally >= trail_min` | FINDINGS 21. The one-item skip was black's rule, hardcoded as `tally > 1`. rustfmt and prettier write that comma; black does not. One number per language: a rustfmt 1.9.0 probe and a prettier 3.9.6 probe did not split one-item calls from one-item generics. Rust sets 1 and moves 22/36 to 24/36 (`patterns.rs@60`, `structs.rs@60`). JavaScript points the three one-item trails at `named` and stays 15/28. Python omits the field and stays 20/24. `ordered_field_declaration_list` is grouped so a fitting one-item tuple does not inherit the enum's break. | **unreviewed.** | +511 B runtime gzip (20,506 → 21,017). JavaScript package gzip unchanged at 2,634 B; Rust package 2,564 → 2,597 B, not part of this figure. | not merged (`wt/trail-min`) |
+| 28 | Rust, JavaScript | grok | `trail_min` header, default 2; declaring it
+requires package format et-doc-rules/4. Both runtimes gate `trail` with
+`tally >= trail_min` | FINDINGS 21. The one-item skip was black's rule,
+hardcoded as `tally > 1`. rustfmt and prettier write that comma; black does not.
+One number per language: a rustfmt 1.9.0 probe and a prettier 3.9.6 probe did
+not split one-item calls from one-item generics. Rust sets 1 and moves 22/36 to
+24/36 (`patterns.rs@60`, `structs.rs@60`). JavaScript points the three one-item
+trails at `named` and stays 15/28. Python omits the field and stays 20/24.
+`ordered_field_declaration_list` is grouped so a fitting one-item tuple does not
+inherit the enum's break. | **unreviewed.** | +511 B runtime gzip (20,506 →
+21,017). JavaScript package gzip unchanged at 2,634 B; Rust package 2,564 →
+2,597 B, not part of this figure. | not merged (`wt/trail-min`) | | 29 | TOML,
+YAML, Kotlin, Rust | grok | optional boolean on `trail`, default true. False
+consumes a declared separator, emits it as `IfBreak`, and does not emit
+`BreakParent`. FINDINGS stays open | FINDINGS 3, measured, not decided. Omitting
+the operand is today's pin, so the default path is the control. No package
+passes the operand and no review was retired. Flag-on copies, not landed: TOML's
+one array trail matches taplo on `arrays.toml` at both widths, reversing two
+reviews that accepted the pin as house policy. YAML's one `flow_brackets` trail
+matches prettier on `flow_sequence.yaml` at both widths and removes the comma
+hunk on `normalisation.yaml`; entries 4 and 9 remain. Kotlin's `paren_list`
+collapses both lists in `collections.kt`; ktfmt keeps the source-broken list
+broken, and the flat `IfBreak` already drops the comma, so a delete-on-fit mode
+was not built. Rust's `paren_open` matches rustfmt on `generics.rs` at
+width 100. Unpinning all 11 Rust trails flattens struct definitions that rustfmt
+1.9.0 keeps vertical with or without the source comma. Python was left pinning.
+Record: `.ai/done-trail-pin.md`. | **unreviewed.** | +195 B runtime gzip (20,683
+→ 20,878). Packages unchanged, so package gzip is unchanged. | not merged
+(`wt/trail-pin`) |
 
 Row 26 surfaced a defect it did not cause and did not fix: **every `blank_owner`
 node followed by an ATX heading gains a newline**, reproduced by
-`    code\n\n# H\n` on `indented_code_block`, which has been declared far longer
+`code\n\n# H\n` on `indented_code_block`, which has been declared far longer
 than this round. Six of the seven hunks on the new fixture were fixed by naming
 `html_block` and the spliced `document` in `blank_owner`; the seventh is that
 bug and is recorded as a design limit at both widths. It belongs to a slice that

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FINDINGS 3 — which constructs unpin the separator</title>
+<style>
+  body { font: 16px/1.45 sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; margin-top: 2rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+  code { font-size: 0.92em; }
+  .rec { background: #f4f7f2; }
+</style>
+</head>
+<body>
+<h1>FINDINGS 3 — which constructs unpin the separator?</h1>
+<p>The flag exists. Consuming a declared separator pins its group unless the call passes <code>false</code>. The default is today's pin, and no package passes the operand. This page is the decision the measurement is for. Answered questions stay here.</p>
+
+<h2>Question</h2>
+<p>Which constructs, if any, should pass <code>false</code> so a consumed separator does not force the group open?</p>
+
+<h2>Option A — ship the flag, leave every package pinning <span class="rec">(recommended)</span></h2>
+<ul>
+  <li><strong>Cost.</strong> The cited records stay divergent. TOML stays 23/30, YAML 12/32, Kotlin 14/15, Rust 24/36, Python 20/24.</li>
+  <li><strong>Buys.</strong> A later package can separate "consume the comma" from "pin the group" without a format bump. Omitting the operand is today's behaviour, so an older package keeps pinning. Default output is byte-identical to the baseline, and the reviews that accepted the pin stay accepted.</li>
+  <li><strong>Forecloses.</strong> Nothing about a later opt-in. The operand remains available.</li>
+</ul>
+
+<h2>Option B — also pass false on the three constructs whose references collapse a fitting list</h2>
+<p>TOML <code>rules.array</code> (1 trail), YAML <code>defs.flow_brackets</code> (1 trail, shared by flow sequences and flow mappings), Rust <code>defs.paren_open</code> (the <code>generics.rs</code> signature). Kotlin stays pinning.</p>
+<ul>
+  <li><strong>Cost.</strong> Six reviews go stale as resolved and have to be retired before the suite is green: both <code>toml/arrays.toml</code> widths, both <code>yaml/flow_sequence.yaml</code> widths, and <code>rust/generics.rs</code> at width 100. Two more go stale as "divergence changed" and still do not match: <code>yaml/normalisation.yaml</code> at both widths, because entries 4 and 9 remain after the comma hunk is gone. The two TOML reviews accepted the pin on purpose, as house policy against taplo. This slice did not retire or re-approve any of them.</li>
+  <li><strong>Buys.</strong> After those retires, and after normalisation is re-reviewed: TOML 25/30, YAML flow sequences match prettier (printed agreement stays 12/32 until the retire, then 14/32, with normalisation still divergent), Rust 25/36. The flat form drops the comma. Width-broken lists in the same YAML file keep their break-only commas.</li>
+  <li><strong>Forecloses.</strong> The accepted "a source comma means stay broken" reading for those TOML arrays and YAML flow collections, until someone re-accepts the old bytes.</li>
+</ul>
+
+<h2>Option C — pass false on every trail in those languages</h2>
+<ul>
+  <li><strong>Cost.</strong> Rust agreement falls from 24/36 to 21/36. Three files that match rustfmt stop matching: <code>modules.rs</code> at width 100, <code>nesting.rs</code> at 100 and at 60. rustfmt 1.9.0 keeps those struct definitions vertical with the source comma and with it deleted, and it breaks <code>struct Foo { a: i32 }</code>. The pin is what currently produces that vertical shape on a corpus whose structs already have the comma. YAML and TOML each have one trail, so they are the same as option B. Kotlin's other two trails (function value parameters, enum entries) are not the <code>collections.kt</code> construct.</li>
+  <li><strong>Buys.</strong> The <code>generics.rs</code> signature, which option B's <code>paren_open</code> already buys, and nothing else the narrower edit buys.</li>
+  <li><strong>Forecloses.</strong> The current match between the pin and rustfmt's vertical struct items.</li>
+</ul>
+
+<h2>Kotlin, separately</h2>
+<p>Unpinning <code>paren_list</code> makes <code>dropped</code> match ktfmt (<code>listOf(1, 2, 3)</code>, comma gone) and collapses <code>xs</code>, which ktfmt keeps in the source-broken form. The flat branch of <code>IfBreak</code> is empty, so a list that fits already loses its comma. A delete-on-fit mode was not built. The remaining behaviour is keeping a source-broken list broken when the text would fit.</p>
+
+<h2>Recommendation</h2>
+<p class="rec">Option A. The one fact that would change it is a choice of the reference's bytes on these constructs over the reviews that accepted the pin. That choice is option B. It is not option C, and it still leaves <code>collections.kt</code> short of ktfmt.</p>
+
+<h2>Answered</h2>
+<p>None yet. Dave has not picked an option. The flag is in the tree with the default still pinning. Packages are unchanged.</p>
+</body>
+</html>
