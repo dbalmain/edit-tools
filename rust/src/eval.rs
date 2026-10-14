@@ -4185,14 +4185,14 @@ try {{
 
     #[test]
     fn a_macro_invocation_keeps_its_source_punctuation() {
-        // Every macro but `vec` is `verbatim` in packages/rust.json. Putting
-        // the list builder back, even at threshold 2, still invents a comma
-        // on the broken two-ident `pair!`, and that arm rejects it.
+        // Every invocation is `verbatim` in packages/rust.json, including one
+        // whose name is `vec`. A local `macro_rules!` can shadow the prelude
+        // macro, and the list builder would invent a comma that arm rejects.
         let fix = read_fixture("trail_min_macros.json");
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../packages");
         let pkg = Package::load(&dir, "rust").expect("rust package");
         let packages = PackageMap::from([("rust".to_owned(), pkg)]);
-        for name in ["exact", "punctuation"] {
+        for name in ["exact", "punctuation", "shadowed"] {
             let case = &fix[name];
             let source = case["source"].as_str().expect("source");
             let width = case["width"].as_u64().expect("width") as usize;

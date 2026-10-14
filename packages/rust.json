@@ -762,17 +762,7 @@
     "raw_string_literal": ["verbatim"],
     "boolean_literal": ["child", "named"],
 
-    "macro_invocation": [
-      "when",
-      ["text", ["f:macro"], ["vec"]],
-      [
-        "seq",
-        ["child", "f:macro"],
-        ["tok", "!"],
-        ["child", "named"]
-      ],
-      ["verbatim"]
-    ],
+    "macro_invocation": ["verbatim"],
 
     "token_tree": [
       "when",

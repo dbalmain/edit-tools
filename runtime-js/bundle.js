@@ -379,37 +379,25 @@ function loadPackage(pkg) {
 // put arbitrary text in the output. `MAX_GAP` makes a typo a named error.
 const MAX_GAP = 8;
 
-/** JSON spelling of a rejected `trail_min`, matching serde_json's `Value`
- *  display. An integral number at or above 2^64 is the one case where
- *  `JSON.stringify` and that display disagree: stringify rounds the decimal,
- *  and `toExponential` is the spelling serde prints. */
-function shownTrailMin(value) {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    if (Math.trunc(value) === value && Math.abs(value) >= 2 ** 64) {
-      return value.toExponential();
-    }
-    return JSON.stringify(value);
-  }
-  return JSON.stringify(value);
-}
-
 /** Absent is black's threshold on every format. The format gate runs in
- *  `assertHeaderVersions`, before any header value is checked. */
+ *  `assertHeaderVersions`, before this value check. The refusal does not
+ *  quote the value: a JavaScript number cannot reproduce serde_json's
+ *  spelling of `-1.0`, an unsafe integer, or an object's key order. */
 function trailMinField(pkg) {
   if (pkg.trail_min === undefined) return 2;
   const value = pkg.trail_min;
   if (Object.is(value, -0)) return 0;
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
-    throw new Refusal(
-      "`trail_min` must be a non-negative safe integer, got " + shownTrailMin(value),
-    );
+    throw new Refusal("`trail_min` must be a non-negative safe integer");
   }
   return value;
 }
 
-/** Oldest capability first, and every format gate before any value check.
- *  A package that declares two headers its format does not allow reports the
- *  older one. Explicit null counts as present. */
+/** Oldest capability first. A package that declares two headers its format
+ *  does not allow reports the older one. Explicit null counts as present.
+ *  These gates run before the value checks in `buildPackage`. Rust can still
+ *  reject a typed field while deserializing, before `TryFrom` reaches them
+ *  (`comment_gap: -1` on format 1). */
 function assertHeaderVersions(pkg, version) {
   if (pkg.whitespace_nodes !== undefined && !allowsWhitespaceNodes(version)) {
     throw new Refusal("`whitespace_nodes` requires package format et-doc-rules/2 or later");
@@ -522,11 +510,12 @@ function buildPackage(pkg) {
   const version = parsePackageFormat(pkg.format);
   assertHeaderVersions(pkg, version);
   const comment_cells = commentCellsField(pkg);
-  const tab_stop = tabStopField(pkg, comment_cells);
+  // `comment_gap` stays above the overlap checks: Rust rejects a negative gap
+  // while deserializing, before either. Overlaps then `trail_min` then
+  // `tab_stop` is Rust's TryFrom order. Checking `trail_min` any earlier lets
+  // a null hide an overlap, or lose to the tab-indent conflict.
   const comment_gap = gapField(pkg, "comment_gap");
   const blank_cap = gapField(pkg, "blank_cap");
-  const trail_min = trailMinField(pkg);
-  const flatten_fields = flattenFields(pkg);
   gapOwnerField(pkg);
   blankOwnerField(pkg);
   if (pkg.whitespace_nodes !== undefined) {
@@ -544,6 +533,9 @@ function buildPackage(pkg) {
       throw new Refusal("`source_partitions` and `whitespace_nodes` must not overlap");
     }
   }
+  const trail_min = trailMinField(pkg);
+  const tab_stop = tabStopField(pkg, comment_cells);
+  const flatten_fields = flattenFields(pkg);
   const defs = pkg.defs === undefined ? {} : pkg.defs;
   if (!isObject(defs)) throw new Refusal("`defs` must be an object");
   if (!isObject(pkg.rules)) throw new Refusal("`rules` must be an object");

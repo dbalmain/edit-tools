@@ -159,8 +159,9 @@ findings). Each should name the guard that will eventually retire it.
   JS accepts. The two newly added refusal tests covered only 1 and 1.5.
 - **Guard:** applied. `harness/fixtures/trail_min_headers.json` is the shared
   raw-JSON table. Both runtimes assert every row, including explicit null,
-  integral spellings, the safe-integer diagnostic, and header precedence
-  (whitespace_nodes, then source_partitions, then trail_min, then values).
+  integral spellings, and the value-independent safe-integer diagnostic.
+  Format gates run oldest-first; overlaps then `trail_min`'s value then the
+  tab conflict. The diagnostic does not quote the rejected value.
 - **What:** lowering Rust's threshold also reaches `token_tree` through
   `paren_list`. A broken one-identifier macro invocation gains a comma and no
   longer matches a `($x:ident)` arm. Input and base output compile; both current
@@ -169,9 +170,10 @@ findings). Each should name the guard that will eventually retire it.
   the absent corpus case as sufficient reason to leave the call site unchanged.
 - **Guard:** applied. `harness/fixtures/trail_min_macros.json` is formatted
   at width 30 by both runtimes. The one-ident arm stays free of a synthesised
-  comma, the two-ident arm keeps its source punctuation, and vec still uses
-  the list builder. A clean CST reparse cannot establish that an invocation
-  still matches its macro arm.
+  comma, the two-ident arm keeps its source punctuation, and a macro whose
+  name is `vec` is verbatim too: the spelling does not identify the prelude
+  macro. A clean CST reparse cannot establish that an invocation still
+  matches its macro arm.
 
 ### 2026-09-20 — every control guarded the input, none guarded the answer
 

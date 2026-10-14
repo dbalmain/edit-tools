@@ -266,8 +266,9 @@ impl TryFrom<RawPackage> for Package {
         if raw.source_partitions.is_some() && !raw.format.allows_source_partitions() {
             return Err("`source_partitions` requires package format et-doc-rules/3".to_owned());
         }
-        // Same position as the JavaScript loader: every format gate fires
-        // before any header's value is checked, oldest capability first.
+        // Format gates, oldest capability first, before the value checks below.
+        // A typed field can still fail while deserializing, which is before
+        // this function: `comment_gap: -1` on format 1 is that case.
         if raw.trail_min.is_some() && !raw.format.allows_trail_min() {
             return Err("`trail_min` requires package format et-doc-rules/4".to_owned());
         }
@@ -344,8 +345,9 @@ impl TryFrom<RawPackage> for Package {
 /// The caller has already refused a present field on a format older than v4.
 ///
 /// Accepted values are the non-negative safe integers, including integral
-/// spellings (`1.0`, `1e0`) and `-0`. The error text is `Value`'s JSON
-/// display, which the JavaScript loader reproduces.
+/// spellings (`1.0`, `1e0`) and `-0`. The refusal does not quote the value:
+/// serde_json's display and JavaScript's number spelling are not the same
+/// bytes for `-1.0`, an unsafe integer, or an object's key order.
 fn trail_min_field(value: Option<Value>, format: &PackageFormat) -> Result<usize, String> {
     let Some(value) = value else {
         return Ok(2);
@@ -353,8 +355,7 @@ fn trail_min_field(value: Option<Value>, format: &PackageFormat) -> Result<usize
     if !format.allows_trail_min() {
         return Err("`trail_min` requires package format et-doc-rules/4".to_owned());
     }
-    json_integer(&value)
-        .ok_or_else(|| format!("`trail_min` must be a non-negative safe integer, got {value}"))
+    json_integer(&value).ok_or_else(|| "`trail_min` must be a non-negative safe integer".to_owned())
 }
 
 fn present_value<'de, D>(de: D) -> Result<Option<Value>, D::Error>
@@ -1387,7 +1388,7 @@ mod tests {
             .expect("a fraction is not a count");
         assert_eq!(
             err.to_string(),
-            "`trail_min` must be a non-negative safe integer, got 1.5"
+            "`trail_min` must be a non-negative safe integer"
         );
     }
 

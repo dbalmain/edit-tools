@@ -875,7 +875,7 @@ test("trail_min requires format 4 and a non-negative safe integer", () => {
     () => run(fraction, list(["a"], false), 80),
     (e) =>
       e instanceof Refusal
-      && e.message === "`trail_min` must be a non-negative safe integer, got 1.5",
+      && e.message === "`trail_min` must be a non-negative safe integer",
   );
 });
 
@@ -2433,15 +2433,16 @@ test("trail_min boundary rows agree on stdout and the exact refusal", () => {
 });
 
 test("a macro invocation keeps its source punctuation", () => {
-  // Every macro but `vec` is verbatim. Threshold 2 on the list builder would
-  // still invent a comma on the broken two-ident pair, and that arm rejects it.
+  // Every invocation is verbatim, including one whose name is `vec`. A local
+  // `macro_rules!` can shadow the prelude macro, and the list builder would
+  // invent a comma that arm does not accept.
   const rustPkg = JSON.parse(
     fs.readFileSync(path.join(__dirname, "../packages/rust.json"), "utf8"),
   );
   const macros = JSON.parse(
     fs.readFileSync(path.join(__dirname, "../harness/fixtures/trail_min_macros.json"), "utf8"),
   );
-  for (const name of ["exact", "punctuation"]) {
+  for (const name of ["exact", "punctuation", "shadowed"]) {
     const doc = macros[name];
     assert.equal(format(doc, new Map([["rust", rustPkg]]), doc.width), doc.expect, name);
   }
