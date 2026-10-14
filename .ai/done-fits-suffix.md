@@ -4,7 +4,7 @@ Worktree `wt/fits-suffix` at base `69bc53b`. Another worktree owns `trail_min`; 
 
 ## Baseline (`./test.sh`, before any edit)
 
-The first invocation exited immediately: gitignored `web/data/blobs/markdown.blob.json` and `markdown_inline.blob.json` were absent. Copied the blob directory from `/home/dave/w/editor-tools/web/data/blobs/` (17 files). That copy is gitignored and is not part of the change. The second invocation is the baseline. Exit 0. Clippy clean (no warnings printed, script `set -e`).
+The first invocation exited immediately: the gitignored markdown parse tables were absent. Copied that blob directory from the sibling checkout (17 files). That copy is gitignored and is not part of the change. The second invocation is the baseline. Exit 0. Clippy clean (no warnings printed, script `set -e`).
 
 | Suite | Count | Failures |
 | --- | --- | --- |
