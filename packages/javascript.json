@@ -384,6 +384,7 @@
       ["seq", ["tok", "("], ["child", "named"], ["tok", ")"]],
       [
         "group",
+        "ignore-suffix",
         ["tok", "("],
         ["indent", ["soft"], ["child", "named"]],
         ["soft"],
