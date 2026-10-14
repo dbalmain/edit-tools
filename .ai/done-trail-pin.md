@@ -212,4 +212,22 @@ The decision, with the tradeoffs, is also in `.ai/trail-pin-decision.html`.
 
 ## End suite
 
-Not re-run yet after the measurement. The control is `./test.sh` with the packages untouched: counts match the baseline except the two new Rust tests and the two new JS tests, clippy clean, both runtimes agreeing, and every language's score identical to the baseline, Python included.
+`./test.sh` with the packages untouched, after the runtime edit, exit 0. Clippy is inside that run (`-D warnings`) and it passed. Rust and JS agree: gate 1 is 423/423 byte-identical.
+
+- cargo: `align_pass` 8, `bench_format` 146, `docfmt` 146, `hl-rust` 22, `ts_check_trees` 28. 0 failed. The two new tests (`consuming_a_separator_without_pinning_drops_it_when_the_group_fits`, `trail_pin_defaults_to_true_and_refuses_anything_else`) are the whole of the 144 → 146 rise, and each bin compiles the library tests.
+- node: `bundle.test.js` 118 pass / 0 fail (116 at baseline; the two new trail tests), `highlight.test.js` 11 / 0, `host.test.js` 19 / 0.
+- python: 298 tests, OK.
+- gate 3: 423 reference outputs, 1207 destructive mutations rejected.
+- scorer: reference agreement 265/394. Accepted 129, stale 0, unreviewed 0, defect 0, excluded 16. Review coverage 100%.
+
+Per language, identical to the baseline, including the widths:
+
+| language | agreement | accepted |
+| --- | --- | --- |
+| YAML | 12/32 (7/16 @80, 5/16 @40) | 20 |
+| Kotlin | 14/15 @100 | 1 |
+| Rust | 24/36 (14/18 @100, 10/18 @60) | 12 |
+| TOML | 23/30 (11/15 @80, 12/15 @60) | 7 |
+| Python | 20/24 (11/12 @88, 9/12 @60) | 4 |
+
+CSS 18/30, Go 12/16, Haskell 11/14, HTML 23/26, JavaScript 15/28, JSON 6/6, Markdown 27/34, Ruby 14/28, Scheme 3/15, TypeScript 15/32, XML 28/28. Every language: 0 stale, 0 unreviewed. Python did not move. No review hash went stale.
