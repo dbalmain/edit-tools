@@ -151,6 +151,25 @@ findings). Each should name the guard that will eventually retire it.
 
 ## Findings log
 
+### 2026-10-15 — trail_min widened both numeric and macro policy
+
+- **What:** `trail_min` disagrees between loaders on explicit null, integral
+  floating JSON numbers, unsafe-integer diagnostics and invalid-value spelling.
+  Rust's `Option<Value>` loses presence on null; `as_u64()` rejects `1.0`, which
+  JS accepts. The two newly added refusal tests covered only 1 and 1.5.
+- **Guard:** pending. Use a shared raw-JSON boundary table, preserve explicit
+  presence, use the existing mathematical integer predicate, and assert exact
+  loader messages. Include simultaneous-invalid-header precedence.
+- **What:** lowering Rust's threshold also reaches `token_tree` through
+  `paren_list`. A broken one-identifier macro invocation gains a comma and no
+  longer matches a `($x:ident)` arm. Input and base output compile; both current
+  runtime outputs fail with `no rules expected ','` (the diagnostic prints the
+  comma in backticks). The done-note identified the macro exception but treated
+  the absent corpus case as sufficient reason to leave the call site unchanged.
+- **Guard:** pending. Preserve arbitrary macro token punctuation; cover a
+  single-argument macro arm that forbids a trailing comma. A clean CST reparse
+  cannot establish that an invocation still matches its macro arm.
+
 ### 2026-09-20 — every control guarded the input, none guarded the answer
 
 - **What:** `harness/probe_prose_ceiling.py` shipped with four working

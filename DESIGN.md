@@ -601,9 +601,10 @@ The three sanctioned mutations are opcodes:
 - **`["trail", ",", sel]`** — if the source already has a trailing separator,
   consume it and pin the layout open (black's magic trailing comma); otherwise
   add one when the group breaks. The `sel` is not decoration: a separator is
-  added only when the bracket holds **more than one** `sel` child, because a
-  one-item bracket splits without ever reaching a comma and black leaves none
-  behind. This is what makes `results.append({…})` come out right.
+  added only when the tally of `sel` children is **at least `trail_min`**.
+  The header defaults to 2, preserving black's one-item skip and making
+  `results.append({…})` come out right. Rust and JavaScript declare 1 so a
+  broken one-item list also gains a comma.
 - **`["paren", e…]`** — adopt the balanced pair the source already has, or add
   one when the region breaks. `import_from_statement` uses it directly (black
   parenthesises a long import list); `autoparen` applies it to any child whose
