@@ -41,7 +41,7 @@ prettier 3.9.6, `print-width` 10 and 20: a one-item call, array, object, functio
 
 `trail_min` is a package header, default 2. Both runtimes use `tally >= pkg.trail_min`. Default 2 is the old `> 1` guard.
 
-Declaring the field, even an explicit 2, requires format `et-doc-rules/4`. Omitting it keeps threshold 2 on every format. `MAX_FORMAT_VERSION` is 4. v4 is cumulative. An older runtime drops unknown headers (`DESIGN.md`), so a layout field it does not know would silently keep the skip. Both runtimes refuse with the same messages: `` `trail_min` requires package format et-doc-rules/4 `` and `` `trail_min` must be a non-negative integer, got {value} ``. Values above `MAX_SAFE_INTEGER` are refused as well.
+Declaring the field, even an explicit 2, requires format `et-doc-rules/4`. Omitting it keeps threshold 2 on every format. `MAX_FORMAT_VERSION` is 4. v4 is cumulative. An older runtime drops unknown headers (`DESIGN.md`), so a layout field it does not know would silently keep the skip. Both runtimes refuse with the same messages. The format gate is `` `trail_min` requires package format et-doc-rules/4 ``. A present value that is not a non-negative safe integer, including an explicit null, is `` `trail_min` must be a non-negative safe integer, got {shown} ``. `{shown}` is serde_json's JSON display; JavaScript reproduces it, using `toExponential` for an integral number at or above 2^64. `1.0`, `1e0`, and `-0` are accepted. Values above `MAX_SAFE_INTEGER` are refused.
 
 - `packages/rust.json` and `packages/javascript.json`: `"format": "et-doc-rules/4"`, `"trail_min": 1`.
 - JavaScript: the three trails now select `named`. The `one_*` defs stay, because they emit `child` rather than `each`. Output matches today's corpus.
@@ -53,7 +53,7 @@ Declaring the field, even an explicit 2, requires format `et-doc-rules/4`. Omitt
 - FINDINGS 21 status is closed 2026-10-15 — built. LEDGER row 28 is its own runtime figure.
 - Two leftover "FINDINGS 3" labels for the one-item skip, in `corpus/reports/rust/report.md` and `subwidth-spike.md`, were relabeled 21 in this pass. The `generics.rs@100` pin stays entry 3.
 
-Runtime gzip now: raw 74,225, gzip **20,683 B**, delta **+177 B**. Rust package gzip 2,574 B (+10). JavaScript package gzip unchanged at 2,634 B. Python package gzip unchanged at 1,999 B.
+Runtime gzip after that commit: raw 74,225, gzip **20,683 B**, delta **+177 B**. Rust package gzip 2,574 B (+10). JavaScript package gzip unchanged at 2,634 B. Python package gzip unchanged at 1,999 B.
 
 ## Score deltas
 
@@ -107,3 +107,50 @@ The discriminating test uses `run(...)` on the real evaluator. Width 4, one item
 - scorer: 265/394. Rust 24/36, JavaScript 15/28, TypeScript 15/32, Python 20/24. No new stale or unreviewed row in any language.
 
 One earlier end run failed before the scorer. The done-note backticked a gitignored parse-table path, and `harness/test_repo_layout.py` treats a backticked path in tracked prose as a route. The sentence was reworded and the suite re-run. That failure was this note, not the formatter.
+
+## Review fixes
+
+Sol's review on this branch was merge after fixes. Two blockers. The stale `trail` description in `DESIGN.md` and the lessons in `REVIEW.md` are that review's; they stay.
+
+### Macro punctuation
+
+`packages/rust.json` sends `macro_invocation` through `verbatim` unless the macro field's text is `vec`. `token_tree` still routes a comma-only body through `paren_list`, so `vec!` keeps the trailing comma on `macros.rs` at width 60. Every other invocation copies its source bytes. Restoring threshold 2 on the list builder does not fix the general case: a broken two-identifier call still gains a comma, and an arm such as `($a:ident, $b:ident)` rejects it. The package is JSON, so this note is where that reason lives.
+
+Exact input, width 30, both runtimes, in `harness/fixtures/trail_min_macros.json`:
+
+```rust
+macro_rules! m { ($x:ident) => {}; }
+m!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa);
+```
+
+Both runtimes emit that text unchanged: the invocation stays flat and has no comma. `rustc --edition 2021 --crate-type lib` accepts the input and that output. The same invocation broken with a synthesised comma fails with `no rules expected ','`.
+
+rustfmt 1.9.0, `--config-path /dev/null --config max_width=30`, breaks the definition and leaves the invocation flat, with no comma:
+
+```rust
+macro_rules! m {
+    ($x:ident) => {};
+}
+m!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa);
+```
+
+`macro_definition` was already verbatim, so this formatter does not rebreak the definition. The invocation matches rustfmt.
+
+The same fixture also holds a two-ident `pair!` with no source trailing comma (verbatim, so none is added; the broken-with-comma form does not compile), a `keep!` whose source trailing comma is preserved, and a one-item `vec!` that breaks and gains a comma. That `vec!` output compiles. rustfmt 1.9.0 at width 30 leaves that `vec!` flat and collapses `keep!` to one line while keeping its comma. Verbatim is the conservative choice the review named: it preserves punctuation and does not chase rustfmt's macro wrapping.
+
+### Loader agreement
+
+Explicit null stays present (`present_value` in Rust; a key whose value is not `undefined` in JavaScript). Format gates for `whitespace_nodes`, `source_partitions`, and `trail_min` run before any of their value checks, oldest capability first. `trail_min` uses the existing `json_integer` predicate, so `1.0`, `1e0`, and `-0` count, and an unsafe integer does not. One refusal in both runtimes: `` `trail_min` must be a non-negative safe integer, got {shown} ``. `0` still synthesises. An empty list at width 0 emits a comma on its own indented line between the brackets.
+
+`harness/fixtures/trail_min_headers.json` is the shared raw-JSON table. Both runtimes walk every row and assert the exact loader payload. The Rust CLI's `malformed package` prefix is unchanged and is not part of the assertion.
+
+### Score and suite after the fixes
+
+`./test.sh` exit 0. Clippy (`-D warnings`) is inside that script and passed.
+
+- cargo: `align_pass` 8, `bench_format` 146, `docfmt` 146, `hl-rust` 22, `ts_check_trees` 28. The two new library tests are the header table and the macro fixture, so 144 became 146 in both bins.
+- node: `bundle.test.js` 118 pass / 0 fail (116 plus the same two), highlight 11 / 0, host 19 / 0.
+- python: 298 tests, OK.
+- scorer: 265/394. Rust 24/36 (14/18 at 100, 10/18 at 60), accepted 12, overflow 47. JavaScript 15/28, TypeScript 15/32, Python 20/24. Stale 0 and unreviewed 0 in every language.
+
+Runtime gzip, `len(gzip.compress(..., 9))` on `runtime-js/bundle.js`: raw 75,244, gzip **21,017 B**. From the pre-change 20,506 that is **+511 B**. The first commit was 20,683 (+177 B); the shared diagnostic is the rest. Rust package gzip 2,597 B (baseline 2,564; first commit 2,574). JavaScript package gzip unchanged at 2,634 B. Python package gzip unchanged at 1,999 B.

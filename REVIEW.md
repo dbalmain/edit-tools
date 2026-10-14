@@ -157,18 +157,21 @@ findings). Each should name the guard that will eventually retire it.
   floating JSON numbers, unsafe-integer diagnostics and invalid-value spelling.
   Rust's `Option<Value>` loses presence on null; `as_u64()` rejects `1.0`, which
   JS accepts. The two newly added refusal tests covered only 1 and 1.5.
-- **Guard:** pending. Use a shared raw-JSON boundary table, preserve explicit
-  presence, use the existing mathematical integer predicate, and assert exact
-  loader messages. Include simultaneous-invalid-header precedence.
+- **Guard:** applied. `harness/fixtures/trail_min_headers.json` is the shared
+  raw-JSON table. Both runtimes assert every row, including explicit null,
+  integral spellings, the safe-integer diagnostic, and header precedence
+  (whitespace_nodes, then source_partitions, then trail_min, then values).
 - **What:** lowering Rust's threshold also reaches `token_tree` through
   `paren_list`. A broken one-identifier macro invocation gains a comma and no
   longer matches a `($x:ident)` arm. Input and base output compile; both current
   runtime outputs fail with `no rules expected ','` (the diagnostic prints the
   comma in backticks). The done-note identified the macro exception but treated
   the absent corpus case as sufficient reason to leave the call site unchanged.
-- **Guard:** pending. Preserve arbitrary macro token punctuation; cover a
-  single-argument macro arm that forbids a trailing comma. A clean CST reparse
-  cannot establish that an invocation still matches its macro arm.
+- **Guard:** applied. `harness/fixtures/trail_min_macros.json` is formatted
+  at width 30 by both runtimes. The one-ident arm stays free of a synthesised
+  comma, the two-ident arm keeps its source punctuation, and vec still uses
+  the list builder. A clean CST reparse cannot establish that an invocation
+  still matches its macro arm.
 
 ### 2026-09-20 — every control guarded the input, none guarded the answer
 
