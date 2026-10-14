@@ -231,3 +231,69 @@ Per language, identical to the baseline, including the widths:
 | Python | 20/24 (11/12 @88, 9/12 @60) | 4 |
 
 CSS 18/30, Go 12/16, Haskell 11/14, HTML 23/26, JavaScript 15/28, JSON 6/6, Markdown 27/34, Ruby 14/28, Scheme 3/15, TypeScript 15/32, XML 28/28. Every language: 0 stale, 0 unreviewed. Python did not move. No review hash went stale.
+
+
+## Build (option B)
+
+Dave chose option B. Three constructs pass `["trail", sep, sel, false]`. CSS, Kotlin, JavaScript, and TypeScript stay pinning.
+
+### Rebase
+
+`wt/trail-pin` is rebased onto `wt/trail-min` at `19556cf`. Merge-base is that commit.
+
+Conflicts were `DESIGN.md` (twice) and `docs/onboarding/LEDGER.md`. `rust/src/eval.rs`, `rust/src/pkg.rs`, `runtime-js/bundle.js`, and `runtime-js/bundle.test.js` merged without a conflict. Both features are in the tree: the pin operand, and `trail_min` including the loader parity (`present_value`, format gates before value checks, `json_integer`) and the `macro_invocation` `verbatim` route unless the macro is `vec`.
+
+`DESIGN.md`'s trail paragraph keeps the optional pin and trail-min's tally wording (at least `trail_min`, default 2; Rust and JavaScript declare 1). It was not edited again after the opt-in. The opcode note already says what `false` does.
+
+`LEDGER.md` row 28 keeps the trail-min figure, +511 B (20,506 → 21,017). The measurement commit had joined row 29 onto the end of that row. This build splits it back into its own row.
+
+Runtime gzip of the pin, `len(gzip.compress(bundle.js, 9))`, remeasured on this base: raw 75,914, gzip **21,222 B**. From trail-min's 21,017 that is **+205 B**. The earlier +195 B (20,683 → 20,878) was against the pre-loader `bundle.js`. Package gzip, not part of that figure: TOML 540 → 545 B, YAML 852 → 854 B, Rust 2,597 → 2,607 B.
+
+`cargo fmt --all --check` still wants to reflow `align.rs` and `ts/doc.rs`. Those diffs predate this branch. trail-min left them. `rustfmt --edition 2021 --check` on `eval.rs` and `pkg.rs` is clean. `./test.sh` does not run `cargo fmt`.
+
+### Opt-in
+
+- TOML `rules.array`: `["trail", ",", "*", false]`
+- YAML `defs.flow_brackets`: `["trail", ",", "named", false]`
+- Rust `defs.paren_open` only: `["trail", ",", "named", false]`
+
+The other ten Rust `trail`s still omit the operand.
+
+### Scores
+
+Before, packages still pinning, `./harness/score.py .` on the rebased tree: 265/394, accepted 129, stale 0, unreviewed 0. Gate 1 423/423. Same per-language lines as the control suite above, including CSS 18/30.
+
+After the three opt-ins, the retirements, and the two re-approvals:
+
+| language | before | after |
+| --- | --- | --- |
+| TOML | 23/30 (11/15 @80, 12/15 @60), accepted 7 | 25/30 (12/15 @80, 13/15 @60), accepted 5 |
+| YAML | 12/32 (7/16 @80, 5/16 @40), accepted 20 | 14/32 (8/16 @80, 6/16 @40), accepted 18 |
+| Rust | 24/36 (14/18 @100, 10/18 @60), accepted 12 | 25/36 (15/18 @100, 10/18 @60), accepted 11 |
+
+Those three scores are 0 stale and 0 unreviewed. The full after-score, including every language that did not opt in, is the end suite below.
+
+### Hashes
+
+Retired, because the case now agrees:
+
+- `toml/arrays.toml@80` `9e076e377cd80bf7215968223051234389ac2f3cdb63d3710ee7b4aaf3eb0419`
+- `toml/arrays.toml@60` `cdd5f1a61e0ccaa87e8f0a7e391a8f5b2808c0e135732352d6f3c6b3dbc83478`
+- `yaml/flow_sequence.yaml@80` `4ca593dcfaa6aaf6193569e329fc42f5297d1aaef3546ae04d9b12925ed4ade8`
+- `yaml/flow_sequence.yaml@40` `f5d8702e9ce70c1abafb6b463508470c346427a277c8333e89ab953c56cb1f6e`
+- `rust/generics.rs@100` `850bcf405912d794ce77cb4151580b4454b6fef3b8405c847a92df1840e02080`
+
+Re-approved, design limit, reviewer `grok (trail-pin)`. Both widths share the new hash `eaa74c596efdc88a4a06103e50725ba8064bf9d36d635cacec218a042f157aff`. The old hash was `3f6373d135952e41b00ead155d1e95e8210c6ff3a8fef3842855c4416d31fa4c`.
+
+- `yaml/normalisation.yaml@80`
+- `yaml/normalisation.yaml@40`
+
+The new hunk at both widths is the same three changes, and the comma is not one of them. `trailing` is `[1, 2, 3]` on both sides. The nested-sequence comment and the comment before `port` stay indented with the preceding list item. The explicit key stays `? explicit` / `: value` against prettier's `explicit: value`. That is entries 9 and 4, which the old reason already cited. Entry 3's comma pin is gone from the diff, so the reason was rewritten to say so. Nothing was left stale.
+
+### Divergences from the brief
+
+- The expected review counts matched: TOML 2 retired, Rust 1 retired (`generics.rs@100`), YAML `flow_sequence` retired at both widths, YAML `normalisation` re-approved at both widths rather than left stale.
+- The brief's baseline counts are trail-min's tip: library tests 146 per bin, `bundle.test.js` 118, Python 298. This branch already added two library tests and two bundle tests on the older base. After the rebase those sit on top of 146 and 118, so the suite should print 148 and 120. The end suite records whatever it actually prints.
+- The pin's gzip delta on this base is +205 B, not the pre-rebase +195 B.
+- `DESIGN.md` needed no further edit after the opt-in.
+- CSS was not opted in. Kotlin was not opted in. No JavaScript or TypeScript trail was changed.

@@ -193,23 +193,24 @@ trails at `named` and stays 15/28. Python omits the field and stays 20/24.
 `ordered_field_declaration_list` is grouped so a fitting one-item tuple does not
 inherit the enum's break. | **unreviewed.** | +511 B runtime gzip (20,506 →
 21,017). JavaScript package gzip unchanged at 2,634 B; Rust package 2,564 →
-2,597 B, not part of this figure. | not merged (`wt/trail-min`) | | 29 | TOML,
-YAML, Kotlin, Rust | grok | optional boolean on `trail`, default true. False
-consumes a declared separator, emits it as `IfBreak`, and does not emit
-`BreakParent`. FINDINGS stays open | FINDINGS 3, measured, not decided. Omitting
-the operand is today's pin, so the default path is the control. No package
-passes the operand and no review was retired. Flag-on copies, not landed: TOML's
-one array trail matches taplo on `arrays.toml` at both widths, reversing two
-reviews that accepted the pin as house policy. YAML's one `flow_brackets` trail
-matches prettier on `flow_sequence.yaml` at both widths and removes the comma
-hunk on `normalisation.yaml`; entries 4 and 9 remain. Kotlin's `paren_list`
-collapses both lists in `collections.kt`; ktfmt keeps the source-broken list
-broken, and the flat `IfBreak` already drops the comma, so a delete-on-fit mode
-was not built. Rust's `paren_open` matches rustfmt on `generics.rs` at
-width 100. Unpinning all 11 Rust trails flattens struct definitions that rustfmt
-1.9.0 keeps vertical with or without the source comma. Python was left pinning.
-Record: `.ai/done-trail-pin.md`. | **unreviewed.** | +195 B runtime gzip (20,683
-→ 20,878). Packages unchanged, so package gzip is unchanged. | not merged
+2,597 B, not part of this figure. | not merged (`wt/trail-min`) |
+
+| 29 | TOML, YAML, Rust | grok | optional boolean on `trail`, default true.
+False consumes a declared separator, emits it as `IfBreak`, and does not emit
+`BreakParent`. Option B passes `false` on TOML `rules.array`, YAML
+`defs.flow_brackets`, and Rust `defs.paren_open` only | FINDINGS 3, option B.
+The pin stays the default, so a package that omits the operand is unchanged.
+CSS, Kotlin, JavaScript, and TypeScript stay pinning. Unpinning every Rust
+trail was measured and not shipped: it flattens struct definitions rustfmt
+1.9.0 keeps vertical. Kotlin's `paren_list` was not opted in, because it
+collapses the source-broken list ktfmt keeps. Retired because they now match:
+`toml/arrays.toml` at both widths, `yaml/flow_sequence.yaml` at both widths,
+`rust/generics.rs@100`. `yaml/normalisation.yaml` at both widths was
+re-approved; the comma hunk is gone and entries 4 and 9 remain. Record:
+`.ai/done-trail-pin.md`. | **unreviewed.** | +205 B runtime gzip (21,017 →
+21,222), remeasured on `19556cf`. The earlier +195 B was against 20,683,
+before the trail_min loader fixes. TOML package gzip 540 → 545 B, YAML 852 →
+854 B, Rust 2,597 → 2,607 B, not part of this figure. | not merged
 (`wt/trail-pin`) |
 
 Row 26 surfaced a defect it did not cause and did not fix: **every `blank_owner`

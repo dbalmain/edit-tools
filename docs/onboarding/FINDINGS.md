@@ -484,8 +484,9 @@ than in the layout-time context this entry describes.
 
 ## 3. A break-only separator pins its group
 
-**Status:** open · **Cost:** local · **Languages:** TOML (2), CSS (2), YAML (4),
-Kotlin (1) — 9 accepted divergences
+**Status:** **closed 2026-10-15 — option B, built.** · **Cost:** local (+205 B
+runtime gzip) · **Languages:** TOML `rules.array`, YAML `defs.flow_brackets`,
+Rust `defs.paren_open`
 
 The IR's only break-only separator policy also pins a group when it consumes an
 existing comma, so a rule cannot consume a source comma without pinning the
@@ -525,7 +526,26 @@ comma as noise to be removed. The opcode cannot express either language's rule
 without also expressing the pinning, and the two references disagree about what
 the comma even means.
 
-**Decide when:** with entry 6, whose fix touches the same group-fit machinery.
+**Decided:** option B, 2026-10-15. The pin is optional. See below.
+
+### Built — option B
+
+`["trail", sep, sel, false]` consumes a source separator, emits it as
+`IfBreak`, and does not emit `BreakParent`. Omitting the operand still pins.
+Three constructs pass `false`: TOML `rules.array`, YAML `defs.flow_brackets`,
+and Rust `defs.paren_open` only. CSS, Kotlin, JavaScript, and TypeScript stay
+pinning. The orchestrator measured CSS's `;` trail at 18/30 either way.
+Unpinning every Rust trail flattens struct definitions rustfmt 1.9.0 keeps
+vertical, with or without the source comma, so only `paren_open` is opted in.
+Unpinning Kotlin's `paren_list` collapses the source-broken list ktfmt keeps;
+`collections.kt@100` stays an accepted divergence.
+
+After retiring the reviews that now match: TOML 25/30 (`arrays.toml` at both
+widths), YAML 14/32 (`flow_sequence.yaml` at both widths), Rust 25/36
+(`generics.rs@100`). `yaml/normalisation.yaml` at both widths still diverges.
+The comma hunk is gone. What remains is entry 4, the explicit `?`, and entry
+9, the two comments indented with the preceding list item, so those reviews
+were re-approved rather than retired.
 
 ## 4. The reference rewrites the source, so the corpus cannot contain the case
 

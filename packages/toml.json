@@ -68,7 +68,7 @@
           "indent",
           ["soft"],
           ["each", "named", ["seq", ["tok", ","], ["line"]]],
-          ["trail", ",", "*"]
+          ["trail", ",", "*", false]
         ],
         ["soft"],
         ["tok", "]"]

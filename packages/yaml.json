@@ -27,7 +27,7 @@
           "indent",
           ["$", 1],
           ["each", "named", ["seq", ["tok", ","], ["line"]]],
-          ["trail", ",", "named"]
+          ["trail", ",", "named", false]
         ],
         ["$", 1],
         ["tok", ["$", 2]]
