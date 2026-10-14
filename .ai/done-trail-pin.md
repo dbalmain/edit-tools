@@ -297,3 +297,36 @@ The new hunk at both widths is the same three changes, and the comma is not one 
 - The pin's gzip delta on this base is +205 B, not the pre-rebase +195 B.
 - `DESIGN.md` needed no further edit after the opt-in.
 - CSS was not opted in. Kotlin was not opted in. No JavaScript or TypeScript trail was changed.
+
+## End suite (option B)
+
+`./test.sh` exit 0. Clippy is inside that run (`-D warnings`) and it passed. Rust and JS agree: gate 1 is 423/423.
+
+- cargo: `align_pass` 8, `bench_format` 148, `docfmt` 148, `hl-rust` 22, `ts_check_trees` 28. 0 failed. The 148 is the library tests in both bins. Trail-min's tip was 146. The two pin tests (`consuming_a_separator_without_pinning_drops_it_when_the_group_fits`, `trail_pin_defaults_to_true_and_refuses_anything_else`) are the extra two, and the two trail-min tests (`trail_min_boundary_rows_agree_on_stdout_and_the_exact_refusal`, `a_macro_invocation_keeps_its_source_punctuation`) are in the same 148.
+- node: `bundle.test.js` 120 pass / 0 fail (118 at `19556cf`, plus the same two pin tests), `highlight.test.js` 11 / 0, `host.test.js` 19 / 0.
+- python: 298 tests, OK.
+- gate 3: 423 reference outputs, 1207 destructive mutations rejected.
+- scorer: reference agreement 270/394. Accepted 124, stale 0, unreviewed 0, defect 0, excluded 16. Review coverage 100%.
+
+Per language, after the opt-in. The three that moved are TOML, YAML, and Rust. Every other language matches the pre-opt-in score on this rebase, including accepted and stale, which is the byte-identity check:
+
+| language | agreement | accepted | stale |
+| --- | --- | --- | --- |
+| CSS | 18/30 (10/15 @80, 8/15 @40) | 12 | 0 |
+| Go | 12/16 @80 | 4 | 0 |
+| Haskell | 11/14 @80 | 3 | 0 |
+| HTML | 23/26 (11/13 @80, 12/13 @40) | 3 | 0 |
+| JavaScript | 15/28 (9/14 @80, 6/14 @40) | 13 | 0 |
+| JSON | 6/6 (3/3 @80, 3/3 @60) | 0 | 0 |
+| Kotlin | 14/15 @100 | 1 | 0 |
+| Markdown | 27/34 (14/17 @80, 13/17 @40) | 7 | 0 |
+| Python | 20/24 (11/12 @88, 9/12 @60) | 4 | 0 |
+| Ruby | 14/28 (9/14 @80, 5/14 @40) | 14 | 0 |
+| Rust | 25/36 (15/18 @100, 10/18 @60) | 11 | 0 |
+| Scheme | 3/15 @80 | 12 | 0 |
+| TOML | 25/30 (12/15 @80, 13/15 @60) | 5 | 0 |
+| TypeScript | 15/32 (10/16 @80, 5/16 @40) | 17 | 0 |
+| XML | 28/28 (14/14 @80, 14/14 @40) | 0 | 0 |
+| YAML | 14/32 (8/16 @80, 6/16 @40) | 18 | 0 |
+
+Unreviewed is 0 in every language. Nothing was left stale.
