@@ -2321,8 +2321,8 @@ automatic semicolon insertion. Recorded so it is not rediscovered as new.
 
 ## 21. `trail`'s one-item skip is black's rule, not a general one
 
-**Status:** open · **Cost:** **local** · **Languages:** Rust
-(`patterns.rs@60`), JavaScript (`sequences`, and every broken 1-item list)
+**Status:** **closed 2026-10-15 — built.** · **Cost:** **local** (+177 B runtime gzip) · **Languages:** Rust
+(`patterns.rs@60`, `structs.rs@60`), JavaScript (the one-item trails)
 
 `trail` adds a separator to the last item of a **broken** list, and declines to
 when the list has exactly one item. That is black's rule — a single-element
@@ -2362,6 +2362,12 @@ Nobody has yet found a reference that wants both behaviours in one language, so
 (1) is the recommendation until someone does. Two languages hitting the same
 constant from opposite sides is what makes this worth changing at all: one
 language wanting a different constant is a package problem, two is a schema one.
+
+### Built
+
+`trail_min` is a package header. Absent, it is 2, and `tally >= trail_min` is the old `tally > 1` guard, so a package that does not mention it stays on black's skip. Saying the field at all requires `et-doc-rules/4`, including an explicit 2: an older runtime drops unknown headers, and a layout field it does not know would silently keep the skip. Rust and JavaScript set 1.
+
+Rust agreement went from 22/36 to 24/36. `patterns.rs@60` and `structs.rs@60` now match rustfmt; their reviews were retired. Four already-divergent cases changed only by the comma on a one-item call this formatter already broke (`closures.rs` at both widths, `kitchen.rs@60`, `widths.rs@60`) and were re-approved on the same verdict. `ordered_field_declaration_list` had no group of its own, so the comma followed the enclosing enum and turned `kitchen.rs@100` into `Remove(String,)`. Giving that list a group put the file back in agreement. JavaScript's three one-item trails now select `named` instead of `*` and the corpus stayed 15/28. Python omits the field and stayed 20/24. A rustfmt 1.9.0 probe and a prettier 3.9.6 probe both write the comma on a broken one-item call and on a broken one-item generic; macro arguments are the exception, and they already withhold the comma on multi-item lists, which a one-item threshold does not describe.
 
 ---
 

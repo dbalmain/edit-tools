@@ -180,7 +180,7 @@
                 "id": "rust/patterns.rs@60",
                 "hash": "f50435ec8fe4f7ed4e0b1271908c582ea6acfdfc75e5f7d69b430261159d4eb9",
                 "verdict": "design limit",
-                "reason": "Rustfmt adds a trailing comma to this one-item broken parameter list, but trail intentionally does not synthesize a comma for one item; this is existing FINDINGS 3.",
+                "reason": "Rustfmt adds a trailing comma to this one-item broken parameter list, but trail intentionally does not synthesize a comma for one item; this is FINDINGS 21, not entry 3. Closed by trail_min 1; the live review was retired because the file now agrees.",
                 "reviewed_by": "gpt-5.6-luna",
                 "reviewed_at": "2026-08-19T19:57:39Z"
               }

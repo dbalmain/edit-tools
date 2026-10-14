@@ -782,9 +782,10 @@ impl<'a> Ctx<'a> {
         let optional = Doc::IfBreak(Box::new(Doc::text(sep)), Box::new(Doc::nil()));
         let at = self.cursor;
         if self.items.get(at).and_then(|i| i.node.text.as_deref()) != Some(sep) {
-            // One item is not a list: black splits such a bracket without ever
-            // reaching a comma, and so leaves none behind.
-            let comma = if self.tally(sel, f.pkg) > 1 {
+            // `trail_min` is the smallest tally that still gains a separator.
+            // 2 matches black, which breaks a one-item bracket and leaves no
+            // comma; 1 matches rustfmt and prettier, which write it.
+            let comma = if self.tally(sel, f.pkg) >= f.pkg.trail_min {
                 optional
             } else {
                 Doc::nil()
@@ -1956,6 +1957,37 @@ try {{
         assert_eq!(
             run(&pkg, list(&["aaaaaa", "bbbbbb"], false), 80).expect("ok"),
             "(\n  aaaaaa,\n  bbbbbb,\n)\n"
+        );
+    }
+
+    fn list_pkg(trail_min: Option<usize>) -> PackageMap {
+        let mut raw = json!({
+            "format": "et-doc-rules/1",
+            "indent": 2,
+            "tokens": ["(", ")", ",", "+"],
+            "precedence": { "+": 5, "*": 4 },
+            "rules": { "list": list_rule() },
+        });
+        if let Some(value) = trail_min {
+            raw["format"] = json!("et-doc-rules/4");
+            raw["trail_min"] = json!(value);
+        }
+        one(serde_json::from_value(raw).expect("list package parses"))
+    }
+
+    #[test]
+    fn trail_min_decides_whether_a_one_item_list_gains_a_comma() {
+        // The header is the whole difference: same tree, same rule, width
+        // narrow enough that the group breaks. Ignoring `trail_min` keeps
+        // the default line and fails the second assertion.
+        let broken = list(&["aaaaaa"], false);
+        assert_eq!(
+            run(&list_pkg(None), broken.clone(), 4).expect("ok"),
+            "(\n  aaaaaa\n)\n"
+        );
+        assert_eq!(
+            run(&list_pkg(Some(1)), broken, 4).expect("ok"),
+            "(\n  aaaaaa,\n)\n"
         );
     }
 
@@ -3596,18 +3628,16 @@ try {{
     #[test]
     fn a_prefix_owning_host_marks_every_row_of_the_table_it_contains() {
         let source = "> | a |\n> |-|\n> | bb |\n";
-        let packages = one(
-            serde_json::from_value(json!({
-                "format": "et-doc-rules/1",
-                "indent": 2,
-                "tokens": ["|", "cont", "marker"],
-                "rules": {
-                    "quote": ["prefix", "t:marker", "marker", ["child", "t:table"]],
-                    "table": ["table"],
-                },
-            }))
-            .expect("quoted-table package parses"),
-        );
+        let packages = one(serde_json::from_value(json!({
+            "format": "et-doc-rules/1",
+            "indent": 2,
+            "tokens": ["|", "cont", "marker"],
+            "rules": {
+                "quote": ["prefix", "t:marker", "marker", ["child", "t:table"]],
+                "table": ["table"],
+            },
+        }))
+        .expect("quoted-table package parses"));
         let root = json!({
             "type": "quote", "start": 0, "end": 23,
             "children": [

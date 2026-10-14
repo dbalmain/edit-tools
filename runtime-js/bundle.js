@@ -45,7 +45,7 @@ function validateNode(node, bytes) {
 
 const FORMAT_PREFIX = "et-doc-rules/";
 const MIN_FORMAT_VERSION = 1;
-const MAX_FORMAT_VERSION = 3;
+const MAX_FORMAT_VERSION = 4;
 const MAX_MACRO_DEPTH = 32;
 
 function formatName(version) {
@@ -88,6 +88,10 @@ function allowsWhitespaceNodes(version) {
 
 function allowsSourcePartitions(version) {
   return version >= 3;
+}
+
+function allowsTrailMin(version) {
+  return version >= 4;
 }
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -375,6 +379,20 @@ function loadPackage(pkg) {
 // put arbitrary text in the output. `MAX_GAP` makes a typo a named error.
 const MAX_GAP = 8;
 
+/** Absent is black's threshold on every format. Present requires v4,
+ *  including an explicit 2, or an older runtime would ignore the field. */
+function trailMinField(pkg, version) {
+  if (pkg.trail_min === undefined) return 2;
+  if (!allowsTrailMin(version)) {
+    throw new Refusal("`trail_min` requires package format et-doc-rules/4");
+  }
+  const value = pkg.trail_min;
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Refusal(`\`trail_min\` must be a non-negative integer, got ${value}`);
+  }
+  return value;
+}
+
 function gapField(pkg, name) {
   const value = pkg[name] === undefined ? 1 : pkg[name];
   if (!Number.isInteger(value) || value < 0) {
@@ -477,6 +495,7 @@ function buildPackage(pkg) {
   const tab_stop = tabStopField(pkg, comment_cells);
   const comment_gap = gapField(pkg, "comment_gap");
   const blank_cap = gapField(pkg, "blank_cap");
+  const trail_min = trailMinField(pkg, version);
   const flatten_fields = flattenFields(pkg);
   gapOwnerField(pkg);
   blankOwnerField(pkg);
@@ -523,7 +542,16 @@ function buildPackage(pkg) {
       return [name, expanded];
     }),
   );
-  return { ...pkg, comment_cells, tab_stop, comment_gap, blank_cap, flatten_fields, rules };
+  return {
+    ...pkg,
+    comment_cells,
+    tab_stop,
+    comment_gap,
+    blank_cap,
+    trail_min,
+    flatten_fields,
+    rules,
+  };
 }
 
 // ---------------------------------------------------------------- the Doc IR
@@ -1602,10 +1630,10 @@ class Ctx {
   trail(sep, sel) {
     const optional = ifBreak(text(sep), nil);
     const item = this.items[this.cursor];
-    // One item is not a list: black splits such a bracket without ever
-    // reaching a comma, and so leaves none behind.
     if (!item || item.node.text !== sep) {
-      return this.tally(sel) > 1 ? optional : nil;
+      // `trail_min` is the smallest tally that still gains a separator.
+      // 2 matches black; 1 matches rustfmt and prettier.
+      return this.tally(sel) >= this.fmt.pkg.trail_min ? optional : nil;
     }
     this.cursor++;
     return concat([decorate(this.fmt, item, optional), breakParent]);

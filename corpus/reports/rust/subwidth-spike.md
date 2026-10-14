@@ -153,10 +153,10 @@ The other 8 were never sub-widths:
 | `comments.rs` @100 and @60 | FINDINGS 9 (mid-expression `/* */`), 7 (comment cannot force a width break), 18 |
 | `generics.rs` @100 | FINDINGS 3 (`trail` pins a source comma) |
 | `normalize.rs` @60 | FINDINGS 6 (`fits` counts a trailing comment) |
-| `patterns.rs` @60 | FINDINGS 3 (one-item `trail` will not add a comma) |
+| `patterns.rs` @60 | FINDINGS 21 (one-item `trail`; closed by `trail_min` 1) |
 | `strings.rs` @60 | chosen — a `let` group rewrote `sequences.rs` |
 | `structs.rs` @100 | FINDINGS 18 |
-| `structs.rs` @60 | FINDINGS 18 + one-item `trail` |
+| `structs.rs` @60 | FINDINGS 18; the one-item `trail` (21) is closed |
 
 Hitting 12/16 at either width still needs FINDINGS 11 or 18 on top of this.
 `11/16 @100` and `8/16 @60` stay under the floor. The file-agreement ceiling

@@ -14,7 +14,7 @@ use crate::Refusal;
 
 const FORMAT_PREFIX: &str = "et-doc-rules/";
 const MIN_FORMAT_VERSION: u32 = 1;
-const MAX_FORMAT_VERSION: u32 = 3;
+const MAX_FORMAT_VERSION: u32 = 4;
 const MAX_MACRO_DEPTH: usize = 32;
 const MAX_JSON_INTEGER: f64 = 9_007_199_254_740_991.0;
 /// Ceiling on the two whitespace-shaped header fields. Neither can allocate
@@ -78,6 +78,10 @@ impl PackageFormat {
 
     fn allows_source_partitions(&self) -> bool {
         self.0 >= 3
+    }
+
+    fn allows_trail_min(&self) -> bool {
+        self.0 >= 4
     }
 }
 
@@ -189,6 +193,10 @@ pub struct Package {
     /// writes two, prettier writes one. A count rather than a string on
     /// purpose: no package may put arbitrary text in the output.
     pub comment_gap: usize,
+    /// Smallest tally of `sel` for which a broken list gains a separator the
+    /// source did not have. 2 is black's one-item skip; 1 still writes the
+    /// comma (rustfmt, prettier `trailingComma: all`).
+    pub trail_min: usize,
     /// Ceiling on blank lines the runtime preserves next to a comment. Black
     /// keeps two, prettier keeps one. The `blank` opcode carries its own cap
     /// for gaps *between* items; this one governs the gaps the package never
@@ -235,6 +243,11 @@ struct RawPackage {
     comment_gap: usize,
     #[serde(default = "one")]
     blank_cap: usize,
+    // Absent is the default 2 on every format. Present requires v4, including
+    // an explicit 2, or an older runtime would ignore the field and format
+    // with black's skip.
+    #[serde(default)]
+    trail_min: Option<Value>,
     #[serde(default)]
     defs: HashMap<String, Value>,
     rules: HashMap<String, Value>,
@@ -274,6 +287,7 @@ impl TryFrom<RawPackage> for Package {
             }
         }
         let comment_cells = CommentCells::try_from(raw.comment_cells)?;
+        let trail_min = trail_min_field(raw.trail_min, &raw.format)?;
         if raw.tab_stop > MAX_SAFE_INTEGER {
             return Err("`tab_stop` must be a non-negative safe integer".to_owned());
         }
@@ -314,9 +328,31 @@ impl TryFrom<RawPackage> for Package {
             flatten_fields,
             comment_gap: raw.comment_gap,
             blank_cap: raw.blank_cap,
+            trail_min,
             rules,
         })
     }
+}
+
+/// `trail_min` counts children. A missing field is black's threshold, and
+/// saying the field at all is a v4 package: an older runtime drops unknown
+/// headers and would keep the skip the package asked to turn off.
+fn trail_min_field(value: Option<Value>, format: &PackageFormat) -> Result<usize, String> {
+    let Some(value) = value else {
+        return Ok(2);
+    };
+    if !format.allows_trail_min() {
+        return Err("`trail_min` requires package format et-doc-rules/4".to_owned());
+    }
+    let Some(n) = value.as_u64() else {
+        return Err(format!(
+            "`trail_min` must be a non-negative integer, got {value}"
+        ));
+    };
+    if n > MAX_SAFE_INTEGER {
+        return Err("`trail_min` must be a non-negative safe integer".to_owned());
+    }
+    Ok(n as usize)
 }
 
 fn present_set<'de, D>(de: D) -> Result<Option<HashSet<String>>, D::Error>
@@ -984,6 +1020,7 @@ mod tests {
     const FORMAT: &str = "et-doc-rules/1";
     const WHITESPACE_FORMAT: &str = "et-doc-rules/2";
     const SOURCE_PARTITIONS_FORMAT: &str = "et-doc-rules/3";
+    const TRAIL_MIN_FORMAT: &str = "et-doc-rules/4";
 
     fn package(format: &str) -> Value {
         json!({
@@ -1004,15 +1041,22 @@ mod tests {
 
     #[test]
     fn accepts_the_current_package_formats() {
-        for format in [FORMAT, WHITESPACE_FORMAT, SOURCE_PARTITIONS_FORMAT] {
-            serde_json::from_value::<Package>(package(format)).expect(format);
+        for format in [
+            FORMAT,
+            WHITESPACE_FORMAT,
+            SOURCE_PARTITIONS_FORMAT,
+            TRAIL_MIN_FORMAT,
+        ] {
+            let pkg = serde_json::from_value::<Package>(package(format)).expect(format);
+            assert_eq!(pkg.trail_min, 2, "{format}");
         }
     }
 
     #[test]
     fn refuses_an_unknown_package_format() {
         // Round-trip spellings an integer parse would otherwise accept.
-        let expected = "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3`";
+        let expected =
+            "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3` or `et-doc-rules/4`";
         for found in [
             "et-doc-rules/99",
             "et-doc-rules/01",
@@ -1304,6 +1348,40 @@ mod tests {
 
         let err = refusal(json!({}), json!({ "list": ["fill", "named"] }));
         assert!(err.contains("`fill` takes 2 operands, got 1"), "{err}");
+    }
+
+    #[test]
+    fn trail_min_defaults_to_two_and_requires_v4_when_declared() {
+        let raw = json!({"format": "et-doc-rules/4", "indent": 2, "rules": {}});
+        let pkg = serde_json::from_value::<Package>(raw.clone()).expect("v4 loads");
+        assert_eq!(pkg.trail_min, 2);
+        let mut declared = raw.clone();
+        declared["trail_min"] = json!(1);
+        let pkg = serde_json::from_value::<Package>(declared).expect("v4 declaration loads");
+        assert_eq!(pkg.trail_min, 1);
+        for format in ["et-doc-rules/1", "et-doc-rules/2", "et-doc-rules/3"] {
+            let mut raw = raw.clone();
+            raw["format"] = json!(format);
+            raw["trail_min"] = json!(1);
+            let err = serde_json::from_value::<Package>(raw)
+                .err()
+                .expect("below v4 refuses trail_min");
+            assert!(
+                err.to_string()
+                    .contains("`trail_min` requires package format et-doc-rules/4"),
+                "{err}"
+            );
+        }
+        let mut raw = raw;
+        raw["trail_min"] = json!(1.5);
+        let err = serde_json::from_value::<Package>(raw)
+            .err()
+            .expect("a fraction is not a count");
+        assert!(
+            err.to_string()
+                .contains("`trail_min` must be a non-negative integer, got 1.5"),
+            "{err}"
+        );
     }
 
     #[test]

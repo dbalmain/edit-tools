@@ -737,7 +737,7 @@ test("comment fields refuse invalid counts", () => {
 });
 
 const UNKNOWN_FORMAT_EXPECTED =
-  "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3`";
+  "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3` or `et-doc-rules/4`";
 
 test("the current package format is required", () => {
   const pkg = toy({ list: listRule });
@@ -848,6 +848,35 @@ test("a trailing separator is added only when the bracket holds a list", () => {
   assert.equal(run(pkg, list(["aaa", "bbb"], false), 4), "(\n  aaa,\n  bbb,\n)\n");
   assert.equal(run(pkg, list(["aaaaaa"], false), 4), "(\n  aaaaaa\n)\n");
   assert.equal(run(pkg, list(["a", "b"], false), 80), "(a, b)\n");
+});
+
+test("trail_min decides whether a one-item list gains a comma", () => {
+  // Same tree, same rule. The header is the only difference, so a guard
+  // that ignores it keeps the default line and fails the second assertion.
+  const broken = list(["aaaaaa"], false);
+  assert.equal(run(toy({ list: listRule }), broken, 4), "(\n  aaaaaa\n)\n");
+  const opted = toy({ list: listRule });
+  opted.format = "et-doc-rules/4";
+  opted.trail_min = 1;
+  assert.equal(run(opted, broken, 4), "(\n  aaaaaa,\n)\n");
+});
+
+test("trail_min requires format 4 and a non-negative integer", () => {
+  const early = toy({ list: listRule });
+  early.trail_min = 1;
+  assert.throws(
+    () => run(early, list(["a"], false), 80),
+    (e) => e instanceof Refusal && e.message === "`trail_min` requires package format et-doc-rules/4",
+  );
+  const fraction = toy({ list: listRule });
+  fraction.format = "et-doc-rules/4";
+  fraction.trail_min = 1.5;
+  assert.throws(
+    () => run(fraction, list(["a"], false), 80),
+    (e) =>
+      e instanceof Refusal
+      && e.message === "`trail_min` must be a non-negative integer, got 1.5",
+  );
 });
 
 test("a separator already in the source pins the layout open", () => {

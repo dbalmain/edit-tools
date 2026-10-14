@@ -1,9 +1,10 @@
 {
-  "format": "et-doc-rules/1",
+  "format": "et-doc-rules/4",
   "indent": 4,
 
   "comment_gap": 1,
   "blank_cap": 1,
+  "trail_min": 1,
 
   "comment_cells": "block",
 
@@ -586,11 +587,21 @@
     ],
 
     "ordered_field_declaration_list": [
-      "seq",
-      ["tok", "("],
-      ["each", "named", ["seq", ["tok", ","], ["line"]]],
-      ["trail", ",", "named"],
-      ["tok", ")"]
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", "("], ["tok", ")"]],
+      [
+        "group",
+        ["tok", "("],
+        [
+          "indent",
+          ["soft"],
+          ["each", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named"]
+        ],
+        ["soft"],
+        ["tok", ")"]
+      ]
     ],
 
     "struct_expression": [

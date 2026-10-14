@@ -18,11 +18,10 @@ Objects use `srcbreak` so a source line-break after `{` stays expanded
 (`objectWrap: preserve`). Arrays stay width-driven (`collapse`).
 `objects.js` agrees at both widths; the diagnostic pair is the reason.
 
-`trail` refuses to add a comma on a 1-item list (black's rule). prettier's
-`trailingComma: all` does add one. The package works around it with a 1-item
-branch that calls `trail` on `*`, whose tally is always > 1 once the brackets
-are children. That is a package-level encoding of a policy the opcode still
-treats as black-shaped.
+`trail_min` is 1, on format `et-doc-rules/4`. A broken one-item list gets
+prettier's comma from `named`, the same selector a longer list uses. The
+one-item defs remain, because they emit `child` rather than `each`; their
+trail selector is no longer `*`.
 
 ## What agrees
 

@@ -310,11 +310,14 @@ accidentally become block merely because a deeper nested element is block.
 ```
 
 `format` is required. Both runtimes accept `et-doc-rules/1`,
-`et-doc-rules/2` and `et-doc-rules/3`, refusing other values by name. Version 2
-adds the `whitespace_nodes` declaration below; version 3 adds
-`source_partitions`. The 29 opcodes are the same in all three. Packages using
-`whitespace_nodes` must say version 2 or later, including an empty list;
-packages using `source_partitions` must say version 3, including an empty list.
+`et-doc-rules/2`, `et-doc-rules/3` and `et-doc-rules/4`, refusing other values
+by name. Version 2 adds the `whitespace_nodes` declaration below; version 3
+adds `source_partitions`; version 4 adds `trail_min`. The 29 opcodes are the
+same in all four. Packages using `whitespace_nodes` must say version 2 or
+later, including an empty list; packages using `source_partitions` must say
+version 3, including an empty list; a package that sets `trail_min` must say
+version 4, including an explicit 2. Omitting `trail_min` keeps black's
+threshold of 2 on every format.
 The markdown package uses version 2; older runtimes refuse it at load instead of
 silently ignoring its layout policy. Existing version 1 packages keep their
 behaviour.

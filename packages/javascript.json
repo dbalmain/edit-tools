@@ -1,9 +1,10 @@
 {
-  "format": "et-doc-rules/1",
+  "format": "et-doc-rules/4",
   "indent": 2,
 
   "comment_gap": 1,
   "blank_cap": 1,
+  "trail_min": 1,
 
   "tokens": [
     "(", ")", "[", "]", "{", "}", ",", ";", ":", ".", "=", "?",
@@ -98,7 +99,7 @@
         "indent",
         ["srcbreak"],
         ["child", "named"],
-        ["trail", ",", "*"]
+        ["trail", ",", "named"]
       ],
       ["line"],
       ["tok", "}"]
@@ -110,7 +111,7 @@
         "indent",
         ["soft"],
         ["child", "named"],
-        ["trail", ["$", 1], "*"]
+        ["trail", ["$", 1], "named"]
       ],
       ["soft"],
       ["tok", ["$", 2]]
@@ -122,7 +123,7 @@
         "indent",
         ["line"],
         ["child", "named"],
-        ["trail", ["$", 1], "*"]
+        ["trail", ["$", 1], "named"]
       ],
       ["line"],
       ["tok", ["$", 2]]

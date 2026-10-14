@@ -8,6 +8,7 @@ gate 3 non-destruction  pass   (38/38, method default)
 measure 4 overflow      49 lines (rustfmt 47)
 measure 5 size          package 2564 B gzip; runtime 13610 B gzip
 measure 6 agreement     14/18 @ width 100,  8/18 @ width 60  =  22/36 (61.1%)
+                        (`trail_min` later: 24/36, see FINDINGS 21)
                         + 14 accepted = 100% review coverage, 0 stale,
                           0 unreviewed, 0 package-bug
 refusals                none
@@ -120,10 +121,9 @@ Every remaining pair is classified. Hashes are the current content hashes.
   the comment, rustfmt does not. FINDINGS 6. Fill packs the broken form
   (`1, 2, 3, 4,`) rather than one-per-line; still not rustfmt's flat.
 
-- `rust/patterns.rs@60` `f50435ec8fe4f7ed…d4eb9` — **design limit**.
-  rustfmt adds a trailing comma on a one-item broken `parameters`. `trail`
-  will not add a comma for one item (black's rule). FINDINGS 3's other
-  face.
+- `rust/patterns.rs@60` — **agrees** since `trail_min` 1 (FINDINGS 21).
+  The old record called this FINDINGS 3; it was the one-item parameter
+  comma, and the review was retired when the file matched rustfmt.
 
 - `rust/strings.rs@60` `990c0381bb988d21…27610` — **chosen**. rustfmt
   breaks `let escaped =` before a long string. A `group` on `let` opens
@@ -135,9 +135,9 @@ Every remaining pair is classified. Hashes are the current content hashes.
   Only sibling comment alignment on the four fields. FINDINGS 18. Do not
   set `alignment: "go"`.
 
-- `rust/structs.rs@60` `373cc106696aa3af…835495` — **design limit**.
-  Alignment on the last two fields, plus `String::from("default")`
-  missing a one-arg trailing comma (`trail`'s one-item rule).
+- `rust/structs.rs@60` — **agrees** since `trail_min` 1 (FINDINGS 21).
+  The comment column already matched; the remaining hunk was the comma
+  after `String::from("default")`.
 
 - `rust/widths.rs@100` `d5bef39d3e852861…695ed` — **design limit**. All
   four `sub_widths` constructs stay flat (`group` vs rustfmt's nine
@@ -166,11 +166,10 @@ smaller change that lets the existing attachment pass work.
 
 `comment_gap` and `blank_cap` are the ones the brief named; rustfmt
 wants 1 of each. The other house-style constants already in the runtime
-are FINDINGS 3 (`trail` pins a source trailing comma, and will not add
-one for a one-item list) and FINDINGS 6 (`fits` counts a trailing
-comment). Both are black's answer; rustfmt disagrees. They are
-classified on `generics.rs@100`, `patterns.rs@60`, `structs.rs@60`, and
-`normalize.rs@60` rather than worked around.
+are FINDINGS 3 (`trail` pins a source trailing comma; `generics.rs@100`)
+and FINDINGS 6 (`fits` counts a trailing comment; `normalize.rs@60`).
+The one-item skip was FINDINGS 21, now closed: `patterns.rs@60` and
+`structs.rs@60` agree under `trail_min` 1.
 
 ## Harness edits
 
@@ -197,9 +196,9 @@ not a substitute for sub-widths.
 is an alternating spine `flatten` cannot collect. Rust lives in method
 chains. The staircase is honest and width-compliant and is not rustfmt.
 
-A close third: `trail` vs rustfmt's "collapse if it fits, keep the comma
-if it does not". That is FINDINGS 3, paid here with `generics.rs@100`
-and the one-item lists in `patterns.rs@60` / `structs.rs@60`.
+A close third: `trail` pinning a source comma so a fitting group stays
+open. That is FINDINGS 3, paid here with `generics.rs@100`. The one-item
+skip on `patterns.rs@60` and `structs.rs@60` was FINDINGS 21 and now agrees.
 
 I did not add a heterogeneous flatten or a sub-width opcode. Other
 stage-C builders are in the same runtime files. Both belong in the
