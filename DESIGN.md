@@ -24,18 +24,18 @@ here are the evidence: their rules use the same small Doc language.
 ./fmt-js   corpus/trees/python__calls.tree.json 88
 ```
 
-`./test.sh` is not fully hermetic. Two probes read gitignored parse tables
-under `web/data/blobs/`, written by `./web/gen.py` (sixteen grammars, 22.9 MB
-raw; `gen.py` needs a vici checkout next to this repo). The script fails at
-the start if they are missing.
+`./test.sh` is not fully hermetic. Two probes read gitignored parse tables under
+`web/data/blobs/`, written by `./web/gen.py` (sixteen grammars, 22.9 MB raw;
+`gen.py` needs a vici checkout next to this repo). The script fails at the start
+if they are missing.
 
 ## The rule language
 
 An expression is a JSON array whose first element is the opcode. The set is
 small and closed — **twenty-nine opcodes**, listed in the tables below — and an
 unknown opcode is a load-time refusal in both runtimes. `rust/src/pkg.rs`'s
-`Expr` loader and `runtime-js/bundle.js`'s `validateExpr` are the contract;
-this document explains it and has drifted behind it before.
+`Expr` loader and `runtime-js/bundle.js`'s `validateExpr` are the contract; this
+document explains it and has drifted behind it before.
 
 Repeated rule shapes can be named in `defs` and instantiated with `use`:
 
@@ -69,7 +69,7 @@ unknown names, bad argument counts and holes outside a definition body.
 | `["seq", e…]`         | concatenation                                                |
 | `["group", e…]`       | one layout decision: all-flat if it fits, else broken        |
 | `["indent", e…]`      | one indent level deeper (`indent` in the package header)     |
-| `["prefix", sel, e…]` | consume the `sel` child and indent `e…` by *its* source text |
+| `["prefix", sel, e…]` | consume the `sel` child and indent `e…` by _its_ source text |
 | `["line"]`            | a space when flat, a newline when broken                     |
 | `["soft"]`            | nothing when flat, a newline when broken                     |
 | `["hard"]`            | always a newline; forces every enclosing group open          |
@@ -93,7 +93,7 @@ line reads as no gap at all. The runtime measures from the node's **content
 end**: at most one trailing line terminator (LF, CR or CRLF), plus the
 horizontal whitespace on either side of it. The bound is the point. Walking back
 to the last non-whitespace byte is wrong, because some grammars swallow the
-*following blank run* as well and that run is already visible as trailing blanks
+_following blank run_ as well and that run is already visible as trailing blanks
 at the end of the node's own rule; peeling it would count the same blank twice.
 One terminator is the unique amount that separates the two shapes.
 
@@ -123,11 +123,11 @@ Every opcode that emits a child **consumes** it. See _linearity_ below.
 
 `fill` has the same cursor and separator-consumption contract as `each`, but
 builds an alternating content/separator Doc. At each separator the printer asks
-whether the current and next content fit flat on the remaining line. If both
-fit it keeps the separator flat; if only the current content fits it breaks the
-separator; if the current content itself cannot stay flat it prints that
-content broken too. A `Hard` or `BreakParent` still propagates through a fill to
-force its enclosing group open; that does not turn the fill back into an
+whether the current and next content fit flat on the remaining line. If both fit
+it keeps the separator flat; if only the current content fits it breaks the
+separator; if the current content itself cannot stay flat it prints that content
+broken too. A `Hard` or `BreakParent` still propagates through a fill to force
+its enclosing group open; that does not turn the fill back into an
 all-or-nothing list. One separator is not free to stay flat, though: **a
 separator with a trailing comment queued in front of it breaks.** Every suffix
 is emitted with a `BreakParent`, so everywhere else a queued suffix already
@@ -144,8 +144,8 @@ also emits its `text` before rule dispatch. Neither path can expose word-sized
 Docs to `fill`. Selecting the delimiter children would omit the words.
 
 Measured with Prettier 3.9.6 `--prose-wrap always`, the unchanged 20-file corpus
-falls from 27/32 to 8/32 comparable cases (13/16 to 7/16 at 80; 14/16 to 1/16
-at 40). This is a real design limit, not an unwritten package rule. The inline
+falls from 27/32 to 8/32 comparable cases (13/16 to 7/16 at 80; 14/16 to 1/16 at
+40). This is a real design limit, not an unwritten package rule. The inline
 grammar adds `emphasis`, `inline_link` and `code_span`, but still hides words;
 an included-range second pass alone is insufficient. Emphasis can itself wrap,
 so treating every markup subtree as an indivisible atom is insufficient too.
@@ -161,8 +161,8 @@ capability with an explicit provenance and break-safety contract, and one new
 heuristic inside the runtime would make the runtime a partial markdown parser;
 that shape is still declined.
 
-The measurement also exposed a prerequisite in the harness: gate 3 rejects 20
-of the reflowing reference outputs. Prose gaps, continuation markers and HTML
+The measurement also exposed a prerequisite in the harness: gate 3 rejects 20 of
+the reflowing reference outputs. Prose gaps, continuation markers and HTML
 comment placement need a justified equivalence before the live reference can
 switch. `layout_leaves` or blanket whitespace normalization would also relax
 code-span or hard-break semantics and cannot stand in for that work. The live
@@ -175,9 +175,9 @@ an explicit partition into source atoms and whitespace leaves. Existing `fill`,
 emphasis. A composition probe in both runtimes also exposed the missing
 guarantee: source validation checks existing children, not exhaustive coverage
 of their parent. The proposal therefore requires generic partition validation
-before consumption, with a versioned package declaration. The header that
-check needs, `source_partitions`, ships in package format 3. The projection
-parser does not; the opcode count and mutation policies above are unchanged.
+before consumption, with a versioned package declaration. The header that check
+needs, `source_partitions`, ships in package format 3. The projection parser
+does not; the opcode count and mutation policies above are unchanged.
 `harness/prose.py` and its JavaScript mirror now build that view for the
 **A2.1** subset and `harness/probe_prose.py` gates it. A1 decided a paragraph
 from the block grammar alone; A2.1 also reads the **secondary inline CST**, so
@@ -185,13 +185,13 @@ from the block grammar alone; A2.1 also reads the **secondary inline CST**, so
 gaps that are **breakable**; everything else stays source-exact inside an atom.
 Two separate rules remove a gap, and they are easy to confuse:
 
-- **An admitted construct is kept whole** by dropping the gaps *inside* it, so
-  a code span, link or autolink becomes one atom. The gaps on either side of it
+- **An admitted construct is kept whole** by dropping the gaps _inside_ it, so a
+  code span, link or autolink becomes one atom. The gaps on either side of it
   stay breakable -- in ``alpha `beta` gamma`` the breakable offsets are 5 and
   12, both flanks.
 - **A block-hazardous atom is protected bilaterally**, both flanks dropped. In
   `alpha -- beta gamma` only offset 13 survives: binding just the predecessor
-  lets an over-width atom force the *following* gap to break, and the next
+  lets an over-width atom force the _following_ gap to break, and the next
   source line then reads as a setext underline or a table delimiter row.
 
 Emphasis, non-ASCII atom content, escapes and containers are still refused, at
@@ -215,14 +215,14 @@ and the formatter then emits the region's source bytes rather than dispatching
 to the guest package — after the same subtree check `verbatim` makes, so a stale
 offset refuses instead of emitting the wrong bytes. The highlighter is
 unaffected and still uses the guest, which is the point: an editor gets real
-structure where the host grammar offered none, and the formatter keeps its
-hands off. An opaque region's package is never loaded, so a host does not
-depend on shipping one. This adds no opcode and no fourth token mutation — the
-bytes emitted are exactly the bytes read.
+structure where the host grammar offered none, and the formatter keeps its hands
+off. An opaque region's package is never loaded, so a host does not depend on
+shipping one. This adds no opcode and no fourth token mutation — the bytes
+emitted are exactly the bytes read.
 
 Markdown's `html_block` is the first user, and it records what whole-node
 injection costs a host. Replacing the host node with the guest root means the
-host's own separator policy now sees a *guest* node type: markdown must name
+host's own separator policy now sees a _guest_ node type: markdown must name
 `document` in `blank_owner` alongside `html_block`, because a spliced region
 inherits the swallowed trailing blank the host node had. Splicing a child (a
 fence's `code_fence_content`) leaves the block-level type alone and needs no
@@ -237,14 +237,14 @@ them, JavaScript one, Scheme is built almost entirely out of two, and HTML's
 reflows — black, prettier, rustfmt — should not reach for these; a reference
 that only re-indents cannot be expressed without them.
 
-Source breaks also matter when a subtree ends with the *next* line's marker.
-A markdown list item can own the `> ` before the following paragraph. Emitting
-that marker in tree order is correct; an unconditional `hard` after the list
-would separate the marker from its paragraph. The quote's separator uses
-`srcsoft`, which sees no source newline between that marker and the paragraph.
-The item's trailing marker also uses `srcsoft` instead of `blank`: it needs the
-line terminator before the marker, not a count of blank lines. No cross-sibling
-token transfer or Doc inspection is needed (FINDINGS 35).
+Source breaks also matter when a subtree ends with the _next_ line's marker. A
+markdown list item can own the `>` before the following paragraph. Emitting that
+marker in tree order is correct; an unconditional `hard` after the list would
+separate the marker from its paragraph. The quote's separator uses `srcsoft`,
+which sees no source newline between that marker and the paragraph. The item's
+trailing marker also uses `srcsoft` instead of `blank`: it needs the line
+terminator before the marker, not a count of blank lines. No cross-sibling token
+transfer or Doc inspection is needed (FINDINGS 35).
 
 `["drop", "s"]` is the mirror of the linearity invariant that forbids inventing
 token text: it deletes one **declared-punctuation** token, refuses on a named
@@ -256,15 +256,15 @@ in `rust/src/align.rs`, which the `comment_cells` header field scopes. They are
 not layout in the Wadler sense and a package that does not align uses neither.
 
 `["group", 0.18, e…]` takes an optional leading fraction: the group must fit
-within that fraction of the width, not the whole of it. rustfmt's nine widths are
-what forced it.
+within that fraction of the width, not the whole of it. rustfmt's nine widths
+are what forced it.
 
 ### Choice
 
 | Opcode                       | Meaning                                             |
 | ---------------------------- | --------------------------------------------------- |
 | `["when", pred, then, else]` | a static test on the node                           |
-| `["trail", "s", sel]`        | the trailing-separator policy — see below           |
+| `["trail", "s", sel, pin]`   | trailing separator; `pin` defaults to true — below  |
 | `["paren", e…]`              | the balanced-paren policy — see below               |
 | `["autoparen", sel]`         | `paren` applied to a child, if its type asks for it |
 | `["cell"]`                   | a column marker for the alignment pass              |
@@ -278,18 +278,18 @@ selected child; `["all", sel, [kinds…]]` is true when every `sel` child has a
 type in `kinds`, including when there are none — "all" is universal, and a
 package that wants "at least one" composes with `count`. All three describe the
 node, not the cursor. YAML uses `child-count` to distinguish a value
-`block_node` whose direct child is a block scalar from the same wrapper around
-a nested mapping or sequence, without making rule selection depend on comment
+`block_node` whose direct child is a block scalar from the same wrapper around a
+nested mapping or sequence, without making rule selection depend on comment
 decoration. JSON uses `all` to apply `fill` only to numeric arrays.
 
 Two path predicates inspect leaf content without turning dispatch into an
 unbounded descendant search. `["text", [sel…], [spellings…]]` is true when an
 exact direct-child selector path ends at a leaf with one of the listed
 spellings; `["multiline", [sel…]]` tests the same path for a leaf containing a
-line ending. Paths must be non-empty. HTML uses
-`["t:start_tag", "t:tag_name"]` to select block versus inline layout and
-`["t:text"]` to preserve multiline `pre` content. An outer inline tag does not
-accidentally become block merely because a deeper nested element is block.
+line ending. Paths must be non-empty. HTML uses `["t:start_tag", "t:tag_name"]`
+to select block versus inline layout and `["t:text"]` to preserve multiline
+`pre` content. An outer inline tag does not accidentally become block merely
+because a deeper nested element is block.
 
 ### The package header
 
@@ -309,27 +309,26 @@ accidentally become block merely because a deeper nested element is block.
 }
 ```
 
-`format` is required. Both runtimes accept `et-doc-rules/1`,
-`et-doc-rules/2`, `et-doc-rules/3` and `et-doc-rules/4`, refusing other values
-by name. Version 2 adds the `whitespace_nodes` declaration below; version 3
-adds `source_partitions`; version 4 adds `trail_min`. The 29 opcodes are the
-same in all four. Packages using `whitespace_nodes` must say version 2 or
-later, including an empty list; packages using `source_partitions` must say
-version 3, including an empty list; a package that sets `trail_min` must say
-version 4, including an explicit 2. Omitting `trail_min` keeps black's
-threshold of 2 on every format.
-The markdown package uses version 2; older runtimes refuse it at load instead of
-silently ignoring its layout policy. Existing version 1 packages keep their
-behaviour.
+`format` is required. Both runtimes accept `et-doc-rules/1`, `et-doc-rules/2`,
+`et-doc-rules/3` and `et-doc-rules/4`, refusing other values by name. Version 2
+adds the `whitespace_nodes` declaration below; version 3 adds
+`source_partitions`; version 4 adds `trail_min`. The 29 opcodes are the same in
+all four. Packages using `whitespace_nodes` must say version 2 or later,
+including an empty list; packages using `source_partitions` must say version 3,
+including an empty list; a package that sets `trail_min` must say version 4,
+including an explicit 2. Omitting `trail_min` keeps black's threshold of 2 on
+every format. The markdown package uses version 2; older runtimes refuse it at
+load instead of silently ignoring its layout policy. Existing version 1 packages
+keep their behaviour.
 
-That protection covers the format string and the opcode set -- an unknown
-opcode refuses by name. It does **not** cover header fields. Neither loader
-sets `deny_unknown_fields`, so a header field an older runtime does not know
-is dropped and the package formats with that field's default, exiting 0.
-Measured 2026-08-28: `gap_owner` (markdown) and `tab_stop` (scheme) both
-silently mis-format against a runtime built the day before the field landed.
-A new layout-affecting header field therefore needs a format-string bump to
-be safe; the format check cannot do it on the field's behalf.
+That protection covers the format string and the opcode set -- an unknown opcode
+refuses by name. It does **not** cover header fields. Neither loader sets
+`deny_unknown_fields`, so a header field an older runtime does not know is
+dropped and the package formats with that field's default, exiting 0. Measured
+2026-08-28: `gap_owner` (markdown) and `tab_stop` (scheme) both silently
+mis-format against a runtime built the day before the field landed. A new
+layout-affecting header field therefore needs a format-string bump to be safe;
+the format check cannot do it on the field's behalf.
 
 `tokens` is the one language fact the runtime cannot guess: which node types are
 punctuation and keywords rather than content. `named` is defined as "not one of
@@ -339,17 +338,17 @@ default to `left` / `operator` / `right`; a package whose parser uses different
 ones says so in `flatten_fields`, next to `precedence`.
 
 `gap_owner` names, for one parent type, the child types whose **following**
-source gap that parent owns. It exists because a blank line can sit *inside* the
-previous sibling's subtree rather than between the siblings: tree-sitter-markdown
-keeps the blank that makes a list loose inside the preceding `list_item`, below
-where the runtime's one-terminator bound reaches. For a declared pair the gap is
-measured to that child's deepest non-empty descendant; every other consumer keeps
-the shallow bound.
+source gap that parent owns. It exists because a blank line can sit _inside_ the
+previous sibling's subtree rather than between the siblings:
+tree-sitter-markdown keeps the blank that makes a list loose inside the
+preceding `list_item`, below where the runtime's one-terminator bound reaches.
+For a declared pair the gap is measured to that child's deepest non-empty
+descendant; every other consumer keeps the shallow bound.
 
-The reason this is a package fact rather than a runtime constant is measured, not
-assumed. Peeling deeper *globally* — at depth 2, 3, or unbounded — is worse than
-peeling one terminator, and worse for markdown itself, not merely as a trade
-against TOML. One source blank becomes visible to a rule, to its parent's
+The reason this is a package fact rather than a runtime constant is measured,
+not assumed. Peeling deeper _globally_ — at depth 2, 3, or unbounded — is worse
+than peeling one terminator, and worse for markdown itself, not merely as a
+trade against TOML. One source blank becomes visible to a rule, to its parent's
 separator, and to the floor above that, and every one of them renders it. So the
 question is never how deep to look; it is which single rule may spend the gap,
 and only the package knows, because only the package knows what its rules emit.
@@ -367,11 +366,11 @@ attachment; the `blank` opcode's operand still governs gaps between items
 visible to a rule.
 
 `source_partitions` is a version 3 package fact: a list of node types that are
-an exact partition of their own source range. Wherever a named type appears,
-the first child starts at the node's `start`, each subsequent child starts at
-the previous child's `end`, the last child ends at the node's `end`, and every
-child is non-empty. A childless declared node is allowed only when `start ==
-end`. The check runs on entry to the node, before the leaf return, before
+an exact partition of their own source range. Wherever a named type appears, the
+first child starts at the node's `start`, each subsequent child starts at the
+previous child's `end`, the last child ends at the node's `end`, and every child
+is non-empty. A childless declared node is allowed only when `start == end`. The
+check runs on entry to the node, before the leaf return, before
 whitespace-trivia consumption, and before any Doc is built, and it is in
 addition to the existing source-range walk: a declaration cannot weaken a check
 that already exists. Ordinary CST nodes legitimately contain source their
@@ -382,21 +381,21 @@ The declaration must be a list of strings. It must not overlap `comments` or
 `whitespace_nodes`. Duplicates are set membership, as with those fields.
 
 `whitespace_nodes` is a version 2 package fact: a list of node types whose
-**whitespace-only leaves** are gap trivia. Markdown declares `["section"]`.
-The runtime consumes those direct children before comment attachment, without
+**whitespace-only leaves** are gap trivia. Markdown declares `["section"]`. The
+runtime consumes those direct children before comment attachment, without
 advancing the previous content end. The next real item therefore measures one
-gap spanning their bytes, and `each` puts just one separator in that gap. Leading
-trivia has no preceding item and creates no separator. `blank` still decides
-the quantity; this field supplies no cap or floor of its own.
+gap spanning their bytes, and `each` puts just one separator in that gap.
+Leading trivia has no preceding item and creates no separator. `blank` still
+decides the quantity; this field supplies no cap or floor of its own.
 
 The declaration alone cannot delete content: only a leaf with text consisting
 entirely of space, tab, LF, CR or FF qualifies. Empty text qualifies too. A
-non-whitespace leaf or an interior node of the same type remains an item;
-an injected language root is never consumed by the host's declaration. Before
+non-whitespace leaf or an interior node of the same type remains an item; an
+injected language root is never consumed by the host's declaration. Before
 consuming trivia, the runtime checks the containing subtree's ranges, ordering,
-and leaf text against the source, using the same validation as `verbatim`.
-The declaration must be a list of strings and must not overlap `comments`.
-Comments attach across this trivia to real items, preserving their order and gaps.
+and leaf text against the source, using the same validation as `verbatim`. The
+declaration must be a list of strings and must not overlap `comments`. Comments
+attach across this trivia to real items, preserving their order and gaps.
 
 This is a language fact, like `tokens` or `comments`: a package must not declare
 whitespace-bearing syntax whose bytes carry meaning as gap trivia. It is not a
@@ -404,16 +403,16 @@ fourth sanctioned token mutation. No non-whitespace token is dropped, invented,
 moved or rewritten, and the input tree is unchanged. The runtime's item view
 accounts for consumed trivia just as it already accounts for attached comments.
 Unlike a Doc-emptiness predicate, this cannot erase a subtree because its rule
-happened to emit nothing. FINDINGS 36 needed ownership of source whitespace,
-not a separator that inspects Docs already built.
+happened to emit nothing. FINDINGS 36 needed ownership of source whitespace, not
+a separator that inspects Docs already built.
 
 The harness has its own `whitespace_nodes` manifest declaration, independently
 checked against reparsed source. Its only new equivalence is inserting or
 removing a declared whitespace-only leaf; meaningful nodes and injection
 boundaries remain structural, and the universal comment comparison stays on.
-This was required because gate 3 rejected Prettier's removal of a leading
-empty section in `leading_sections.md`. `layout_leaves` is insufficient:
-it normalises a leaf's spelling but still requires the leaf to exist.
+This was required because gate 3 rejected Prettier's removal of a leading empty
+section in `leading_sections.md`. `layout_leaves` is insufficient: it normalises
+a leaf's spelling but still requires the leaf to exist.
 
 `indent` is how many spaces one level writes. Two header fields override that
 spelling and they answer different questions, so a package that sets both is
@@ -432,30 +431,30 @@ runtimes accept only a non-negative **JSON-safe** integer: `Number.isInteger`
 admits values Rust's integer deserialisation rejects, and a package that loads
 in one runtime and refuses in the other is a parity break no corpus can see.
 
-`prefix` is the one place a package chooses an indent unit from the *source*
+`prefix` is the one place a package chooses an indent unit from the _source_
 rather than from the header, and it exists because a host construct can own a
 per-line marker that the guest inside it has never heard of. A fenced code block
-inside a markdown list or block quote carries `    ` or `> ` on every line;
-tree-sitter puts that marker in the tree as a `block_continuation` leaf, the host
-emits it once, and then an injected guest reflows the body into lines the host
-document never contained. `["prefix", sel, e…]` consumes the `sel` child and
-indents `e…` by that child's own text, so every line the body emits — including
-lines the guest invents after the host has stopped looking — carries the marker.
+inside a markdown list or block quote carries
+``or`>`on every line; tree-sitter puts that marker in the tree as a`block_continuation`leaf, the host emits it once, and then an injected guest reflows the body into lines the host document never contained.`["prefix",
+sel, e…]`consumes the`sel`child and indents`e…` by that child's own text, so
+every line the body emits — including lines the guest invents after the host has
+stopped looking — carries the marker.
 
 This is not a new mechanism: `Doc::Indent` has always carried a **string** unit
-rather than a column count, which is how a gofmt region nests a tab-indented body
-inside a space-indented one. `prefix` picks the string out of the tree instead of
-the header. Prefixes concatenate exactly as indent levels do, so a fence inside a
-quoted list carries both markers.
+rather than a column count, which is how a gofmt region nests a tab-indented
+body inside a space-indented one. `prefix` picks the string out of the tree
+instead of the header. Prefixes concatenate exactly as indent levels do, so a
+fence inside a quoted list carries both markers.
 
-Zero matches is an empty prefix that consumes nothing, so one rule serves a fence
-at the top of a document and a fence four lists deep without a `when`. Three
-things refuse, all because the child is consumed without being emitted: a marker
-carrying a comment (the comment would be lost — the same guard `drop` carries),
-an interior node rather than a leaf, and a marker spanning a line ending, which
-would write a newline the printer never measured. A `verbatim` body cannot be
-double-prefixed, because `verbatim` emits one text node holding its own newlines
-and the printer only writes an indent at a break it issued itself.
+Zero matches is an empty prefix that consumes nothing, so one rule serves a
+fence at the top of a document and a fence four lists deep without a `when`.
+Three things refuse, all because the child is consumed without being emitted: a
+marker carrying a comment (the comment would be lost — the same guard `drop`
+carries), an interior node rather than a leaf, and a marker spanning a line
+ending, which would write a newline the printer never measured. A `verbatim`
+body cannot be double-prefixed, because `verbatim` emits one text node holding
+its own newlines and the printer only writes an indent at a break it issued
+itself.
 
 `srcgap` is the safe source-aware exception to fixed whitespace. It reads the
 gap between the children on either side of the cursor. An empty gap emits
@@ -561,20 +560,20 @@ Two refinements the proposal did not have:
 
 The spine's field names are the other input `flatten` cannot guess, and they
 belong next to `precedence`, not in the evaluators. They default to `left` /
-`operator` / `right` — tree-sitter-python's names, and what a package that
-says nothing already gets. A parser that says `lhs` / `op` / `rhs` writes
+`operator` / `right` — tree-sitter-python's names, and what a package that says
+nothing already gets. A parser that says `lhs` / `op` / `rhs` writes
 
 ```json
 "flatten_fields": { "left": "lhs", "operator": "op", "right": "rhs" }
 ```
 
-and the opcode walks those. They are not operands of `flatten`. Putting them
-on the opcode would let one package flatten two differently-labelled spines,
-but the construct that looks like a second shape — Python's
-`comparison_operator` — is a flat operands/operators list, not a left-nested
-spine, and `each` already formats it. The header is the same kind of fact as
-`precedence`: one vocabulary per language. Adding three operands to every
-`flatten` call would have made the IR louder for a need nobody has.
+and the opcode walks those. They are not operands of `flatten`. Putting them on
+the opcode would let one package flatten two differently-labelled spines, but
+the construct that looks like a second shape — Python's `comparison_operator` —
+is a flat operands/operators list, not a left-nested spine, and `each` already
+formats it. The header is the same kind of fact as `precedence`: one vocabulary
+per language. Adding three operands to every `flatten` call would have made the
+IR louder for a need nobody has.
 
 ### 2. Two policies, and nothing else, may touch tokens
 
@@ -584,13 +583,13 @@ allowed only through enumerated policies. Here that holds **by construction,
 because the language cannot express anything else**:
 
 - No opcode emits arbitrary text, and only `table` emits a token the source did
-  not contain. `tok` names a token it must find
-  under the cursor; `child` recurses into a real child; `verbatim` emits the
-  node's own source, but only after walking the subtree and refusing unless
-  every range sits inside its parent, siblings are ordered and disjoint, and
-  every leaf's `text` equals `source[start..end]`. Stale offsets — the one way
-  this opcode can emit bytes the tree does not justify — are a refusal, not a
-  silent rewrite. Whitespace opcodes emit no tokens.
+  not contain. `tok` names a token it must find under the cursor; `child`
+  recurses into a real child; `verbatim` emits the node's own source, but only
+  after walking the subtree and refusing unless every range sits inside its
+  parent, siblings are ordered and disjoint, and every leaf's `text` equals
+  `source[start..end]`. Stale offsets — the one way this opcode can emit bytes
+  the tree does not justify — are a refusal, not a silent rewrite. Whitespace
+  opcodes emit no tokens.
 - A rule may only ever consume the child **under the cursor**. Skipping,
   revisiting and reordering are unreachable, not merely discouraged.
 - At the end of a rule the cursor must be at the end of the children, or the
@@ -600,24 +599,26 @@ The three sanctioned mutations are opcodes:
 
 - **`["trail", ",", sel]`** — if the source already has a trailing separator,
   consume it and pin the layout open (black's magic trailing comma); otherwise
-  add one when the group breaks. The `sel` is not decoration: a separator is
-  added only when the tally of `sel` children is **at least `trail_min`**.
-  The header defaults to 2, preserving black's one-item skip and making
-  `results.append({…})` come out right. Rust and JavaScript declare 1 so a
-  broken one-item list also gains a comma.
+  add one when the group breaks. An optional boolean, default `true`, is the
+  pin: `["trail", ",", sel, false]` still consumes the separator and still emits
+  it only when the group breaks, and it does not force that break. The `sel` is
+  not decoration: a separator is added only when the tally of `sel` children is
+  **at least `trail_min`**. The header defaults to 2, preserving black's
+  one-item skip and making `results.append({…})` come out right. Rust and
+  JavaScript declare 1 so a broken one-item list also gains a comma.
 - **`["paren", e…]`** — adopt the balanced pair the source already has, or add
   one when the region breaks. `import_from_statement` uses it directly (black
   parenthesises a long import list); `autoparen` applies it to any child whose
   type is in `optional_parens`, which is how `x = (\n    a\n    + b\n)` happens.
 - **`["table"]`** — pad a grid's cells to their column widths, and redraw the
   ruler row to match. This is the only opcode that writes a token the source
-  never held, and it is confined to a shape where the token's spelling *is* the
-  layout: the width of a markdown table's `---` is the width of the column
-  above it, so `:-` in the source and `:-----` in the output say the same thing
-  and there is nothing else they could say. The alignment colons, the cells'
-  own text, the cell count and the row count all pass through untouched, and
-  gate 3 still compares every one of them — a language declares
-  `layout_leaves` to tell it which leaves are the padded ones.
+  never held, and it is confined to a shape where the token's spelling _is_ the
+  layout: the width of a markdown table's `---` is the width of the column above
+  it, so `:-` in the source and `:-----` in the output say the same thing and
+  there is nothing else they could say. The alignment colons, the cells' own
+  text, the cell count and the row count all pass through untouched, and gate 3
+  still compares every one of them — a language declares `layout_leaves` to tell
+  it which leaves are the padded ones.
 
 Refusals are honest and specific: _"rule for `parenthesized_expression` wants
 Named but found `lambda`"_ was a real bug report from the runtime to me during
@@ -692,11 +693,11 @@ different idiom, byte-identical output on all corpus runs.
 
 ## What changed from the proposal, and why
 
-- **The opcode set grew where measured cases demanded it.** `suffix` was
-  dropped from the language entirely (the runtime owns comments, so no package
-  needs it) and `ifbreak` never earned a use, but `sp`, `opt`, `verbatim`,
-  `blank`, `trail`, `paren`, `autoparen`, source-mirroring breaks and `fill`
-  were all needed. The bytecode approach (design C) was not the honest answer.
+- **The opcode set grew where measured cases demanded it.** `suffix` was dropped
+  from the language entirely (the runtime owns comments, so no package needs it)
+  and `ifbreak` never earned a use, but `sp`, `opt`, `verbatim`, `blank`,
+  `trail`, `paren`, `autoparen`, source-mirroring breaks and `fill` were all
+  needed. The bytecode approach (design C) was not the honest answer.
 - **`flatten` needed precedence and a no-indent rule** (above). The proposal had
   neither and would have staircased.
 - **The two-level bracket group replaced `conditionalGroup`.** I said in the
@@ -769,13 +770,13 @@ reference agreement 24/30
 JSON is measured against prettier only since Stage 0 generalised the reference
 comparison. Both of `nested.json`'s old divergences are now package rules:
 `["all", "named", ["number"]]` selects `fill` for `long_flat_array` without
-touching mixed `scalars.json`, and `["all", "named", ["array", "object"]]`
-with a `count == 1` fallback explodes `matrix` the way prettier does on this
-corpus. Prettier also refuses to explode an array-of-arrays whose parent is
-itself an array; that needs ancestor context and is not in the IR. CSS
-replaced its `string_value` count proxy with the same predicate — every named
-child a `property_name`, `string_value`, `plain_value` or `important` — so an
-unquoted family list takes `fill` too. No CSS corpus file moved.
+touching mixed `scalars.json`, and `["all", "named", ["array", "object"]]` with
+a `count == 1` fallback explodes `matrix` the way prettier does on this corpus.
+Prettier also refuses to explode an array-of-arrays whose parent is itself an
+array; that needs ancestor context and is not in the IR. CSS replaced its
+`string_value` count proxy with the same predicate — every named child a
+`property_name`, `string_value`, `plain_value` or `important` — so an unquoted
+family list takes `fill` too. No CSS corpus file moved.
 
 The black-agreement figure is worse than this document used to claim, and the
 reason is worth keeping. The submission scored it at width 88 only, where

@@ -28,8 +28,21 @@ Runtime gzip before any edit, `len(gzip.compress(bundle.js, 9))`: **20,683 B** (
 
 ## Mechanism
 
-Not written yet. Verified in the current `trail` before any edit. FINDINGS entry 3 describes it correctly.
+Verified before the edit, and FINDINGS describes it correctly. Rust `Eval::trail` (`rust/src/eval.rs`) and JS `trail` (`runtime-js/bundle.js`) do the same thing. The separator under the cursor is consumed, emitted as `IfBreak(sep, empty)`, and followed by `BreakParent`. A separator the source does not have is only the `IfBreak`, and only when `tally(sel) >= trail_min`. The pin is the `BreakParent` on the consume path, not the `IfBreak`.
 
-Rust `Eval::trail` (`rust/src/eval.rs`) and JS `trail` (`runtime-js/bundle.js`) do the same thing. The separator under the cursor is consumed, emitted as `IfBreak(sep, empty)`, and followed by `BreakParent`. A separator the source does not have is only the `IfBreak`, and only when `tally(sel) >= trail_min`. The pin is the `BreakParent` on the consume path, not the `IfBreak`.
+The opt-in is a third operand, default true: `["trail", sep, sel, false]` consumes the separator and still emits the `IfBreak`, and it does not emit `BreakParent`. Omitting the operand is today's pin. A non-boolean is refused, with the same message in both runtimes: `` `trail` pin must be a boolean, got "flat" ``. A comment attached to the separator still pins, because `decorate` emits its own `BreakParent`. The flag only removes the one `trail` adds.
 
-The heading is at line 485. The "9 accepted divergences" and the "CSS (2)" in that heading do not match the live ledger. Checked, not assumed: no CSS review mentions this weld. `rust/generics.rs@100` does, and the heading does not count it. Detail stays in the divergences section once the measurement is in.
+No package passes the operand yet. That is the control.
+
+The heading is at line 485. The "9 accepted divergences" and the "CSS (2)" in that heading do not match the live ledger. No CSS review mentions this weld. `rust/generics.rs@100` does, and the heading does not count it.
+
+## Revert check
+
+Done once. Both runtimes were changed to ignore `pin` and always emit `BreakParent` after a consume. The real evaluator then failed:
+
+- Rust `consuming_a_separator_without_pinning_drops_it_when_the_group_fits`: left `"(\n  a,\n  b,\n)\n"`, right `"(a, b)\n"`.
+- JS `bundle.test.js`, the same two strings.
+
+The flag was restored. The same test passes again. A narrow list that does not fit still breaks and prints the comma, and a list with no source comma is unchanged. The flat form does not keep the comma. That is the shape the YAML `opt` substitute missed: `opt` collapsed the group and left the comma in the output.
+
+Runtime gzip with the flag in: raw 74,895, gzip **20,878 B**, delta **+195 B** from 20,683. Packages are unchanged, so their gzip is unchanged.

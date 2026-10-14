@@ -883,6 +883,37 @@ test("a separator already in the source pins the layout open", () => {
   assert.equal(run(toy({ list: listRule }), list(["a", "b"], true), 80), "(\n  a,\n  b,\n)\n");
 });
 
+// `pin: false` consumes the source separator and still prints it only when
+// the group breaks. The flat form has no comma. Forcing `BreakParent` on
+// every consume keeps the wide line broken and fails the first assertion.
+test("consuming a separator without pinning drops it when the group fits", () => {
+  const rule = [
+    "group", ["tok", "("],
+    ["indent", ["soft"],
+      ["each", "named", ["seq", ["tok", ","], ["line"]]],
+      ["trail", ",", "named", false]],
+    ["soft"], ["tok", ")"],
+  ];
+  const pkg = toy({ list: rule });
+  assert.equal(run(pkg, list(["a", "b"], true), 80), "(a, b)\n");
+  assert.equal(run(pkg, list(["a", "b"], true), 4), "(\n  a,\n  b,\n)\n");
+  // The flag does not touch a separator the source never had.
+  assert.equal(run(pkg, list(["aaa", "bbb"], false), 4), "(\n  aaa,\n  bbb,\n)\n");
+});
+
+test("trail pin defaults to true and refuses anything else", () => {
+  const bad = toy({ list: ["trail", ",", "named", "flat"] });
+  assert.throws(
+    () => run(bad, list(["a"], false), 80),
+    (e) => e instanceof Refusal && e.message === '`trail` pin must be a boolean, got "flat"',
+  );
+  const short = toy({ list: ["trail", ","] });
+  assert.throws(
+    () => run(short, list(["a"], false), 80),
+    (e) => e instanceof Refusal && e.message === "`trail` takes 2 or 3 operands, got 1",
+  );
+});
+
 test("srcbreak stays expanded when the source broke but still obeys width", () => {
   const objRule = [
     "group", ["tok", "("],

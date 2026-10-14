@@ -712,7 +712,10 @@ pub enum Expr {
     Tok(String),
     Verbatim,
     Opt(Sel, Box<Expr>),
-    Trail(String, Sel),
+    /// The bool is the pin. True, the default, is black's magic trailing
+    /// comma: consuming a separator forces the enclosing group open.
+    /// False consumes it and still emits it only when that group breaks.
+    Trail(String, Sel, bool),
     Paren(bool, Vec<Expr>),
     AutoParen(Sel),
     When(Pred, Box<Expr>, Box<Expr>),
@@ -874,8 +877,26 @@ impl TryFrom<Value> for Expr {
                 Ok(Expr::Tok(literal(&parts[0])?))
             }
             "trail" => {
-                arity(2)?;
-                Ok(Expr::Trail(literal(&parts[0])?, selector(&parts[1])?))
+                if parts.len() != 2 && parts.len() != 3 {
+                    return Err(format!(
+                        "`trail` takes 2 or 3 operands, got {}",
+                        parts.len()
+                    ));
+                }
+                // Absent is the pin. An older runtime rejects the third
+                // operand by arity, so a package that opts out cannot be
+                // misread as today's behaviour.
+                let pin = if parts.len() == 3 {
+                    match &parts[2] {
+                        Value::Bool(pin) => *pin,
+                        other => {
+                            return Err(format!("`trail` pin must be a boolean, got {other}"));
+                        }
+                    }
+                } else {
+                    true
+                };
+                Ok(Expr::Trail(literal(&parts[0])?, selector(&parts[1])?, pin))
             }
             "blank" => {
                 if parts.is_empty() || parts.len() > 3 {
@@ -1357,6 +1378,30 @@ mod tests {
 
         let err = refusal(json!({}), json!({ "list": ["fill", "named"] }));
         assert!(err.contains("`fill` takes 2 operands, got 1"), "{err}");
+    }
+
+    #[test]
+    fn trail_pin_defaults_to_true_and_refuses_anything_else() {
+        let pinned = macro_package(json!({}), json!({ "list": ["trail", ",", "named"] }))
+            .expect("two operands still parse");
+        assert!(matches!(pinned.rules["list"], Expr::Trail(_, _, true)));
+        let flat = macro_package(json!({}), json!({ "list": ["trail", ",", "named", false] }))
+            .expect("an explicit false parses");
+        assert!(matches!(flat.rules["list"], Expr::Trail(_, _, false)));
+
+        let err = refusal(
+            json!({}),
+            json!({ "list": ["trail", ",", "named", "flat"] }),
+        );
+        assert!(
+            err.contains("`trail` pin must be a boolean, got \"flat\""),
+            "{err}"
+        );
+        let err = refusal(json!({}), json!({ "list": ["trail", ","] }));
+        assert!(
+            err.contains("`trail` takes 2 or 3 operands, got 1"),
+            "{err}"
+        );
     }
 
     #[test]

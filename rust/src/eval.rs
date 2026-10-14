@@ -362,7 +362,7 @@ impl<'a> Ctx<'a> {
                     Ok(Doc::nil())
                 }
             }
-            Expr::Trail(sep, sel) => self.trail(sep, sel, f),
+            Expr::Trail(sep, sel, pin) => self.trail(sep, sel, *pin, f),
             Expr::Paren(always, es) => self.paren(*always, es, f),
             Expr::AutoParen(sel) => self.autoparen(sel, f),
             Expr::When(pred, then, alt) => {
@@ -775,10 +775,12 @@ impl<'a> Ctx<'a> {
         Ok(Doc::Concat(parts))
     }
 
-    /// The trailing-separator policy: adopt a separator the source already has
-    /// -- which pins the layout open, black's magic trailing comma -- or add
-    /// one when the enclosing group breaks and `sel` picks out a real list.
-    fn trail(&mut self, sep: &str, sel: &Sel, f: &Fmt<'a>) -> Result<Doc, Refusal> {
+    /// The trailing-separator policy: adopt a separator the source already has,
+    /// or add one when the enclosing group breaks and `sel` picks out a real
+    /// list. `pin` is black's magic trailing comma. It is the only reason a
+    /// consumed separator forces the group open; the separator itself is still
+    /// an `IfBreak`, so a group that stays flat does not print it.
+    fn trail(&mut self, sep: &str, sel: &Sel, pin: bool, f: &Fmt<'a>) -> Result<Doc, Refusal> {
         let optional = Doc::IfBreak(Box::new(Doc::text(sep)), Box::new(Doc::nil()));
         let at = self.cursor;
         if self.items.get(at).and_then(|i| i.node.text.as_deref()) != Some(sep) {
@@ -793,10 +795,12 @@ impl<'a> Ctx<'a> {
             return Ok(comma);
         }
         self.cursor += 1;
-        Ok(Doc::Concat(vec![
-            decorate(f.pkg, &self.items[at], optional),
-            Doc::BreakParent,
-        ]))
+        let adopted = decorate(f.pkg, &self.items[at], optional);
+        if pin {
+            Ok(Doc::Concat(vec![adopted, Doc::BreakParent]))
+        } else {
+            Ok(adopted)
+        }
     }
 
     /// The balanced-paren policy: adopt the pair the source already has, or
@@ -2017,6 +2021,34 @@ try {{
         assert_eq!(
             run(&pkg, list(&["a", "b"], true).clone(), 80).expect("ok"),
             "(\n  a,\n  b,\n)\n"
+        );
+    }
+
+    /// `pin: false` consumes the source separator and still prints it only
+    /// when the group breaks. The flat form has no comma. Forcing `BreakParent`
+    /// on every consume keeps the wide line broken and fails the first assertion.
+    #[test]
+    fn consuming_a_separator_without_pinning_drops_it_when_the_group_fits() {
+        let rule = json!([
+            "group",
+            ["tok", "("],
+            [
+                "indent",
+                ["soft"],
+                ["each", "named", ["seq", ["tok", ","], ["line"]]],
+                ["trail", ",", "named", false]
+            ],
+            ["soft"],
+            ["tok", ")"]
+        ]);
+        let pkg = toy(json!({ "list": rule }));
+        let trailing = list(&["a", "b"], true);
+        assert_eq!(run(&pkg, trailing.clone(), 80).expect("ok"), "(a, b)\n");
+        assert_eq!(run(&pkg, trailing, 4).expect("ok"), "(\n  a,\n  b,\n)\n");
+        // The flag does not touch a separator the source never had.
+        assert_eq!(
+            run(&pkg, list(&["aaa", "bbb"], false), 4).expect("ok"),
+            "(\n  aaa,\n  bbb,\n)\n"
         );
     }
 

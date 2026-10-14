@@ -317,11 +317,19 @@ function validateExpr(value) {
       arity(1);
       literal(rest[0]);
       return;
-    case "trail":
-      arity(2);
+    case "trail": {
+      // Absent is the pin. An older runtime rejects the third operand by
+      // arity, so a package that opts out cannot be misread as today's behaviour.
+      if (rest.length !== 2 && rest.length !== 3) {
+        throw new Refusal(`\`trail\` takes 2 or 3 operands, got ${rest.length}`);
+      }
       literal(rest[0]);
       parseSelector(rest[1]);
+      if (rest.length === 3 && typeof rest[2] !== "boolean") {
+        throw new Refusal(`\`trail\` pin must be a boolean, got ${JSON.stringify(rest[2])}`);
+      }
       return;
+    }
     case "srctrail":
     case "drop":
       arity(1);
@@ -1461,7 +1469,7 @@ class Ctx {
       case "opt":
         return this.matches(this.cursor, parseSelector(rest[0])) ? this.eval(rest[1]) : nil;
       case "trail":
-        return this.trail(rest[0], parseSelector(rest[1]));
+        return this.trail(rest[0], parseSelector(rest[1]), rest[2] !== false);
       case "paren":
         return this.paren(typeof rest[0] === "boolean" ? rest.slice(1) : rest, rest[0] === true);
       case "autoparen":
@@ -1648,10 +1656,12 @@ class Ctx {
     return concat(parts);
   }
 
-  /** The trailing-separator policy: adopt a separator the source already has
-   *  -- which pins the layout open, black's magic trailing comma -- or add one
-   *  when the enclosing group breaks and `sel` picks out a real list. */
-  trail(sep, sel) {
+  /** The trailing-separator policy: adopt a separator the source already has,
+   *  or add one when the enclosing group breaks and `sel` picks out a real
+   *  list. `pin` is black's magic trailing comma. It is the only reason a
+   *  consumed separator forces the group open; the separator itself is still
+   *  an `IfBreak`, so a group that stays flat does not print it. */
+  trail(sep, sel, pin) {
     const optional = ifBreak(text(sep), nil);
     const item = this.items[this.cursor];
     if (!item || item.node.text !== sep) {
@@ -1660,7 +1670,8 @@ class Ctx {
       return this.tally(sel) >= this.fmt.pkg.trail_min ? optional : nil;
     }
     this.cursor++;
-    return concat([decorate(this.fmt, item, optional), breakParent]);
+    const adopted = decorate(this.fmt, item, optional);
+    return pin ? concat([adopted, breakParent]) : adopted;
   }
 
   /** A break that mirrors the source's line structure rather than the group's
