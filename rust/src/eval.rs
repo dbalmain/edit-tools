@@ -4103,4 +4103,103 @@ try {{
             .expect("spawn node");
         assert!(status.success(), "js runtime disagreed (exit {status})");
     }
+
+    fn read_fixture(name: &str) -> serde_json::Value {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../harness/fixtures")
+            .join(name);
+        let raw =
+            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        serde_json::from_str(&raw).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    }
+
+    /// Keep the header's source spelling. Re-serializing `1.0`, `1e0`, or
+    /// `-0` would hand the loader a different token.
+    fn splice_trail_min(
+        template: &serde_json::Value,
+        format: Option<&str>,
+        raw: Option<&str>,
+    ) -> String {
+        let mut owned = template.clone();
+        if let Some(format) = format {
+            owned["format"] = json!(format);
+        }
+        let mut text = serde_json::to_string(&owned).expect("template serialises");
+        if let Some(raw) = raw {
+            assert_eq!(text.pop(), Some('}'));
+            text.push_str(",\"trail_min\":");
+            text.push_str(raw);
+            text.push('}');
+        }
+        text
+    }
+
+    fn case_package_text(fix: &serde_json::Value, row: &serde_json::Value) -> String {
+        if let Some(package) = row.get("package").and_then(|value| value.as_str()) {
+            return package.to_owned();
+        }
+        splice_trail_min(
+            &fix["template"],
+            row.get("format").and_then(|value| value.as_str()),
+            row.get("raw").and_then(|value| value.as_str()),
+        )
+    }
+
+    #[test]
+    fn trail_min_boundary_rows_agree_on_stdout_and_the_exact_refusal() {
+        // Shared with runtime-js/bundle.test.js. The strings are the loader
+        // payload; the CLI's `malformed package` prefix is not part of it.
+        let fix = read_fixture("trail_min_headers.json");
+        let width_default = fix["width"].as_u64().expect("width") as usize;
+        let stdout = &fix["stdout"];
+        for row in fix["cases"].as_array().expect("cases") {
+            let name = row["name"].as_str().expect("name");
+            let text = case_package_text(&fix, row);
+            let root = row.get("root").unwrap_or(&fix["root"]).clone();
+            let width = row
+                .get("width")
+                .and_then(|value| value.as_u64())
+                .map(|n| n as usize)
+                .unwrap_or(width_default);
+            if let Some(want) = row.get("error").and_then(|value| value.as_str()) {
+                match serde_json::from_str::<Package>(&text) {
+                    Err(err) => assert_eq!(err.to_string(), want, "{name}"),
+                    Ok(_) => panic!("{name}: loaded"),
+                }
+                continue;
+            }
+            let want = row
+                .get("expect_text")
+                .and_then(|value| value.as_str())
+                .or_else(|| {
+                    let key = row.get("expect").and_then(|value| value.as_str())?;
+                    stdout[key].as_str()
+                })
+                .unwrap_or_else(|| panic!("{name}: no expected stdout"));
+            let pkg: Package =
+                serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let got = run(&one(pkg), root, width).unwrap_or_else(|e| panic!("{name}: {}", e.0));
+            assert_eq!(got, want, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_macro_invocation_keeps_its_source_punctuation() {
+        // Every macro but `vec` is `verbatim` in packages/rust.json. Putting
+        // the list builder back, even at threshold 2, still invents a comma
+        // on the broken two-ident `pair!`, and that arm rejects it.
+        let fix = read_fixture("trail_min_macros.json");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../packages");
+        let pkg = Package::load(&dir, "rust").expect("rust package");
+        let packages = PackageMap::from([("rust".to_owned(), pkg)]);
+        for name in ["exact", "punctuation"] {
+            let case = &fix[name];
+            let source = case["source"].as_str().expect("source");
+            let width = case["width"].as_u64().expect("width") as usize;
+            let expect = case["expect"].as_str().expect("expect");
+            let got = format_tree(&packages, "rust", source, case["root"].clone(), width)
+                .unwrap_or_else(|e| panic!("{name}: {}", e.0));
+            assert_eq!(got, expect, "{name}");
+        }
+    }
 }

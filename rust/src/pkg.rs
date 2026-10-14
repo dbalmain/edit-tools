@@ -244,9 +244,10 @@ struct RawPackage {
     #[serde(default = "one")]
     blank_cap: usize,
     // Absent is the default 2 on every format. Present requires v4, including
-    // an explicit 2, or an older runtime would ignore the field and format
-    // with black's skip.
-    #[serde(default)]
+    // an explicit 2 and an explicit null, or an older runtime would ignore
+    // the field and format with black's skip. `Value` keeps null; a plain
+    // `Option` would collapse it into absence before the format gate.
+    #[serde(default, deserialize_with = "present_value")]
     trail_min: Option<Value>,
     #[serde(default)]
     defs: HashMap<String, Value>,
@@ -264,6 +265,11 @@ impl TryFrom<RawPackage> for Package {
         }
         if raw.source_partitions.is_some() && !raw.format.allows_source_partitions() {
             return Err("`source_partitions` requires package format et-doc-rules/3".to_owned());
+        }
+        // Same position as the JavaScript loader: every format gate fires
+        // before any header's value is checked, oldest capability first.
+        if raw.trail_min.is_some() && !raw.format.allows_trail_min() {
+            return Err("`trail_min` requires package format et-doc-rules/4".to_owned());
         }
         let whitespace_nodes = raw.whitespace_nodes.unwrap_or_default();
         let source_partitions = raw.source_partitions.unwrap_or_default();
@@ -334,9 +340,12 @@ impl TryFrom<RawPackage> for Package {
     }
 }
 
-/// `trail_min` counts children. A missing field is black's threshold, and
-/// saying the field at all is a v4 package: an older runtime drops unknown
-/// headers and would keep the skip the package asked to turn off.
+/// `trail_min` counts children. A missing field is black's threshold.
+/// The caller has already refused a present field on a format older than v4.
+///
+/// Accepted values are the non-negative safe integers, including integral
+/// spellings (`1.0`, `1e0`) and `-0`. The error text is `Value`'s JSON
+/// display, which the JavaScript loader reproduces.
 fn trail_min_field(value: Option<Value>, format: &PackageFormat) -> Result<usize, String> {
     let Some(value) = value else {
         return Ok(2);
@@ -344,15 +353,15 @@ fn trail_min_field(value: Option<Value>, format: &PackageFormat) -> Result<usize
     if !format.allows_trail_min() {
         return Err("`trail_min` requires package format et-doc-rules/4".to_owned());
     }
-    let Some(n) = value.as_u64() else {
-        return Err(format!(
-            "`trail_min` must be a non-negative integer, got {value}"
-        ));
-    };
-    if n > MAX_SAFE_INTEGER {
-        return Err("`trail_min` must be a non-negative safe integer".to_owned());
-    }
-    Ok(n as usize)
+    json_integer(&value)
+        .ok_or_else(|| format!("`trail_min` must be a non-negative safe integer, got {value}"))
+}
+
+fn present_value<'de, D>(de: D) -> Result<Option<Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Value::deserialize(de).map(Some)
 }
 
 fn present_set<'de, D>(de: D) -> Result<Option<HashSet<String>>, D::Error>
@@ -1366,10 +1375,9 @@ mod tests {
             let err = serde_json::from_value::<Package>(raw)
                 .err()
                 .expect("below v4 refuses trail_min");
-            assert!(
-                err.to_string()
-                    .contains("`trail_min` requires package format et-doc-rules/4"),
-                "{err}"
+            assert_eq!(
+                err.to_string(),
+                "`trail_min` requires package format et-doc-rules/4"
             );
         }
         let mut raw = raw;
@@ -1377,10 +1385,9 @@ mod tests {
         let err = serde_json::from_value::<Package>(raw)
             .err()
             .expect("a fraction is not a count");
-        assert!(
-            err.to_string()
-                .contains("`trail_min` must be a non-negative integer, got 1.5"),
-            "{err}"
+        assert_eq!(
+            err.to_string(),
+            "`trail_min` must be a non-negative safe integer, got 1.5"
         );
     }
 

@@ -763,10 +763,15 @@
     "boolean_literal": ["child", "named"],
 
     "macro_invocation": [
-      "seq",
-      ["child", "f:macro"],
-      ["tok", "!"],
-      ["child", "named"]
+      "when",
+      ["text", ["f:macro"], ["vec"]],
+      [
+        "seq",
+        ["child", "f:macro"],
+        ["tok", "!"],
+        ["child", "named"]
+      ],
+      ["verbatim"]
     ],
 
     "token_tree": [

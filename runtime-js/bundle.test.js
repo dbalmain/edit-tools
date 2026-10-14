@@ -861,7 +861,7 @@ test("trail_min decides whether a one-item list gains a comma", () => {
   assert.equal(run(opted, broken, 4), "(\n  aaaaaa,\n)\n");
 });
 
-test("trail_min requires format 4 and a non-negative integer", () => {
+test("trail_min requires format 4 and a non-negative safe integer", () => {
   const early = toy({ list: listRule });
   early.trail_min = 1;
   assert.throws(
@@ -875,7 +875,7 @@ test("trail_min requires format 4 and a non-negative integer", () => {
     () => run(fraction, list(["a"], false), 80),
     (e) =>
       e instanceof Refusal
-      && e.message === "`trail_min` must be a non-negative integer, got 1.5",
+      && e.message === "`trail_min` must be a non-negative safe integer, got 1.5",
   );
 });
 
@@ -2400,4 +2400,49 @@ test("both runtimes refuse the same corrupt source partition", () => {
   });
   assert.notEqual(result.status, 0, "rust must refuse");
   assert.equal(result.stderr.trim(), "source_partitions `prose_run` has a leading gap");
+});
+
+// Shared with rust/src/eval.rs. `raw` is spliced as text: re-serializing
+// `1.0`, `1e0`, or `-0` would hand the loader a different token.
+function headerPackageText(fix, row) {
+  if (row.package !== undefined) return row.package;
+  const body = row.format === undefined ? fix.template : { ...fix.template, format: row.format };
+  const text = JSON.stringify(body);
+  return row.raw === undefined ? text : `${text.slice(0, -1)},"trail_min":${row.raw}}`;
+}
+
+test("trail_min boundary rows agree on stdout and the exact refusal", () => {
+  const fix = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "../harness/fixtures/trail_min_headers.json"), "utf8"),
+  );
+  for (const row of fix.cases) {
+    const pkg = JSON.parse(headerPackageText(fix, row));
+    const root = row.root ?? fix.root;
+    const width = row.width ?? fix.width;
+    if (row.error !== undefined) {
+      assert.throws(
+        () => run(pkg, root, width),
+        (e) => e instanceof Refusal && e.message === row.error,
+        row.name,
+      );
+    } else {
+      const want = row.expect_text ?? fix.stdout[row.expect];
+      assert.equal(run(pkg, root, width), want, row.name);
+    }
+  }
+});
+
+test("a macro invocation keeps its source punctuation", () => {
+  // Every macro but `vec` is verbatim. Threshold 2 on the list builder would
+  // still invent a comma on the broken two-ident pair, and that arm rejects it.
+  const rustPkg = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "../packages/rust.json"), "utf8"),
+  );
+  const macros = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "../harness/fixtures/trail_min_macros.json"), "utf8"),
+  );
+  for (const name of ["exact", "punctuation"]) {
+    const doc = macros[name];
+    assert.equal(format(doc, new Map([["rust", rustPkg]]), doc.width), doc.expect, name);
+  }
 });

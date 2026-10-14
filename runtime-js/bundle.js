@@ -379,18 +379,47 @@ function loadPackage(pkg) {
 // put arbitrary text in the output. `MAX_GAP` makes a typo a named error.
 const MAX_GAP = 8;
 
-/** Absent is black's threshold on every format. Present requires v4,
- *  including an explicit 2, or an older runtime would ignore the field. */
-function trailMinField(pkg, version) {
-  if (pkg.trail_min === undefined) return 2;
-  if (!allowsTrailMin(version)) {
-    throw new Refusal("`trail_min` requires package format et-doc-rules/4");
+/** JSON spelling of a rejected `trail_min`, matching serde_json's `Value`
+ *  display. An integral number at or above 2^64 is the one case where
+ *  `JSON.stringify` and that display disagree: stringify rounds the decimal,
+ *  and `toExponential` is the spelling serde prints. */
+function shownTrailMin(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    if (Math.trunc(value) === value && Math.abs(value) >= 2 ** 64) {
+      return value.toExponential();
+    }
+    return JSON.stringify(value);
   }
+  return JSON.stringify(value);
+}
+
+/** Absent is black's threshold on every format. The format gate runs in
+ *  `assertHeaderVersions`, before any header value is checked. */
+function trailMinField(pkg) {
+  if (pkg.trail_min === undefined) return 2;
   const value = pkg.trail_min;
-  if (!Number.isSafeInteger(value) || value < 0) {
-    throw new Refusal(`\`trail_min\` must be a non-negative integer, got ${value}`);
+  if (Object.is(value, -0)) return 0;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    throw new Refusal(
+      "`trail_min` must be a non-negative safe integer, got " + shownTrailMin(value),
+    );
   }
   return value;
+}
+
+/** Oldest capability first, and every format gate before any value check.
+ *  A package that declares two headers its format does not allow reports the
+ *  older one. Explicit null counts as present. */
+function assertHeaderVersions(pkg, version) {
+  if (pkg.whitespace_nodes !== undefined && !allowsWhitespaceNodes(version)) {
+    throw new Refusal("`whitespace_nodes` requires package format et-doc-rules/2 or later");
+  }
+  if (pkg.source_partitions !== undefined && !allowsSourcePartitions(version)) {
+    throw new Refusal("`source_partitions` requires package format et-doc-rules/3");
+  }
+  if (pkg.trail_min !== undefined && !allowsTrailMin(version)) {
+    throw new Refusal("`trail_min` requires package format et-doc-rules/4");
+  }
 }
 
 function gapField(pkg, name) {
@@ -491,27 +520,22 @@ function blankOwnerField(pkg) {
 
 function buildPackage(pkg) {
   const version = parsePackageFormat(pkg.format);
+  assertHeaderVersions(pkg, version);
   const comment_cells = commentCellsField(pkg);
   const tab_stop = tabStopField(pkg, comment_cells);
   const comment_gap = gapField(pkg, "comment_gap");
   const blank_cap = gapField(pkg, "blank_cap");
-  const trail_min = trailMinField(pkg, version);
+  const trail_min = trailMinField(pkg);
   const flatten_fields = flattenFields(pkg);
   gapOwnerField(pkg);
   blankOwnerField(pkg);
   if (pkg.whitespace_nodes !== undefined) {
-    if (!allowsWhitespaceNodes(version)) {
-      throw new Refusal("`whitespace_nodes` requires package format et-doc-rules/2 or later");
-    }
     nodeTypes(pkg.whitespace_nodes);
     if (pkg.whitespace_nodes.some((kind) => (pkg.comments ?? []).includes(kind))) {
       throw new Refusal("`whitespace_nodes` and `comments` must not overlap");
     }
   }
   if (pkg.source_partitions !== undefined) {
-    if (!allowsSourcePartitions(version)) {
-      throw new Refusal("`source_partitions` requires package format et-doc-rules/3");
-    }
     nodeTypes(pkg.source_partitions);
     if (pkg.source_partitions.some((kind) => (pkg.comments ?? []).includes(kind))) {
       throw new Refusal("`source_partitions` and `comments` must not overlap");
