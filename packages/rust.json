@@ -109,12 +109,29 @@
       ["count", "named", 0],
       ["seq", ["tok", ["$", 0]], ["tok", ["$", 1]]],
       [
-        "group", ["$", 2],
+        "group", "ignore-suffix", ["$", 2],
         ["tok", ["$", 0]],
         [
           "indent",
           ["soft"],
           ["fill", "named", ["seq", ["tok", ","], ["line"]]],
+          ["trail", ",", "named"]
+        ],
+        ["soft"],
+        ["tok", ["$", 1]]
+      ]
+    ],
+    "array_capped": [
+      "when",
+      ["count", "named", 0],
+      ["seq", ["tok", ["$", 0]], ["tok", ["$", 1]]],
+      [
+        "group", "ignore-suffix", ["$", 2],
+        ["tok", ["$", 0]],
+        [
+          "indent",
+          ["soft"],
+          ["each", "named", ["seq", ["tok", ","], ["line"]]],
           ["trail", ",", "named"]
         ],
         ["soft"],
@@ -278,7 +295,7 @@
       "when",
       ["all", "named", ["identifier", "integer_literal"]],
       ["use", "fill_capped", "[", "]", 0.6],
-      ["use", "paren_capped", "[", "]", 0.6]
+      ["use", "array_capped", "[", "]", 0.6]
     ],
 
     "tuple_expression": [
@@ -762,17 +779,7 @@
     "raw_string_literal": ["verbatim"],
     "boolean_literal": ["child", "named"],
 
-    "macro_invocation": [
-      "when",
-      ["text", ["f:macro"], ["vec"]],
-      [
-        "seq",
-        ["child", "f:macro"],
-        ["tok", "!"],
-        ["child", "named"]
-      ],
-      ["verbatim"]
-    ],
+    "macro_invocation": ["verbatim"],
 
     "token_tree": [
       "when",

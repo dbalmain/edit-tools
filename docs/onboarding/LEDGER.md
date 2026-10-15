@@ -32,6 +32,7 @@ judges after the fact and may recommend a freeze. Every edit lands here.
 | 16  | Rust       | grok                | optional leading fraction on `group`: break unless the flat form fits **both** the remaining columns and `round(max * width)` of the group's own span | FINDINGS 17. rustfmt carries nine width thresholds; a construct that fits the line still breaks if it exceeds its own. Unreachable by our single-width `group` **at any width**. Spike `spike/rust-subwidth` measured it end to end.                                                                                                                                                                                                                                                                                                          | warranted (orchestrator merge review). Verified inert when undeclared by re-scoring every language at 91/138 unchanged, not by reading the code. Cheapest of the three local capabilities: `fill` +365 B, alignment +2,627 B.                                                                                                                                                                                                                                                                                                   | +228 B                                                                                                                                                                                                                                                                      | 2026-08-19                                                                                                                                         |
 | 17  | Rust       | Opus (orchestrator) | `comment_cells` gains a `"block"` scope, and the trailing-comment column becomes width-aware                                                          | FINDINGS 22. One package-wide switch cannot serve two languages that want opposite scopes: Kotlin wants every trailing comment in a column, Rust wants only the ones inside a `cellblock`. The header grew a third value rather than a second field, and the closers `}`/`)`/`]` stopped starting cells. The width half is rustfmt's own rule — a comment leaves its column when alignment would push the line past the printer width — pinned by running rustfmt at four widths, because two corpus files disagree under every simpler rule. | **kept, still unreviewed.** Built by the orchestrator, so no independent verdict exists. The scope half closed six `package-bug` divergences; the width half closed none, and Dave kept it anyway (2026-08-21) on the grounds that a comment overrunning the box is exactly the failure `house-style.md` names, and that file agreement cannot see it — an argument about the metric, not the output. If the budget ever forces a give-back, FINDINGS 22 records how to restore it and this is the cheapest 471 B on the table. | +958 B                                                                                                                                                                                                                                                                      | not merged (`worktree-feat-cell-scope`)                                                                                                            |
 | 18  | Rust       | Opus (orchestrator) | `drop` opcode — consume a declared punctuation token without emitting it                                                                              | FINDINGS 13, whose stated trigger (a second language wanting it) fired when rustfmt's deletion of the redundant leading `|`made`leading_pipes.rs` incomparable. Guarded twice: the token must be declared punctuation, and it must carry no comment.                                                                                                                                                                                                                                                                                                                                                                                                      | **parked** (Dave, 2026-08-21). Correct, six unit tests, and used by no package — gate 3's two-branch skeleton rejects the one arm that would have earned agreement, and Go's candidate file needs entry 10 as well. Kept rather than reverted; `6a357bd` has no dependents. | +317 B                                                                                                                                             | not merged (`worktree-feat-cell-scope`) |
+| 28  | YAML, Ruby, Rust, JavaScript, TypeScript | grok | `ignore-suffix` on `group`. One flag: `fits` skips `Suffix` while measuring that group. Default still counts the comment. | FINDINGS 6. prettier, syntax_tree and rustfmt keep a flat group and let the trailing comment overflow; black and taplo count it. The mode sets the flag on one group. `paren` and `autoparen` do not take it. A `BreakParent` inside the group still pins it. Dave chose per-construct; the unused header and format 4 were removed. | **merge after fixes** (Sol, 2026-10-15). Header removed. | +279 B | not merged (`wt/fits-suffix`) |
 
 | 19 | Markdown | Opus (orchestrator) | `table` opcode — lay a node out as an
 aligned pipe table, padding cells to their column widths and redrawing the ruler
@@ -182,20 +183,9 @@ reclassification, not a broader `_tokens` waiver. | **stopped and reverted**,
 exactly at 33/48 → 10/48; strict gate rejects 32/48. Live `preserve` pin and all
 runtime/package behavior remain unchanged. | 0 B |
 
-| 28 | Rust, JavaScript | grok | `trail_min` header, default 2; declaring it
-requires package format et-doc-rules/4. Both runtimes gate `trail` with
-`tally >= trail_min` | FINDINGS 21. The one-item skip was black's rule,
-hardcoded as `tally > 1`. rustfmt and prettier write that comma; black does not.
-One number per language: a rustfmt 1.9.0 probe and a prettier 3.9.6 probe did
-not split one-item calls from one-item generics. Rust sets 1 and moves 22/36 to
-24/36 (`patterns.rs@60`, `structs.rs@60`). JavaScript points the three one-item
-trails at `named` and stays 15/28. Python omits the field and stays 20/24.
-`ordered_field_declaration_list` is grouped so a fitting one-item tuple does not
-inherit the enum's break. | **unreviewed.** | +511 B runtime gzip (20,506 →
-21,017). JavaScript package gzip unchanged at 2,634 B; Rust package 2,564 →
-2,597 B, not part of this figure. | not merged (`wt/trail-min`) |
+| 29 | Rust, JavaScript | grok | `trail_min` header, default 2; declaring it requires package format et-doc-rules/4. Both runtimes gate `trail` with `tally >= trail_min` | FINDINGS 21. The one-item skip was black's rule, hardcoded as `tally > 1`. rustfmt and prettier write that comma; black does not. One number per language: a rustfmt 1.9.0 probe and a prettier 3.9.6 probe did not split one-item calls from one-item generics. Rust sets 1. `patterns.rs@60` and `structs.rs@60` agree; `macros.rs@60` is given back so a shadowed `vec` is not given a comma, and the score is 23/36. JavaScript points the three one-item trails at `named` and stays 15/28. Python omits the field and stays 20/24. `ordered_field_declaration_list` is grouped so a fitting one-item tuple does not inherit the enum's break. | **unreviewed.** | +554 B runtime gzip (20,506 → 21,060). JavaScript package gzip unchanged at 2,634 B; Rust package 2,564 → 2,567 B, not part of this figure. Merged with row 28: runtime 21,322 B, Rust package 2,587 B. | not merged (`wt/trail-min`) |
 
-| 29 | TOML, YAML, Rust | grok | optional boolean on `trail`, default true.
+| 30 | TOML, YAML, Rust | grok | optional boolean on `trail`, default true.
 False consumes a declared separator, emits it as `IfBreak`, and does not emit
 `BreakParent`. Option B passes `false` on TOML `rules.array`, YAML
 `defs.flow_brackets`, and Rust `defs.paren_open` only | FINDINGS 3, option B.
@@ -206,12 +196,15 @@ trail was measured and not shipped: it flattens struct definitions rustfmt
 collapses the source-broken list ktfmt keeps. Retired because they now match:
 `toml/arrays.toml` at both widths, `yaml/flow_sequence.yaml` at both widths,
 `rust/generics.rs@100`. `yaml/normalisation.yaml` at both widths was
-re-approved; the comma hunk is gone and entries 4 and 9 remain. Record:
-`.ai/done-trail-pin.md`. | **unreviewed.** | +205 B runtime gzip (21,017 →
-21,222), remeasured on `19556cf`. The earlier +195 B was against 20,683,
-before the trail_min loader fixes. TOML package gzip 540 → 545 B, YAML 852 →
-854 B, Rust 2,597 → 2,607 B, not part of this figure. | not merged
-(`wt/trail-pin`) |
+re-approved; the comma hunk is gone and entry 9 remains. Sol's review fixes:
+the pin refusal is byte-identical in both runtimes, and YAML drops the explicit
+`?` on a single-line plain key, which the first re-approval wrongly called a
+linearity limit. Record: `.ai/done-trail-pin.md`. | **merge after fixes**
+(Sol, 2026-10-15). Both fixes made. | +205 B runtime gzip (21,017 → 21,222),
+remeasured on `19556cf`; the review fixes add +164 B (→ 21,386). TOML package
+gzip 540 → 545 B, YAML 852 → 933 B, Rust 2,597 → 2,607 B, not part of this
+figure. Merged with rows 28 and 29: runtime 21,684 B, TOML package 545 B,
+YAML 948 B, Rust 2,595 B. | not merged (`wt/trail-pin`) |
 
 Row 26 surfaced a defect it did not cause and did not fix: **every `blank_owner`
 node followed by an ATX heading gains a newline**, reproduced by

@@ -114,7 +114,7 @@ Sol's review on this branch was merge after fixes. Two blockers. The stale `trai
 
 ### Macro punctuation
 
-`packages/rust.json` sends `macro_invocation` through `verbatim` unless the macro field's text is `vec`. `token_tree` still routes a comma-only body through `paren_list`, so `vec!` keeps the trailing comma on `macros.rs` at width 60. Every other invocation copies its source bytes. Restoring threshold 2 on the list builder does not fix the general case: a broken two-identifier call still gains a comma, and an arm such as `($a:ident, $b:ident)` rejects it. The package is JSON, so this note is where that reason lives.
+`packages/rust.json` sent `macro_invocation` through `verbatim` unless the macro field's text was `vec` (round 1; round 2 removes that exception). `token_tree` still routes a comma-only body through `paren_list`, which is what kept the trailing comma on `macros.rs` at width 60 while the exception lasted. Every other invocation copies its source bytes. Restoring threshold 2 on the list builder does not fix the general case: a broken two-identifier call still gains a comma, and an arm such as `($a:ident, $b:ident)` rejects it. The package is JSON, so this note is where that reason lives.
 
 Exact input, width 30, both runtimes, in `harness/fixtures/trail_min_macros.json`:
 
@@ -136,11 +136,11 @@ m!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa);
 
 `macro_definition` was already verbatim, so this formatter does not rebreak the definition. The invocation matches rustfmt.
 
-The same fixture also holds a two-ident `pair!` with no source trailing comma (verbatim, so none is added; the broken-with-comma form does not compile), a `keep!` whose source trailing comma is preserved, and a one-item `vec!` that breaks and gains a comma. That `vec!` output compiles. rustfmt 1.9.0 at width 30 leaves that `vec!` flat and collapses `keep!` to one line while keeping its comma. Verbatim is the conservative choice the review named: it preserves punctuation and does not chase rustfmt's macro wrapping.
+The same fixture also holds a two-ident `pair!` with no source trailing comma (verbatim, so none is added; the broken-with-comma form does not compile), a `keep!` whose source trailing comma is preserved, and a one-item `vec!` that round 1 broke and gave a comma. That output compiled. Round 2's expect is the source. rustfmt 1.9.0 at width 30 leaves that `vec!` flat and collapses `keep!` to one line while keeping its comma. Verbatim is the conservative choice the review named: it preserves punctuation and does not chase rustfmt's macro wrapping.
 
 ### Loader agreement
 
-Explicit null stays present (`present_value` in Rust; a key whose value is not `undefined` in JavaScript). Format gates for `whitespace_nodes`, `source_partitions`, and `trail_min` run before any of their value checks, oldest capability first. `trail_min` uses the existing `json_integer` predicate, so `1.0`, `1e0`, and `-0` count, and an unsafe integer does not. One refusal in both runtimes: `` `trail_min` must be a non-negative safe integer, got {shown} ``. `0` still synthesises. An empty list at width 0 emits a comma on its own indented line between the brackets.
+Explicit null stays present (`present_value` in Rust; a key whose value is not `undefined` in JavaScript). Format gates for `whitespace_nodes`, `source_partitions`, and `trail_min` run before any of their value checks, oldest capability first. `trail_min` uses the existing `json_integer` predicate, so `1.0`, `1e0`, and `-0` count, and an unsafe integer does not. Round 1's refusal was `` `trail_min` must be a non-negative safe integer, got {shown} ``. Round 2 drops the value. `0` still synthesises. An empty list at width 0 emits a comma on its own indented line between the brackets.
 
 `harness/fixtures/trail_min_headers.json` is the shared raw-JSON table. Both runtimes walk every row and assert the exact loader payload. The Rust CLI's `malformed package` prefix is unchanged and is not part of the assertion.
 
@@ -154,3 +154,74 @@ Explicit null stays present (`present_value` in Rust; a key whose value is not `
 - scorer: 265/394. Rust 24/36 (14/18 at 100, 10/18 at 60), accepted 12, overflow 47. JavaScript 15/28, TypeScript 15/32, Python 20/24. Stale 0 and unreviewed 0 in every language.
 
 Runtime gzip, `len(gzip.compress(..., 9))` on `runtime-js/bundle.js`: raw 75,244, gzip **21,017 B**. From the pre-change 20,506 that is **+511 B**. The first commit was 20,683 (+177 B); the shared diagnostic is the rest. Rust package gzip 2,597 B (baseline 2,564; first commit 2,574). JavaScript package gzip unchanged at 2,634 B. Python package gzip unchanged at 1,999 B.
+
+## Round 2 fixes
+
+Sol's round 2 was merge after fixes. Three findings. The pre-existing format-1 typed-deserialisation difference is not one of them and is not fixed: with format 1, `comment_gap: -1`, and `trail_min: 1`, Rust rejects the negative gap while deserializing, before `TryFrom`, and JavaScript reports `` `trail_min` requires package format et-doc-rules/4 `` because the format gates run first.
+
+### Macro punctuation
+
+Both shapes were measured on the comparable Rust corpus (18 files, widths 100 and 60, `leading_pipes.rs` excluded) with the release `docfmt` and `FMT_PACKAGES`.
+
+- Verbatim for every `macro_invocation`, including a macro named `vec`: 23/36. The only file that moves is `macros.rs` at width 60. The invocation stays on the source line.
+- A whitespace-only token-tree builder (the `paren_list` shape, with `trail` replaced by an optional source comma, and every invocation descending into it): also 23/36. `macros.rs` at width 60 breaks, and the trailing comma rustfmt writes is absent, so it still disagrees. No other comparable file moves.
+
+(b) does not keep `macros.rs` agreement, so the package takes (a). `macro_invocation` is `["verbatim"]`. `token_tree` still has the comma-synthesising `paren_list` path; nothing reaches it, because `macro_definition` is verbatim and so is every invocation. Restoring the name check, or threshold 2 on that path, would still corrupt a multi-item macro that happens to be spelled `vec`.
+
+`harness/fixtures/trail_min_macros.json` gains `shadowed`: the one-ident arm with both `m` identifiers renamed to `vec` and the ranges rebased. Its expect is the unchanged source. The one-item `vec!` already in `punctuation` now expects the source too. `rustc --edition 2021 --crate-type lib` accepts the formatted output of `exact`, `punctuation`, and `shadowed`. `punctuation` warns that `show` is never used; the compile still exits 0.
+
+### Loader agreement
+
+The refusal is `` `trail_min` must be a non-negative safe integer `` in both runtimes, with no value appended. `shownTrailMin` is gone. `1.0`, `1e0`, `-0`, and `0` still count. The shared table adds `-1.0`, `9007199254740993`, `9007199254740992.0`, `1e-6`, `18446744073709551615`, `{"b":1,"a":2}`, and `[-1.0]`, each asserting that same payload.
+
+JavaScript's value checks now follow Rust's `TryFrom` order for this field: overlap checks, then `trail_min`, then the `tab_stop` / `tab_indent` conflict. `comment_gap` stays above the overlaps, because a negative gap fails Rust deserialization before either check, and the JavaScript check is one function. The two new packages are in the shared table. The overlap package refuses with `` `whitespace_nodes` and `comments` must not overlap ``. The tab package refuses with the `trail_min` message.
+
+### Score and suite
+
+`./test.sh` exit 0. Clippy (`-D warnings`) is inside that script and passed. Counts are unchanged versus 146/146/118/298: the new rows are inside the existing header and macro tests.
+
+- cargo: `align_pass` 8, `bench_format` 146, `docfmt` 146, `hl-rust` 22, `ts_check_trees` 28.
+- node: `bundle.test.js` 118 pass / 0 fail, highlight 11 / 0, host 19 / 0.
+- python: 298 tests, OK.
+- scorer: 264/394. Rust 23/36 (14/18 at 100, 9/18 at 60), accepted 12, overflow 47, unreviewed 1 (`macros.rs@60`). JavaScript 15/28, TypeScript 15/32, Python 20/24. Stale 0 in every language. The drop from 265/394 and Rust 24/36 is that one file: verbatim keeps the source `vec!` line, and rustfmt breaks it and writes a trailing comma the source does not have.
+
+Runtime gzip, `len(gzip.compress(..., 9))` on `runtime-js/bundle.js`: raw 75,230, gzip **21,060 B**. From the pre-change 20,506 that is **+554 B**. Round 1 was 21,017; this round is +43 B even though the raw file shrank by 14 (the value renderer came out, the order comment went in). Rust package gzip 2,567 B (baseline 2,564; round 1 was 2,597). JavaScript package gzip unchanged at 2,634 B. Python package gzip unchanged at 1,999 B.
+
+## Merge with main
+
+`main` at 9bc70fd (FINDINGS 6, per-construct `["group", "ignore-suffix", …]`, LEDGER row 28) merged into `wt/trail-min` at eb2db41. Grok started the merge and ran out of balance with the three conflicted files resolved in the tree but unstaged; each resolution was read against both sides before it was kept.
+
+### Conflicts
+
+- `rust/src/pkg.rs`. Main dropped format 4 (it existed only for the removed `ignore_suffix` header) and set `MAX_FORMAT_VERSION` to 3; this branch uses format 4 for `trail_min`. Kept 4 with `allows_trail_min`, the `trail_min` field and its gate, and took main's `Expr::Group(Option<f64>, bool, Vec<Expr>)` with its mode parser and tests. `refuses_an_unknown_package_format` takes this branch's four-format message and no longer lists `et-doc-rules/4` as unknown.
+- `runtime-js/bundle.js`. Same shape: `MAX_FORMAT_VERSION = 4`, `allowsTrailMin`, `assertHeaderVersions`, `trailMinField` and the `trail` guard from this branch; main's `ignore-suffix` group mode merged without conflict.
+- `runtime-js/bundle.test.js` (auto-merged, then edited). Main's test listed `et-doc-rules/4` as an unknown format; removed from that list, since 4 is `trail_min` here. `UNKNOWN_FORMAT_EXPECTED` is the four-format message.
+- `harness/reviews/formatter/rust.jsonl`. This branch's side, minus `normalize.rs@60`, which main retired because `ignore-suffix` brings it into agreement. Main had re-hashed `closures.rs@100/@60`, `kitchen.rs@60` and `widths.rs@60` for its own output and still held `patterns.rs@60` and `structs.rs@60`; the merged output matches this branch's hashes for the first four (0 stale), and the last two agree under `trail_min`. `macros.rs@60` keeps its step-1 review. No record had to be re-recorded.
+- `docs/onboarding/LEDGER.md`. Main took row 28, so this branch's row became 29. Each keeps its own gzip figure (+279 B and +554 B); row 29 adds the merged figure: runtime 21,322 B, Rust package 2,587 B.
+- `docs/onboarding/FINDINGS.md` merged cleanly. Entry 21 gains one sentence: merged with entry 6, Rust is 24/36.
+
+### Scores after the merge
+
+`./harness/score.py .`: **270/394** agreement, 124 accepted, 0 stale, 0 unreviewed, 0 package bug.
+
+| Language   | main 9bc70fd | `wt/trail-min` eb2db41 | merged |
+| ---------- | ------------ | ---------------------- | ------ |
+| Rust       | 23/36        | 23/36                  | 24/36 (14/18 @100, 10/18 @60) |
+| JavaScript | 15/28        | 15/28                  | 15/28  |
+| TypeScript | 15/32        | 15/32                  | 15/32  |
+| Python     | 20/24        | 20/24                  | 20/24  |
+| YAML       | 14/32        | 12/32                  | 14/32  |
+| Ruby       | 17/28        | 14/28                  | 17/28  |
+| total      | 269/394      | 264/394                | 270/394 |
+
+It adds up: the merge base is 263. Main adds 6 (YAML +2, Ruby +3, Rust +1 for `normalize.rs@60`); this branch adds 1 (Rust: `patterns.rs@60` and `structs.rs@60` in, `macros.rs@60` out). 263 + 6 + 1 = 270.
+
+### Suite
+
+`./test.sh` exit 0, clippy `-D warnings` inside it clean. cargo: `align_pass` 8, `bench_format` 151, `docfmt` 151, `hl-rust` 22, `ts_check_trees` 28. node: `bundle.test.js` 120/0, highlight 11/0, host 19/0. python: 298 OK. Main's `ignore-suffix` tests (`group_ignore_suffix_composes_with_the_fraction_in_either_order`, `group_refuses_an_unknown_mode`, `ignoring_a_suffix_does_not_unpin_a_break_parent_inside_the_group`, the JS `group ignore-suffix …` test) and this branch's `trail_min` tests are all present and pass in both runtimes.
+
+### Unsettled
+
+- `cargo fmt --check` reports diffs in `rust/src/align.rs` and `rust/src/ts/doc.rs`. Both files are byte-identical to main; this merge did not cause it and did not fix it.
+- `corpus/reports/rust/score.json` and `report.md` are this branch's copies; main's fits-suffix did not regenerate them, and neither did this merge.
+- Row 28's status column on main still reads "not merged (`wt/fits-suffix`)", although it is on main. Left as main wrote it.

@@ -266,8 +266,9 @@ impl TryFrom<RawPackage> for Package {
         if raw.source_partitions.is_some() && !raw.format.allows_source_partitions() {
             return Err("`source_partitions` requires package format et-doc-rules/3".to_owned());
         }
-        // Same position as the JavaScript loader: every format gate fires
-        // before any header's value is checked, oldest capability first.
+        // Format gates, oldest capability first, before the value checks below.
+        // A typed field can still fail while deserializing, which is before
+        // this function: `comment_gap: -1` on format 1 is that case.
         if raw.trail_min.is_some() && !raw.format.allows_trail_min() {
             return Err("`trail_min` requires package format et-doc-rules/4".to_owned());
         }
@@ -344,8 +345,9 @@ impl TryFrom<RawPackage> for Package {
 /// The caller has already refused a present field on a format older than v4.
 ///
 /// Accepted values are the non-negative safe integers, including integral
-/// spellings (`1.0`, `1e0`) and `-0`. The error text is `Value`'s JSON
-/// display, which the JavaScript loader reproduces.
+/// spellings (`1.0`, `1e0`) and `-0`. The refusal does not quote the value:
+/// serde_json's display and JavaScript's number spelling are not the same
+/// bytes for `-1.0`, an unsafe integer, or an object's key order.
 fn trail_min_field(value: Option<Value>, format: &PackageFormat) -> Result<usize, String> {
     let Some(value) = value else {
         return Ok(2);
@@ -353,8 +355,7 @@ fn trail_min_field(value: Option<Value>, format: &PackageFormat) -> Result<usize
     if !format.allows_trail_min() {
         return Err("`trail_min` requires package format et-doc-rules/4".to_owned());
     }
-    json_integer(&value)
-        .ok_or_else(|| format!("`trail_min` must be a non-negative safe integer, got {value}"))
+    json_integer(&value).ok_or_else(|| "`trail_min` must be a non-negative safe integer".to_owned())
 }
 
 fn present_value<'de, D>(de: D) -> Result<Option<Value>, D::Error>
@@ -699,8 +700,9 @@ pub enum Pred {
 pub enum Expr {
     Seq(Vec<Expr>),
     /// Optional leading fraction is a cap: the group also breaks when its
-    /// own flat span exceeds `round(max * width)`.
-    Group(Option<f64>, Vec<Expr>),
+    /// own flat span exceeds `round(max * width)`. The bool is `ignore-suffix`:
+    /// `fits` skips `Suffix` nodes while measuring this group.
+    Group(Option<f64>, bool, Vec<Expr>),
     Indent(Vec<Expr>),
     Line,
     Soft,
@@ -799,11 +801,32 @@ impl TryFrom<Value> for Expr {
             "seq" => Ok(Expr::Seq(rest(parts)?)),
             "cellblock" => Ok(Expr::CellBlock(rest(parts)?)),
             "group" => {
-                let max = match parts.first() {
-                    Some(Value::Number(_)) => Some(group_max(&parts.remove(0))?),
-                    _ => None,
-                };
-                Ok(Expr::Group(max, rest(parts)?))
+                let mut max = None;
+                let mut ignore_suffix = false;
+                loop {
+                    match parts.first() {
+                        Some(Value::Number(_)) => {
+                            if max.is_some() {
+                                return Err("`group` takes at most one fraction cap".to_owned());
+                            }
+                            max = Some(group_max(&parts.remove(0))?);
+                        }
+                        Some(Value::String(mode)) if mode == "ignore-suffix" => {
+                            if ignore_suffix {
+                                return Err("`group` takes `ignore-suffix` at most once".to_owned());
+                            }
+                            ignore_suffix = true;
+                            parts.remove(0);
+                        }
+                        Some(Value::String(mode)) => {
+                            return Err(format!(
+                                "unknown `group` mode `{mode}`; expected `ignore-suffix`"
+                            ));
+                        }
+                        _ => break,
+                    }
+                }
+                Ok(Expr::Group(max, ignore_suffix, rest(parts)?))
             }
             "indent" => Ok(Expr::Indent(rest(parts)?)),
             "prefix" => {
@@ -1102,6 +1125,7 @@ mod tests {
     #[test]
     fn refuses_an_unknown_package_format() {
         // Round-trip spellings an integer parse would otherwise accept.
+        // Format 4 is `trail_min`.
         let expected =
             "expected `et-doc-rules/1` or `et-doc-rules/2` or `et-doc-rules/3` or `et-doc-rules/4`";
         for found in [
@@ -1355,12 +1379,59 @@ mod tests {
         let pkg = macro_package(json!({}), json!({ "list": ["group", 0.18, ["line"]] }))
             .expect("capped group parses");
         assert!(
-            matches!(pkg.rules["list"], Expr::Group(Some(max), _) if (max - 0.18).abs() < 1e-9)
+            matches!(pkg.rules["list"], Expr::Group(Some(max), false, _) if (max - 0.18).abs() < 1e-9)
         );
 
         let plain = macro_package(json!({}), json!({ "list": ["group", ["line"]] }))
             .expect("plain group still parses");
-        assert!(matches!(plain.rules["list"], Expr::Group(None, _)));
+        assert!(matches!(plain.rules["list"], Expr::Group(None, false, _)));
+    }
+
+    #[test]
+    fn group_ignore_suffix_composes_with_the_fraction_in_either_order() {
+        for rule in [
+            json!(["group", "ignore-suffix", 0.18, ["line"]]),
+            json!(["group", 0.18, "ignore-suffix", ["line"]]),
+        ] {
+            let pkg = macro_package(json!({}), json!({ "list": rule })).expect("mode parses");
+            assert!(matches!(
+                pkg.rules["list"],
+                Expr::Group(Some(max), true, _) if (max - 0.18).abs() < 1e-9
+            ));
+        }
+        let bare = macro_package(
+            json!({}),
+            json!({ "list": ["group", "ignore-suffix", ["line"]] }),
+        )
+        .expect("mode without a cap parses");
+        assert!(matches!(bare.rules["list"], Expr::Group(None, true, _)));
+    }
+
+    #[test]
+    fn group_refuses_an_unknown_mode() {
+        let err = refusal(
+            json!({}),
+            json!({ "list": ["group", "count-suffix", ["line"]] }),
+        );
+        assert!(
+            err.contains("unknown `group` mode `count-suffix`; expected `ignore-suffix`"),
+            "{err}"
+        );
+
+        let twice = refusal(
+            json!({}),
+            json!({ "list": ["group", "ignore-suffix", "ignore-suffix", ["line"]] }),
+        );
+        assert!(
+            twice.contains("`group` takes `ignore-suffix` at most once"),
+            "{twice}"
+        );
+
+        let caps = refusal(json!({}), json!({ "list": ["group", 0.18, 0.5, ["line"]] }));
+        assert!(
+            caps.contains("`group` takes at most one fraction cap"),
+            "{caps}"
+        );
     }
 
     #[test]
@@ -1495,7 +1566,7 @@ mod tests {
             .expect("a fraction is not a count");
         assert_eq!(
             err.to_string(),
-            "`trail_min` must be a non-negative safe integer, got 1.5"
+            "`trail_min` must be a non-negative safe integer"
         );
     }
 

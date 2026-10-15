@@ -847,6 +847,202 @@
       ]
     },
     "width": 30,
-    "expect": "macro_rules! pair { ($a:ident, $b:ident) => {}; }\npair!(cccccccccccccccccccccccccccccccccccccccc, dddddddddddddddddddddddddddddddddddddddd);\nmacro_rules! keep { ($($x:ident),+ $(,)?) => {}; }\nkeep!(\n    alpha,\n    beta,\n);\nfn show() {\n    vec![\n        \"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    ];\n}\n"
+    "expect": "macro_rules! pair { ($a:ident, $b:ident) => {}; }\npair!(cccccccccccccccccccccccccccccccccccccccc, dddddddddddddddddddddddddddddddddddddddd);\nmacro_rules! keep { ($($x:ident),+ $(,)?) => {}; }\nkeep!(\n    alpha,\n    beta,\n);\nfn show() {\n    vec![\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"];\n}\n"
+  },
+  "shadowed": {
+    "language": "rust",
+    "source": "macro_rules! vec { ($x:ident) => {}; }\nvec!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa);\n",
+    "root": {
+      "type": "source_file",
+      "start": 0,
+      "end": 87,
+      "children": [
+        {
+          "type": "macro_definition",
+          "start": 0,
+          "end": 38,
+          "children": [
+            {
+              "type": "macro_rules!",
+              "start": 0,
+              "end": 12,
+              "text": "macro_rules!"
+            },
+            {
+              "type": "identifier",
+              "start": 13,
+              "end": 16,
+              "field": "name",
+              "text": "vec"
+            },
+            {
+              "type": "{",
+              "start": 17,
+              "end": 18,
+              "text": "{"
+            },
+            {
+              "type": "macro_rule",
+              "start": 19,
+              "end": 35,
+              "children": [
+                {
+                  "type": "token_tree_pattern",
+                  "start": 19,
+                  "end": 29,
+                  "field": "left",
+                  "children": [
+                    {
+                      "type": "(",
+                      "start": 19,
+                      "end": 20,
+                      "text": "("
+                    },
+                    {
+                      "type": "token_binding_pattern",
+                      "start": 20,
+                      "end": 28,
+                      "children": [
+                        {
+                          "type": "metavariable",
+                          "start": 20,
+                          "end": 22,
+                          "field": "name",
+                          "text": "$x"
+                        },
+                        {
+                          "type": ":",
+                          "start": 22,
+                          "end": 23,
+                          "text": ":"
+                        },
+                        {
+                          "type": "fragment_specifier",
+                          "start": 23,
+                          "end": 28,
+                          "field": "type",
+                          "children": [
+                            {
+                              "type": "ident",
+                              "start": 23,
+                              "end": 28,
+                              "text": "ident"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": ")",
+                      "start": 28,
+                      "end": 29,
+                      "text": ")"
+                    }
+                  ]
+                },
+                {
+                  "type": "=>",
+                  "start": 30,
+                  "end": 32,
+                  "text": "=>"
+                },
+                {
+                  "type": "token_tree",
+                  "start": 33,
+                  "end": 35,
+                  "field": "right",
+                  "children": [
+                    {
+                      "type": "{",
+                      "start": 33,
+                      "end": 34,
+                      "text": "{"
+                    },
+                    {
+                      "type": "}",
+                      "start": 34,
+                      "end": 35,
+                      "text": "}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": ";",
+              "start": 35,
+              "end": 36,
+              "text": ";"
+            },
+            {
+              "type": "}",
+              "start": 37,
+              "end": 38,
+              "text": "}"
+            }
+          ]
+        },
+        {
+          "type": "expression_statement",
+          "start": 39,
+          "end": 86,
+          "children": [
+            {
+              "type": "macro_invocation",
+              "start": 39,
+              "end": 85,
+              "children": [
+                {
+                  "type": "identifier",
+                  "start": 39,
+                  "end": 42,
+                  "field": "macro",
+                  "text": "vec"
+                },
+                {
+                  "type": "!",
+                  "start": 42,
+                  "end": 43,
+                  "text": "!"
+                },
+                {
+                  "type": "token_tree",
+                  "start": 43,
+                  "end": 85,
+                  "children": [
+                    {
+                      "type": "(",
+                      "start": 43,
+                      "end": 44,
+                      "text": "("
+                    },
+                    {
+                      "type": "identifier",
+                      "start": 44,
+                      "end": 84,
+                      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                    },
+                    {
+                      "type": ")",
+                      "start": 84,
+                      "end": 85,
+                      "text": ")"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": ";",
+              "start": 85,
+              "end": 86,
+              "text": ";"
+            }
+          ]
+        }
+      ]
+    },
+    "width": 30,
+    "expect": "macro_rules! vec { ($x:ident) => {}; }\nvec!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa);\n"
   }
 }

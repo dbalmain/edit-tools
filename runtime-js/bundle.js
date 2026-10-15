@@ -303,8 +303,7 @@ function validateExpr(value) {
       return;
     }
     case "group": {
-      const body = typeof rest[0] === "number" ? (parseGroupMax(rest[0]), rest.slice(1)) : rest;
-      body.forEach(validateExpr);
+      takeGroupOptions(rest).body.forEach(validateExpr);
       return;
     }
     case "line":
@@ -400,37 +399,25 @@ function loadPackage(pkg) {
 // put arbitrary text in the output. `MAX_GAP` makes a typo a named error.
 const MAX_GAP = 8;
 
-/** JSON spelling of a rejected `trail_min`, matching serde_json's `Value`
- *  display. An integral number at or above 2^64 is the one case where
- *  `JSON.stringify` and that display disagree: stringify rounds the decimal,
- *  and `toExponential` is the spelling serde prints. */
-function shownTrailMin(value) {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    if (Math.trunc(value) === value && Math.abs(value) >= 2 ** 64) {
-      return value.toExponential();
-    }
-    return JSON.stringify(value);
-  }
-  return JSON.stringify(value);
-}
-
 /** Absent is black's threshold on every format. The format gate runs in
- *  `assertHeaderVersions`, before any header value is checked. */
+ *  `assertHeaderVersions`, before this value check. The refusal does not
+ *  quote the value: a JavaScript number cannot reproduce serde_json's
+ *  spelling of `-1.0`, an unsafe integer, or an object's key order. */
 function trailMinField(pkg) {
   if (pkg.trail_min === undefined) return 2;
   const value = pkg.trail_min;
   if (Object.is(value, -0)) return 0;
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
-    throw new Refusal(
-      "`trail_min` must be a non-negative safe integer, got " + shownTrailMin(value),
-    );
+    throw new Refusal("`trail_min` must be a non-negative safe integer");
   }
   return value;
 }
 
-/** Oldest capability first, and every format gate before any value check.
- *  A package that declares two headers its format does not allow reports the
- *  older one. Explicit null counts as present. */
+/** Oldest capability first. A package that declares two headers its format
+ *  does not allow reports the older one. Explicit null counts as present.
+ *  These gates run before the value checks in `buildPackage`. Rust can still
+ *  reject a typed field while deserializing, before `TryFrom` reaches them
+ *  (`comment_gap: -1` on format 1). */
 function assertHeaderVersions(pkg, version) {
   if (pkg.whitespace_nodes !== undefined && !allowsWhitespaceNodes(version)) {
     throw new Refusal("`whitespace_nodes` requires package format et-doc-rules/2 or later");
@@ -543,11 +530,12 @@ function buildPackage(pkg) {
   const version = parsePackageFormat(pkg.format);
   assertHeaderVersions(pkg, version);
   const comment_cells = commentCellsField(pkg);
-  const tab_stop = tabStopField(pkg, comment_cells);
+  // `comment_gap` stays above the overlap checks: Rust rejects a negative gap
+  // while deserializing, before either. Overlaps then `trail_min` then
+  // `tab_stop` is Rust's TryFrom order. Checking `trail_min` any earlier lets
+  // a null hide an overlap, or lose to the tab-indent conflict.
   const comment_gap = gapField(pkg, "comment_gap");
   const blank_cap = gapField(pkg, "blank_cap");
-  const trail_min = trailMinField(pkg);
-  const flatten_fields = flattenFields(pkg);
   gapOwnerField(pkg);
   blankOwnerField(pkg);
   if (pkg.whitespace_nodes !== undefined) {
@@ -565,6 +553,9 @@ function buildPackage(pkg) {
       throw new Refusal("`source_partitions` and `whitespace_nodes` must not overlap");
     }
   }
+  const trail_min = trailMinField(pkg);
+  const tab_stop = tabStopField(pkg, comment_cells);
+  const flatten_fields = flattenFields(pkg);
   const defs = pkg.defs === undefined ? {} : pkg.defs;
   if (!isObject(defs)) throw new Refusal("`defs` must be an object");
   if (!isObject(pkg.rules)) throw new Refusal("`rules` must be an object");
@@ -606,7 +597,11 @@ function buildPackage(pkg) {
 // parent through an explicit `breakParent` instead.
 const text = (s) => ({ k: "text", s, brk: false });
 const concat = (parts) => ({ k: "concat", parts, brk: parts.some((p) => p.brk) });
-const group = (d, max) => (max == null ? { k: "group", d, brk: d.brk } : { k: "group", d, brk: d.brk, max });
+const group = (d, max, ignoreSuffix = false) => {
+  const node = { k: "group", d, brk: d.brk, ignoreSuffix };
+  if (max != null) node.max = max;
+  return node;
+};
 
 function parseGroupMax(value) {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 1) {
@@ -614,6 +609,34 @@ function parseGroupMax(value) {
   }
   return value;
 }
+
+/** Leading operands of `group`: at most one fraction and `ignore-suffix`, either order. */
+function takeGroupOptions(rest) {
+  let max;
+  let ignoreSuffix = false;
+  let at = 0;
+  while (at < rest.length) {
+    const head = rest[at];
+    if (typeof head === "number") {
+      if (max !== undefined) throw new Refusal("`group` takes at most one fraction cap");
+      max = parseGroupMax(head);
+      at++;
+      continue;
+    }
+    if (typeof head === "string") {
+      if (head !== "ignore-suffix") {
+        throw new Refusal(`unknown \`group\` mode \`${head}\`; expected \`ignore-suffix\``);
+      }
+      if (ignoreSuffix) throw new Refusal("`group` takes `ignore-suffix` at most once");
+      ignoreSuffix = true;
+      at++;
+      continue;
+    }
+    break;
+  }
+  return { max, ignoreSuffix, body: rest.slice(at) };
+}
+
 const indent = (unit, d) => ({ k: "indent", unit, blank: undefined, d, brk: d.brk });
 const resetIndent = { k: "resetIndent", brk: false };
 const prefixIndent = (unit, blank, d) => concat([
@@ -684,7 +707,7 @@ const BREAK = 1;
 /** Does `next` fit in `rem` columns, given the work still on the printer's
  *  stack? Measuring the rest of the line -- not just the group -- is what
  *  makes a trailing `)` or a trailing comment count against the budget. */
-function fits(next, rest, rem, mustBeFlat = false) {
+function fits(next, rest, rem, mustBeFlat = false, ignoreSuffix = false) {
   const stack = [next];
   let restAt = rest.length;
   for (;;) {
@@ -730,9 +753,12 @@ function fits(next, rest, rem, mustBeFlat = false) {
       case "ifBreak":
         stack.push([ind, mode, mode === BREAK ? doc.b : doc.f]);
         break;
-      // Black counts a trailing comment against the line budget, and so do we.
+      // Black and taplo count a trailing comment. A group opts out with
+      // `ignoreSuffix`: decorate emits the suffix after the group, so it is
+      // on `rest` here, and skipping it is what lets the group stay flat.
+      // A breakParent inside the group still pins it.
       case "suffix":
-        stack.push([ind, FLAT, doc.d]);
+        if (!ignoreSuffix) stack.push([ind, FLAT, doc.d]);
         break;
       case "cell":
       case "cellBreak":
@@ -796,9 +822,9 @@ function print(doc, cols, tabStop = 0) {
           stack.push([pushIndent(ind, d.unit, d.blank), mode, d.d]);
           break;
         case "group": {
-          let flat = !d.brk && fits([ind, FLAT, d.d], stack, cols - pos);
+          let flat = !d.brk && fits([ind, FLAT, d.d], stack, cols - pos, false, d.ignoreSuffix);
           if (flat && d.max != null) {
-            flat = fits([ind, FLAT, d.d], [], Math.round(d.max * cols));
+            flat = fits([ind, FLAT, d.d], [], Math.round(d.max * cols), false, d.ignoreSuffix);
           }
           stack.push([ind, flat ? FLAT : BREAK, d.d]);
           break;
@@ -1426,9 +1452,8 @@ class Ctx {
       case "seq":
         return concat(rest.map((e) => this.eval(e)));
       case "group": {
-        const max = typeof rest[0] === "number" ? parseGroupMax(rest[0]) : undefined;
-        const body = max === undefined ? rest : rest.slice(1);
-        return group(concat(body.map((e) => this.eval(e))), max);
+        const { max, ignoreSuffix, body } = takeGroupOptions(rest);
+        return group(concat(body.map((e) => this.eval(e))), max, ignoreSuffix);
       }
       case "indent":
         return indent(

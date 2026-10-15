@@ -412,3 +412,44 @@ lines above.
 new cases extend the existing trail-pin tests rather than adding tests. Clippy
 with `-D warnings` is clean. `./harness/score.py .`: gates 0–3 423/423, stale
 0, unreviewed 0.
+
+## Merge with main
+
+Merged `main` at 2ee7969 (trail_min, FINDINGS 21, plus per-construct
+`ignore-suffix`, FINDINGS 6) with a merge commit. No rebase. The code merged
+cleanly. Three files conflicted, as `git merge-tree` predicted:
+
+- DESIGN: main's `ignore-suffix` paragraph, rewrapped to this branch's
+  80-column reflow.
+- LEDGER: main renumbered trail_min to row 29, after fits-suffix's row 28. I
+  took main's row 29 as it stands, and this entry is now **row 30**. Its gzip
+  column keeps its own figures, adds the review fixes' +164 B runtime
+  (21,222 → 21,386, unreported in the review-fixes hand-back), and states the
+  merged figures the way row 29 does. Merged runtime is 21,684 B against main's
+  21,322 (+362). Merged packages: TOML 545 B, YAML 948 B, Rust 2,595 B. All
+  were measured with level-9 gzip, which reproduces main's 21,322. The
+  "row 28" in the Rebase section above refers to the old numbering.
+- `harness/reviews/formatter/yaml.jsonl`: a row-wise three-way merge. Each
+  side's retirements stand (`flow_sequence.yaml` at both widths here;
+  `keys.yaml@40` and `nested.yaml@40` on main), each side's re-records stand
+  (`comments`, `kitchen` and `tags` at 40 from main; `normalisation` at both
+  widths from here). No row was changed by both sides.
+
+Re-judging: the scorer reports 0 stale and 0 unreviewed. Every remaining
+review's hash equals the merged output, so each reason was written against
+exactly these bytes. Entries 3 and 6 touch disjoint YAML hunks. I still read
+every YAML reason, and every TOML and Rust reason mentioning pins, suffixes or
+trails. None calls the entry 3 pin or the explicit `?` a limit, and none calls
+entry 6 open where main closed it. Nothing was re-recorded.
+
+Scores: **275/394**, against main's 270. TOML 23 → 25 (`arrays.toml` at both
+widths), YAML 14 → 16 (`flow_sequence.yaml` at both widths), Rust 24 → 25
+(`generics.rs@100`). That is entry 3's own +2/+2/+1 with no overlap: main's
+YAML gains were `keys.yaml@40` and `nested.yaml@40`, both trailing-comment fit
+cases, and this branch's were the flow-sequence comma pin. Every other language
+is unchanged from main (Ruby 17/28). Gates 0–3 are 423/423.
+
+`./test.sh` exits 0: Rust 153, JS 122, Python 298. Rust `#[test]`
+declarations went 193 at the base → 198 on main and 195 here → 200 merged. JS
+went 118 → 120 / 120 → 122. Both sides' tests are present. Clippy with
+`-D warnings` is clean.
