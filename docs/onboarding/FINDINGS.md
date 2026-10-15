@@ -1504,7 +1504,8 @@ against the final policy list rather than retrofitted.
 
 ## 15. The IR commits to one layout per group; the references choose among candidates
 
-**Status:** open · **Cost:** local for the verified case, contextual in general
+**Status:** open; (a) measured and parked 2026-10-15 · **Cost:** local for the
+verified case, contextual in general
 · **Languages:** Python (2 divergences)
 
 A Wadler group has exactly two states: flat if it fits, broken if it does not.
@@ -1571,6 +1572,16 @@ comparison; the general case is a different and much larger decision that only
 
 **Decide when:** (a) with `fill` (entry 8), which touches the same fit
 machinery. (b) when a second language wants it.
+
+**Measured and parked (2026-10-15).** (a) was built as a group mode on
+`wt/group-overflow` (`7ae3f74`), enabled for Python strings only. It moves
+`python/strings.py@88` to agreement and nothing else in either runtime, at
++1,641 B gzip of runtime. That would take TypeScript over its 25,600 B soft
+budget. Dave chose to park it: the branch is kept unmerged. Reopen when a
+second file or language needs "wrap only if the wrapped form fits". Entry 9's
+comment placement is the likeliest trigger, because once it is fixed
+`comment_fill.ts` would also depend on this. The JavaScript and TypeScript
+files once listed here are (b), which this mode cannot fix.
 
 ## 16. Nothing discovers a case the corpus does not already contain
 
