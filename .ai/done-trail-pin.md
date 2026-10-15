@@ -125,7 +125,7 @@ becomes `already_broken: [aaaa, bbbb]`.
    ]
 ```
 
-becomes `trailing: [1, 2, 3]`. Against prettier, what remains at both widths is the entry 4 and entry 9 material the brief predicted: the nested-sequence comment and the trailing-comment comment stay indented with the list item (`#` against prettier's `#`), and the explicit key stays `? explicit` / `: value` against prettier's `explicit: value`.
+becomes `trailing: [1, 2, 3]`. Against prettier, what remains at both widths is the entry 4 and entry 9 material the brief predicted: the nested-sequence comment and the trailing-comment comment stay indented with the list item (`#` against prettier's `#`), and the explicit key stays `? explicit` / `: value` against prettier's `explicit: value`. (Corrected in Review fixes below: that hunk was never an entry 4 limit, and the package now matches it.)
 
 Hashes that would go stale:
 
@@ -288,7 +288,7 @@ Re-approved, design limit, reviewer `grok (trail-pin)`. Both widths share the ne
 - `yaml/normalisation.yaml@80`
 - `yaml/normalisation.yaml@40`
 
-The new hunk at both widths is the same three changes, and the comma is not one of them. `trailing` is `[1, 2, 3]` on both sides. The nested-sequence comment and the comment before `port` stay indented with the preceding list item. The explicit key stays `? explicit` / `: value` against prettier's `explicit: value`. That is entries 9 and 4, which the old reason already cited. Entry 3's comma pin is gone from the diff, so the reason was rewritten to say so. Nothing was left stale.
+The new hunk at both widths is the same three changes, and the comma is not one of them. `trailing` is `[1, 2, 3]` on both sides. The nested-sequence comment and the comment before `port` stay indented with the preceding list item. The explicit key stays `? explicit` / `: value` against prettier's `explicit: value`. That is entries 9 and 4, which the old reason already cited. (Wrong about entry 4; see Review fixes: `drop` deletes the `?`, and the package now does.) Entry 3's comma pin is gone from the diff, so the reason was rewritten to say so. Nothing was left stale.
 
 ### Divergences from the brief
 
@@ -330,3 +330,85 @@ Per language, after the opt-in. The three that moved are TOML, YAML, and Rust. E
 | YAML | 14/32 (8/16 @80, 6/16 @40) | 18 | 0 |
 
 Unreviewed is 0 in every language. Nothing was left stale.
+
+## Review fixes
+
+Sol reviewed e4029c3 (`.ai/review-trail-pin.md`): merge after fixes, P2 and
+P3. Grok started P3 and ran out of usage with the tree dirty; Claude (Opus 5.5)
+finished both.
+
+### P3: the pin refusal is identical in both runtimes
+
+Rust checked the pin before the separator and selector, and printed the pin
+with serde's `Display`; JS checked it last and used `JSON.stringify`. Rust now
+parses `sep` and `sel` first. Both runtimes name the JSON type, not the value
+(`` `trail` pin must be a boolean, got a number ``). A value display cannot be
+shared: `JSON.parse` has already lost the spelling of `1.0`, `-0.0` and
+`[1.0]`, and the two displays order object keys differently.
+
+Sol's seven cases are in both suites, written as JSON text so the numbers
+reach the loader unparsed. Rust drives `serde_json::from_str::<Package>`, the
+call `Package::load` makes, and strips serde's ` at line L column C` suffix the
+way the review stripped the CLI's path prefix. JS drives `format`. Against
+HEAD's production code, Rust failed six of the seven and JS four: the two
+ordering cases already matched in JS, and `null` printed `got null` in both.
+That row is coverage, not a regression test.
+
+Grok's Rust loop did not compile (`expect_err` needs `Package: Debug`); fixed
+with `.err().expect(...)`. Two unreachable arms dropped from the JS helper.
+
+`./test.sh` also failed on Sol's commit: the review named the gitignored
+web data link as a backticked path, which `test_repo_layout` rejects. Reworded.
+
+### P2: the explicit `?` was never a limit
+
+Sol is right. Both re-approvals said linearity forbids deleting the explicit
+`?`. `drop` deletes declared punctuation, `?` is declared, and the manifest's
+`optional_tokens` already permits its removal. My earlier account and
+FINDINGS 3's build note repeated the claim.
+
+Fixed in `packages/yaml.json`. A new def, `implicit_key`, picks its first
+branch when the pair has `:` and its key is one plain scalar whose leaf has no
+line break. `block_mapping_pair` then drops `?` and emits `:` directly.
+Otherwise it behaves as before. Implicit pairs take the same path as before,
+because `drop` does nothing when there is no `?`.
+
+Probed in both runtimes at 80 and 40, with gate 3 run on each output:
+
+| input | output | gate 3 |
+| --- | --- | --- |
+| `? explicit\n: value` | `explicit: value` | ok |
+| `- ? k\n  : v` | `- k: v` | ok |
+| `? &x k\n: v` | `&x k: v` | ok |
+| `? k\n:` | `k:` | ok |
+| `? k\n: - a\n  - b` | `k:\n  - a\n  - b` | ok |
+| `? explicit # c\n: value` | `explicit: # c\n  value` (idempotent) | ok |
+| `? explicit\n# c\n: value` | `explicit:\n  # c\n  value` | ok |
+| `? a\n  b\n: value` (multi-line key) | unchanged, `?` kept | ok |
+| `? "q"\n: value` (quoted key) | unchanged, `?` kept | ok |
+| `? # c\n  explicit\n: value` | **refused**: comment on the dropped `?` | — |
+
+The last row is the cost. Comments attach in the runtime and no predicate can
+see them, so the rule cannot avoid a `?` that carries one. Before the fix that
+input formatted; now `drop`'s comment guard refuses it. Ruby's `;` drop accepts
+the same trade. Quoted keys keep their `?`. Prettier drops it there too, so that is
+a remaining divergence, left out to keep the change to plain scalars, the
+only key the corpus holds.
+
+Two base bugs turned up and are unchanged: `? k` with no `:` is refused, and a
+block-sequence key (`? - a\n  - b\n: v`) loses its indentation and fails gate 3
+(not checked against the corpus, which has neither).
+
+Scores: 270/394, unchanged. `normalisation.yaml` still has the two entry 9
+comment hunks at both widths, so its rows were re-approved at the new hash
+`b9dcced0…`, with a reason that cites only entry 9. YAML 14/32, TOML 25/30,
+Rust 25/36. YAML package 854 → 933 B. Corrected in FINDINGS 3 and 4,
+`harness/languages/yaml.toml`, `corpus/reports/yaml/report.md`, and the two
+lines above.
+
+### End suite (review fixes)
+
+`./test.sh` exits 0: Rust 148, JS 120, Python 298, same counts as before. The
+new cases extend the existing trail-pin tests rather than adding tests. Clippy
+with `-D warnings` is clean. `./harness/score.py .`: gates 0–3 423/423, stale
+0, unreviewed 0.

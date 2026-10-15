@@ -32,6 +32,22 @@
         ["$", 1],
         ["tok", ["$", 2]]
       ]
+    ],
+    "implicit_key": [
+      "when",
+      ["count", "t::", 1],
+      [
+        "when",
+        ["child-count", "f:key", "t:plain_scalar", 1],
+        [
+          "when",
+          ["multiline", ["f:key", "t:plain_scalar", "named"]],
+          ["$", 1],
+          ["$", 0]
+        ],
+        ["$", 1]
+      ],
+      ["$", 1]
     ]
   },
 
@@ -87,13 +103,23 @@
 
     "block_mapping_pair": [
       "seq",
-      ["opt", "t:?", ["seq", ["tok", "?"], ["sp"]]],
+      [
+        "use",
+        "implicit_key",
+        ["drop", "?"],
+        ["opt", "t:?", ["seq", ["tok", "?"], ["sp"]]]
+      ],
       ["child", "f:key"],
       [
-        "when",
-        ["count", "t:?", 1],
-        ["seq", ["hard"], ["tok", ":"]],
-        ["tok", ":"]
+        "use",
+        "implicit_key",
+        ["tok", ":"],
+        [
+          "when",
+          ["count", "t:?", 1],
+          ["seq", ["hard"], ["tok", ":"]],
+          ["tok", ":"]
+        ]
       ],
       [
         "opt",

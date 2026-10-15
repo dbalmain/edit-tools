@@ -543,9 +543,15 @@ Unpinning Kotlin's `paren_list` collapses the source-broken list ktfmt keeps;
 After retiring the reviews that now match: TOML 25/30 (`arrays.toml` at both
 widths), YAML 14/32 (`flow_sequence.yaml` at both widths), Rust 25/36
 (`generics.rs@100`). `yaml/normalisation.yaml` at both widths still diverges.
-The comma hunk is gone. What remains is entry 4, the explicit `?`, and entry
-9, the two comments indented with the preceding list item, so those reviews
-were re-approved rather than retired.
+The comma hunk is gone. What remains is entry 9, the two comments indented
+with the preceding list item, so those reviews were re-approved rather than
+retired. They were first re-approved as also showing entry 4, on the claim
+that linearity forbids deleting the explicit `?`. That was false: `drop`
+deletes it, and `optional_tokens` permits it. Sol's review caught it. The YAML
+package now drops `?` when `:` is present and the key is a single-line plain
+scalar, so `? explicit` / `: value` prints prettier's `explicit: value`. Score
+unchanged, because the comment hunks remain. A comment on the `?` itself now
+refuses, through `drop`'s comment guard, where it used to format.
 
 ## 4. The reference rewrites the source, so the corpus cannot contain the case
 
@@ -583,6 +589,8 @@ the corpus loses:
   - block-scalar indentation reduced to the canonical parent-relative indent
   - block-scalar indicator order canonicalised: `|-2` → `|2-`
   - explicit mapping keys made implicit: `? key\n: value` → `key: value`
+    (expressible since `drop`; the package matches it for a single-line
+    plain key, entry 3)
   - terminal block-scalar whitespace and chomping layout normalised
 
   It does **not** respell numbers, booleans, nulls, tags, anchors, ordinary

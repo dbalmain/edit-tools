@@ -48,10 +48,10 @@ injection_aliases = ["yaml", "yml"]
 #   - block-scalar indicator order (`|-2` -> `|2-`)
 # The corpus therefore omits non-canonical quote spellings and writes block
 # scalars at prettier's indentation with canonical indicator order and
-# already-canonical chomping layout. It retains one explicit `?` key even
-# though prettier removes that anonymous token: that is an intentionally
-# measured, unwinnable package divergence, not an omission. prettier 3.9.6
-# preserves `---` and `...` markers.
+# already-canonical chomping layout. It retains one explicit `?` key, which
+# prettier removes: the package now matches it with `drop` when the key is a
+# single-line plain scalar, so the probe measures that rewrite rather than
+# omitting it. prettier 3.9.6 preserves `---` and `...` markers.
 reference = "npx --yes prettier@3.9.6 --parser yaml --no-config --print-width {width}"
 reference_version = "3.9.6"
 reference_width = "flag"
