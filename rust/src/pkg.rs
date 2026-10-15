@@ -883,20 +883,22 @@ impl TryFrom<Value> for Expr {
                         parts.len()
                     ));
                 }
+                // Separator and selector first. A bad pin must not hide
+                // their diagnostics: both runtimes share those strings.
                 // Absent is the pin. An older runtime rejects the third
                 // operand by arity, so a package that opts out cannot be
                 // misread as today's behaviour.
+                let sep = literal(&parts[0])?;
+                let sel = selector(&parts[1])?;
                 let pin = if parts.len() == 3 {
                     match &parts[2] {
                         Value::Bool(pin) => *pin,
-                        other => {
-                            return Err(format!("`trail` pin must be a boolean, got {other}"));
-                        }
+                        other => return Err(trail_pin_refusal(other)),
                     }
                 } else {
                     true
                 };
-                Ok(Expr::Trail(literal(&parts[0])?, selector(&parts[1])?, pin))
+                Ok(Expr::Trail(sep, sel, pin))
             }
             "blank" => {
                 if parts.is_empty() || parts.len() > 3 {
@@ -968,6 +970,21 @@ fn literal(value: &Value) -> Result<String, String> {
         .as_str()
         .map(str::to_owned)
         .ok_or_else(|| format!("expected a string, got {value}"))
+}
+
+/// The pin's refusal names the JSON type. Embedding the value cannot be
+/// shared: `JSON.parse` drops the spelling of `1.0`, `-0.0` and `[1.0]`,
+/// and the two value displays disagree on object key order.
+fn trail_pin_refusal(value: &Value) -> String {
+    let kind = match value {
+        Value::Null => "null",
+        Value::Bool(_) => "a boolean",
+        Value::Number(_) => "a number",
+        Value::String(_) => "a string",
+        Value::Array(_) => "an array",
+        Value::Object(_) => "an object",
+    };
+    format!("`trail` pin must be a boolean, got {kind}")
 }
 
 fn node_types(value: &Value) -> Result<Vec<String>, String> {
@@ -1394,7 +1411,7 @@ mod tests {
             json!({ "list": ["trail", ",", "named", "flat"] }),
         );
         assert!(
-            err.contains("`trail` pin must be a boolean, got \"flat\""),
+            err.contains("`trail` pin must be a boolean, got a string"),
             "{err}"
         );
         let err = refusal(json!({}), json!({ "list": ["trail", ","] }));
@@ -1402,6 +1419,52 @@ mod tests {
             err.contains("`trail` takes 2 or 3 operands, got 1"),
             "{err}"
         );
+
+        // The JSON text is the case, not a re-serialised value: `1.0` and
+        // `-0.0` would not survive a round trip through a JS number.
+        let cases = [
+            (
+                r#"["trail",42,"named","flat"]"#,
+                "expected a string, got 42",
+            ),
+            (
+                r#"["trail",",","bad-selector","flat"]"#,
+                "unknown selector `bad-selector`",
+            ),
+            (
+                r#"["trail",",","named",{"b":1,"a":2}]"#,
+                "`trail` pin must be a boolean, got an object",
+            ),
+            (
+                r#"["trail",",","named",1.0]"#,
+                "`trail` pin must be a boolean, got a number",
+            ),
+            (
+                r#"["trail",",","named",-0.0]"#,
+                "`trail` pin must be a boolean, got a number",
+            ),
+            (
+                r#"["trail",",","named",[1.0]]"#,
+                "`trail` pin must be a boolean, got an array",
+            ),
+            (
+                r#"["trail",",","named",null]"#,
+                "`trail` pin must be a boolean, got null",
+            ),
+        ];
+        for (expr, expected) in cases {
+            let raw = format!(
+                r#"{{"format":"et-doc-rules/1","indent":2,"tokens":[","],"rules":{{"list":{expr}}}}}"#
+            );
+            // `Package::load` parses the same way; serde_json adds the
+            // position, as the CLI adds the path, around the shared body.
+            let err = serde_json::from_str::<Package>(&raw)
+                .err()
+                .expect("package must be refused")
+                .to_string();
+            let body = err.rsplit_once(" at line ").map_or(&*err, |(body, _)| body);
+            assert_eq!(body, expected, "{expr}");
+        }
     }
 
     #[test]

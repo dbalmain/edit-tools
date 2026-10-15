@@ -905,13 +905,36 @@ test("trail pin defaults to true and refuses anything else", () => {
   const bad = toy({ list: ["trail", ",", "named", "flat"] });
   assert.throws(
     () => run(bad, list(["a"], false), 80),
-    (e) => e instanceof Refusal && e.message === '`trail` pin must be a boolean, got "flat"',
+    (e) => e instanceof Refusal && e.message === "`trail` pin must be a boolean, got a string",
   );
   const short = toy({ list: ["trail", ","] });
   assert.throws(
     () => run(short, list(["a"], false), 80),
     (e) => e instanceof Refusal && e.message === "`trail` takes 2 or 3 operands, got 1",
   );
+
+  // The JSON text is the case. Re-stringifying a JS number would turn
+  // 1.0 and -0.0 into 1 and 0 before the loader saw them.
+  const cases = [
+    ['["trail",42,"named","flat"]', "expected a string, got 42"],
+    ['["trail",",","bad-selector","flat"]', "unknown selector `bad-selector`"],
+    ['["trail",",","named",{"b":1,"a":2}]', "`trail` pin must be a boolean, got an object"],
+    ['["trail",",","named",1.0]', "`trail` pin must be a boolean, got a number"],
+    ['["trail",",","named",-0.0]', "`trail` pin must be a boolean, got a number"],
+    ['["trail",",","named",[1.0]]', "`trail` pin must be a boolean, got an array"],
+    ['["trail",",","named",null]', "`trail` pin must be a boolean, got null"],
+  ];
+  const tree = { language: "toy", source: "", root: { type: "list", start: 0, end: 0 } };
+  for (const [expr, expected] of cases) {
+    const pkg = JSON.parse(
+      `{"format":"et-doc-rules/1","indent":2,"tokens":[","],"rules":{"list":${expr}}}`,
+    );
+    assert.throws(
+      () => format(tree, new Map([["toy", pkg]]), 80),
+      (e) => e instanceof Refusal && e.message === expected,
+      expr,
+    );
+  }
 });
 
 test("srcbreak stays expanded when the source broke but still obeys width", () => {

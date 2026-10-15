@@ -199,6 +199,19 @@ function literal(value) {
   }
 }
 
+// The pin's refusal names the JSON type. Embedding the value cannot be
+// shared: JSON.parse drops the spelling of 1.0, -0.0 and [1.0], and the
+// two value displays disagree on object key order.
+function trailPinRefusal(value) {
+  let kind;
+  if (value === null) kind = "null";
+  else if (Array.isArray(value)) kind = "an array";
+  else if (typeof value === "number") kind = "a number";
+  else if (typeof value === "string") kind = "a string";
+  else kind = "an object";
+  return new Refusal(`\`trail\` pin must be a boolean, got ${kind}`);
+}
+
 function count(value) {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new Refusal(`expected a non-negative integer, got ${JSON.stringify(value)}`);
@@ -326,7 +339,7 @@ function validateExpr(value) {
       literal(rest[0]);
       parseSelector(rest[1]);
       if (rest.length === 3 && typeof rest[2] !== "boolean") {
-        throw new Refusal(`\`trail\` pin must be a boolean, got ${JSON.stringify(rest[2])}`);
+        throw trailPinRefusal(rest[2]);
       }
       return;
     }
