@@ -257,7 +257,14 @@ not layout in the Wadler sense and a package that does not align uses neither.
 
 `["group", 0.18, e…]` takes an optional leading fraction: the group must fit
 within that fraction of the width, not the whole of it. rustfmt's nine widths are
-what forced it.
+what forced it. `["group", "ignore-suffix", e…]` is the other leading operand
+(FINDINGS 6). `fits` then skips `Suffix` nodes while measuring that group, so a
+trailing comment can overflow the line. The fraction and the mode compose in
+either order, at most one of each. A `BreakParent` inside the group still pins
+it. The mode is an operand, which an older runtime already refuses, so a
+package that uses it stays on its current format. `paren` and `autoparen`
+build their own groups and do not take the mode; a construct that should
+ignore a suffix names `ignore-suffix` on a `group` the package writes.
 
 ### Choice
 

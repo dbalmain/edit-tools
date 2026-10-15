@@ -186,3 +186,42 @@ JavaScript's value checks now follow Rust's `TryFrom` order for this field: over
 - scorer: 264/394. Rust 23/36 (14/18 at 100, 9/18 at 60), accepted 12, overflow 47, unreviewed 1 (`macros.rs@60`). JavaScript 15/28, TypeScript 15/32, Python 20/24. Stale 0 in every language. The drop from 265/394 and Rust 24/36 is that one file: verbatim keeps the source `vec!` line, and rustfmt breaks it and writes a trailing comma the source does not have.
 
 Runtime gzip, `len(gzip.compress(..., 9))` on `runtime-js/bundle.js`: raw 75,230, gzip **21,060 B**. From the pre-change 20,506 that is **+554 B**. Round 1 was 21,017; this round is +43 B even though the raw file shrank by 14 (the value renderer came out, the order comment went in). Rust package gzip 2,567 B (baseline 2,564; round 1 was 2,597). JavaScript package gzip unchanged at 2,634 B. Python package gzip unchanged at 1,999 B.
+
+## Merge with main
+
+`main` at 9bc70fd (FINDINGS 6, per-construct `["group", "ignore-suffix", …]`, LEDGER row 28) merged into `wt/trail-min` at eb2db41. Grok started the merge and ran out of balance with the three conflicted files resolved in the tree but unstaged; each resolution was read against both sides before it was kept.
+
+### Conflicts
+
+- `rust/src/pkg.rs`. Main dropped format 4 (it existed only for the removed `ignore_suffix` header) and set `MAX_FORMAT_VERSION` to 3; this branch uses format 4 for `trail_min`. Kept 4 with `allows_trail_min`, the `trail_min` field and its gate, and took main's `Expr::Group(Option<f64>, bool, Vec<Expr>)` with its mode parser and tests. `refuses_an_unknown_package_format` takes this branch's four-format message and no longer lists `et-doc-rules/4` as unknown.
+- `runtime-js/bundle.js`. Same shape: `MAX_FORMAT_VERSION = 4`, `allowsTrailMin`, `assertHeaderVersions`, `trailMinField` and the `trail` guard from this branch; main's `ignore-suffix` group mode merged without conflict.
+- `runtime-js/bundle.test.js` (auto-merged, then edited). Main's test listed `et-doc-rules/4` as an unknown format; removed from that list, since 4 is `trail_min` here. `UNKNOWN_FORMAT_EXPECTED` is the four-format message.
+- `harness/reviews/formatter/rust.jsonl`. This branch's side, minus `normalize.rs@60`, which main retired because `ignore-suffix` brings it into agreement. Main had re-hashed `closures.rs@100/@60`, `kitchen.rs@60` and `widths.rs@60` for its own output and still held `patterns.rs@60` and `structs.rs@60`; the merged output matches this branch's hashes for the first four (0 stale), and the last two agree under `trail_min`. `macros.rs@60` keeps its step-1 review. No record had to be re-recorded.
+- `docs/onboarding/LEDGER.md`. Main took row 28, so this branch's row became 29. Each keeps its own gzip figure (+279 B and +554 B); row 29 adds the merged figure: runtime 21,322 B, Rust package 2,587 B.
+- `docs/onboarding/FINDINGS.md` merged cleanly. Entry 21 gains one sentence: merged with entry 6, Rust is 24/36.
+
+### Scores after the merge
+
+`./harness/score.py .`: **270/394** agreement, 124 accepted, 0 stale, 0 unreviewed, 0 package bug.
+
+| Language   | main 9bc70fd | `wt/trail-min` eb2db41 | merged |
+| ---------- | ------------ | ---------------------- | ------ |
+| Rust       | 23/36        | 23/36                  | 24/36 (14/18 @100, 10/18 @60) |
+| JavaScript | 15/28        | 15/28                  | 15/28  |
+| TypeScript | 15/32        | 15/32                  | 15/32  |
+| Python     | 20/24        | 20/24                  | 20/24  |
+| YAML       | 14/32        | 12/32                  | 14/32  |
+| Ruby       | 17/28        | 14/28                  | 17/28  |
+| total      | 269/394      | 264/394                | 270/394 |
+
+It adds up: the merge base is 263. Main adds 6 (YAML +2, Ruby +3, Rust +1 for `normalize.rs@60`); this branch adds 1 (Rust: `patterns.rs@60` and `structs.rs@60` in, `macros.rs@60` out). 263 + 6 + 1 = 270.
+
+### Suite
+
+`./test.sh` exit 0, clippy `-D warnings` inside it clean. cargo: `align_pass` 8, `bench_format` 151, `docfmt` 151, `hl-rust` 22, `ts_check_trees` 28. node: `bundle.test.js` 120/0, highlight 11/0, host 19/0. python: 298 OK. Main's `ignore-suffix` tests (`group_ignore_suffix_composes_with_the_fraction_in_either_order`, `group_refuses_an_unknown_mode`, `ignoring_a_suffix_does_not_unpin_a_break_parent_inside_the_group`, the JS `group ignore-suffix …` test) and this branch's `trail_min` tests are all present and pass in both runtimes.
+
+### Unsettled
+
+- `cargo fmt --check` reports diffs in `rust/src/align.rs` and `rust/src/ts/doc.rs`. Both files are byte-identical to main; this merge did not cause it and did not fix it.
+- `corpus/reports/rust/score.json` and `report.md` are this branch's copies; main's fits-suffix did not regenerate them, and neither did this merge.
+- Row 28's status column on main still reads "not merged (`wt/fits-suffix`)", although it is on main. Left as main wrote it.

@@ -34,7 +34,7 @@
     "bracketed": [
       "when", ["count", "named", 0],
       ["seq", ["tok", ["$", 0]], ["tok", ["$", 1]]],
-      ["group",
+      ["group", "ignore-suffix",
         ["tok", ["$", 0]],
         ["indent", ["soft"], ["each", "named", ["seq", ["tok", ","], ["line"]]]],
         ["soft"],
@@ -50,7 +50,7 @@
     "braced": [
       "when", ["count", "named", 0],
       ["seq", ["tok", "{"], ["tok", "}"]],
-      ["group",
+      ["group", "ignore-suffix",
         ["tok", "{"],
         ["indent", ["line"], ["each", "named", ["seq", ["tok", ","], ["line"]]]],
         ["line"],
@@ -67,8 +67,8 @@
     "assignment": [
       "when",
       ["all", "f:right", ["hash", "array", "symbol_array", "string_array", "heredoc_beginning"]],
-      ["group", ["child", "f:left"], ["sp"], ["tok", "="], ["sp"], ["child", "f:right"]],
-      ["group", ["child", "f:left"], ["sp"], ["tok", "="],
+      ["group", "ignore-suffix", ["child", "f:left"], ["sp"], ["tok", "="], ["sp"], ["child", "f:right"]],
+      ["group", "ignore-suffix", ["child", "f:left"], ["sp"], ["tok", "="],
         ["indent", ["line"], ["child", "f:right"]]]
     ],
     "operator_assignment": [
@@ -81,7 +81,7 @@
       ["all", "f:right", ["hash", "array", "symbol_array", "string_array"]],
       ["seq", ["child", "f:left"], ["sp"], ["child", "f:operator"], ["sp"],
         ["child", "f:right"]],
-      ["group",
+      ["group", "ignore-suffix",
         ["indent",
           ["flatten", "binary", ["seq", ["sp"], ["child", "f:operator"], ["line"]]]]]
     ],
