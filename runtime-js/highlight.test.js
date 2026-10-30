@@ -284,6 +284,33 @@ test("a bare arrow parameter is not a body reference", () => {
   }
 });
 
+test("a destructured method parameter is a parameter, not a pattern binding", () => {
+  // corpus/trees cannot hold this: the format package has no rule for
+  // destructured_parameter, so both widths refuse.
+  const rawPackage = JSON.parse(
+    fs.readFileSync(path.join(root, "packages", "ruby.highlight.json"), "utf8"),
+  );
+  const tree = JSON.parse(
+    fs.readFileSync(
+      path.join(__dirname, "fixtures", "ruby-destructured-parameter.tree.json"),
+      "utf8",
+    ),
+  );
+  const spans = assertIdentity(tree, { ruby: rawPackage });
+  const params = byteOffset(tree.source, "(a, *rest)");
+  assert.equal(spanScope(spans, params + 1, params + 2), "parameter");
+  assert.equal(spanScope(spans, params + 5, params + 9), "parameter");
+  const restBody = byteOffset(tree.source, "rest", params + 9);
+  assert.equal(spanScope(spans, restBody, restBody + 4), "variable");
+  const nested = byteOffset(tree.source, "((a, b), c)");
+  assert.equal(spanScope(spans, nested + 2, nested + 3), "parameter");
+  assert.equal(spanScope(spans, nested + 5, nested + 6), "parameter");
+  assert.equal(spanScope(spans, nested + 9, nested + 10), "parameter");
+  const body = byteOffset(tree.source, "\n  a\n");
+  assert.equal(spanScope(spans, body + 3, body + 4), "variable");
+  assertPartition(tree, loadPackage(rawPackage), spans);
+});
+
 test("SQL literals split on the first source byte", () => {
   const sqlPackage = JSON.parse(
     fs.readFileSync(path.join(root, "packages", "sql.highlight.json"), "utf8"),

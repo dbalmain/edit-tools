@@ -3,6 +3,7 @@
   "grammar": { "name": "tree-sitter-ruby" },
   "notes": [
     "An identifier under array_pattern or as_pattern, and a splat name under array_pattern or find_pattern, is a local binding. Method splats stay parameter: their parent is splat_parameter with no pattern ancestor.",
+    "A bare name in method-parameter destructuring is destructured_parameter, not array_pattern. def f((a, *rest)) paints both parameter. in [a, *rest] stays variable.",
     "in { name: } binds name, but the grammar stores that shorthand as hash_key_symbol, the same node as the key in age: Integer => years. Both stay property."
   ],
   "scopes": [
@@ -136,6 +137,11 @@
     },
     {
       "parent": "method_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "destructured_parameter",
       "type": "identifier",
       "scope": "parameter"
     },
