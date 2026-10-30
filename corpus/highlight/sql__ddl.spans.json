@@ -85,6 +85,11 @@
     "scope": "punctuation"
   },
   {
+    "start": 89,
+    "end": 91,
+    "scope": "number"
+  },
+  {
     "start": 91,
     "end": 92,
     "scope": "punctuation"
@@ -188,6 +193,11 @@
     "start": 217,
     "end": 219,
     "scope": "operator"
+  },
+  {
+    "start": 220,
+    "end": 221,
+    "scope": "number"
   },
   {
     "start": 221,

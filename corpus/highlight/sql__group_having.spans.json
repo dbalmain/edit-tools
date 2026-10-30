@@ -105,6 +105,11 @@
     "scope": "operator"
   },
   {
+    "start": 100,
+    "end": 106,
+    "scope": "string"
+  },
+  {
     "start": 107,
     "end": 112,
     "scope": "keyword"
@@ -150,6 +155,11 @@
     "scope": "operator"
   },
   {
+    "start": 147,
+    "end": 148,
+    "scope": "number"
+  },
+  {
     "start": 151,
     "end": 154,
     "scope": "operator"
@@ -178,6 +188,11 @@
     "start": 172,
     "end": 174,
     "scope": "operator"
+  },
+  {
+    "start": 175,
+    "end": 180,
+    "scope": "number"
   },
   {
     "start": 180,

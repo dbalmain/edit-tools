@@ -80,6 +80,7 @@ function loadPackage(raw) {
         rule[key] = source[key];
       }
     }
+    if (source.first !== undefined) rule.first = firstBytes(source.first, index);
     return rule;
   });
 
@@ -93,6 +94,25 @@ function loadPackage(raw) {
   return { scopes, leaf, background, context };
 }
 
+// `value` is the set, one ASCII character per allowed byte. Empty and
+// non-ASCII are the whole bound: there is no prefix or pattern to check.
+function firstBytes(value, index) {
+  if (typeof value !== "string") {
+    throw new Refusal(`context row ${index}: \`first\` must be a string of ASCII bytes`);
+  }
+  if (value.length === 0) {
+    throw new Refusal(`context row ${index}: \`first\` must be a non-empty set of ASCII bytes`);
+  }
+  const bytes = [];
+  for (const char of value) {
+    if (char.length !== 1 || char.charCodeAt(0) > 127) {
+      throw new Refusal(`context row ${index}: \`first\` must contain only ASCII bytes`);
+    }
+    bytes.push(char.charCodeAt(0));
+  }
+  return bytes;
+}
+
 const EMPTY = {
   leaf: Object.create(null),
   background: Object.create(null),
@@ -101,6 +121,8 @@ const EMPTY = {
 
 function highlight(tree, packages) {
   const spans = [];
+  const bytes =
+    typeof tree.source === "string" ? new TextEncoder().encode(tree.source) : new Uint8Array();
 
   const emit = (start, end, scope) => {
     if (start < end) spans.push({ start, end, scope });
@@ -111,7 +133,13 @@ function highlight(tree, packages) {
     if (rule.field !== undefined && rule.field !== node.field) return false;
     if (rule.parent_field !== undefined && rule.parent_field !== parent?.field) return false;
     if (rule.type !== undefined && rule.type !== node.type) return false;
-    return rule.ancestor === undefined || ancestors.some((item) => item.type === rule.ancestor);
+    if (rule.ancestor !== undefined && !ancestors.some((item) => item.type === rule.ancestor)) {
+      return false;
+    }
+    if (rule.first === undefined) return true;
+    // An empty leaf has no first byte. The byte at `start` belongs to whatever follows.
+    if (node.start >= node.end || node.start >= bytes.length) return false;
+    return rule.first.includes(bytes[node.start]);
   };
 
   const visit = (node, parent, inheritedPackage, inheritedAncestors) => {

@@ -60,14 +60,29 @@
     "scope": "punctuation"
   },
   {
+    "start": 62,
+    "end": 64,
+    "scope": "number"
+  },
+  {
     "start": 64,
     "end": 65,
     "scope": "punctuation"
   },
   {
+    "start": 66,
+    "end": 72,
+    "scope": "string"
+  },
+  {
     "start": 72,
     "end": 73,
     "scope": "punctuation"
+  },
+  {
+    "start": 74,
+    "end": 78,
+    "scope": "number"
   },
   {
     "start": 78,
@@ -80,14 +95,29 @@
     "scope": "punctuation"
   },
   {
+    "start": 82,
+    "end": 84,
+    "scope": "number"
+  },
+  {
     "start": 84,
     "end": 85,
     "scope": "punctuation"
   },
   {
+    "start": 86,
+    "end": 92,
+    "scope": "string"
+  },
+  {
     "start": 92,
     "end": 93,
     "scope": "punctuation"
+  },
+  {
+    "start": 94,
+    "end": 95,
+    "scope": "number"
   },
   {
     "start": 95,
@@ -160,9 +190,19 @@
     "scope": "punctuation"
   },
   {
+    "start": 164,
+    "end": 170,
+    "scope": "string"
+  },
+  {
     "start": 170,
     "end": 171,
     "scope": "punctuation"
+  },
+  {
+    "start": 172,
+    "end": 173,
+    "scope": "number"
   },
   {
     "start": 174,
@@ -188,6 +228,11 @@
     "start": 202,
     "end": 203,
     "scope": "operator"
+  },
+  {
+    "start": 204,
+    "end": 210,
+    "scope": "string"
   },
   {
     "start": 210,

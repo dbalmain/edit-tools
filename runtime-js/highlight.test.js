@@ -130,6 +130,134 @@ test("package loading expands sugar and refuses invalid scope vocabularies", () 
   );
 });
 
+test("a first-byte set loads as ASCII bytes and refuses anything else", () => {
+  const loaded = loadPackage({
+    format: "et-highlight/1",
+    scopes: ["string", "number"],
+    context: [
+      { type: "literal", first: "'", scope: "string" },
+      { type: "literal", first: "0123456789.", scope: "number" },
+    ],
+  });
+  assert.deepEqual(loaded.context[0].first, ["'".charCodeAt(0)]);
+  assert.deepEqual(
+    loaded.context[1].first,
+    [..."0123456789."].map((char) => char.charCodeAt(0)),
+  );
+  assert.throws(
+    () => loadPackage({
+      format: "et-highlight/1",
+      scopes: ["string"],
+      context: [{ type: "literal", first: "", scope: "string" }],
+    }),
+    /context row 0: `first` must be a non-empty set of ASCII bytes/,
+  );
+  assert.throws(
+    () => loadPackage({
+      format: "et-highlight/1",
+      scopes: ["string", "number"],
+      context: [
+        { type: "literal", first: "'", scope: "string" },
+        { type: "literal", first: "é", scope: "number" },
+      ],
+    }),
+    /context row 1: `first` must contain only ASCII bytes/,
+  );
+  assert.throws(
+    () => loadPackage({
+      format: "et-highlight/1",
+      scopes: ["string"],
+      context: [{ type: "literal", first: "aéb", scope: "string" }],
+    }),
+    /context row 0: `first` must contain only ASCII bytes/,
+  );
+  for (const first of [["'"], 39]) {
+    assert.throws(
+      () => loadPackage({
+        format: "et-highlight/1",
+        scopes: ["string"],
+        context: [{ type: "literal", first, scope: "string" }],
+      }),
+      /context row 0: `first` must be a string of ASCII bytes/,
+      `${JSON.stringify(first)}`,
+    );
+  }
+});
+
+test("a first-byte row and a plain row compete by listed order", () => {
+  // é is two UTF-8 bytes, so the '1' leaf starts at byte 2. A UTF-16 index would miss it.
+  const source = "é1'x";
+  assert.equal(Buffer.byteLength(source), 5);
+  const leaves = [
+    { type: "tok", start: 0, end: 2 },
+    { type: "tok", start: 2, end: 3 },
+    { type: "tok", start: 3, end: 4 },
+    { type: "tok", start: 4, end: 5 },
+  ];
+  const tree = {
+    language: "toy",
+    source,
+    root: { type: "file", start: 0, end: 5, children: leaves },
+  };
+  const specificFirst = {
+    format: "et-highlight/1",
+    scopes: ["string", "number", "variable", "error"],
+    context: [
+      { type: "tok", first: "'", scope: "string" },
+      { type: "tok", first: "1", scope: "number" },
+      { type: "tok", scope: "variable" },
+    ],
+  };
+  assert.deepEqual(assertIdentity(tree, { toy: specificFirst }), [
+    { start: 0, end: 2, scope: "variable" },
+    { start: 2, end: 3, scope: "number" },
+    { start: 3, end: 4, scope: "string" },
+    { start: 4, end: 5, scope: "variable" },
+  ]);
+
+  // The plain row is listed first, so it wins on the quote too. `first` is not more specific.
+  const plainFirst = {
+    format: "et-highlight/1",
+    scopes: ["string", "variable", "error"],
+    context: [
+      { type: "tok", scope: "variable" },
+      { type: "tok", first: "'", scope: "string" },
+    ],
+  };
+  const quoteTree = {
+    language: "toy",
+    source,
+    root: {
+      type: "file",
+      start: 0,
+      end: 5,
+      children: [leaves[0], leaves[2]],
+    },
+  };
+  assert.deepEqual(assertIdentity(quoteTree, { toy: plainFirst }), [
+    { start: 0, end: 2, scope: "variable" },
+    { start: 3, end: 4, scope: "variable" },
+  ]);
+});
+
+test("SQL literals split on the first source byte", () => {
+  const sqlPackage = JSON.parse(
+    fs.readFileSync(path.join(root, "packages", "sql.highlight.json"), "utf8"),
+  );
+  const tree = readTree("sql__literals.tree.json");
+  const spans = assertIdentity(tree, { sql: sqlPackage });
+  assert.equal(spanScope(spans, 80, 82), "property");
+  assert.equal(spanScope(spans, 86, 96), "string");
+  assert.equal(spanScope(spans, 142, 149), "variable");
+  assert.equal(spanScope(spans, 248, 249), "number");
+  assert.equal(spanScope(spans, 287, 291), "constant");
+  assert.equal(spanScope(spans, 345, 348), "number");
+  assert.equal(spanScope(spans, 377, 379), "number");
+  assert.equal(spanScope(spans, 395, 398), "number");
+  assert.equal(spanScope(spans, 458, 462), "string");
+  assertPartition(tree, loadPackage(sqlPackage), spans);
+});
+
 test("Rust and JS agree on compute and the Python chain falsification cases", () => {
   const calls = readTree("python__calls.tree.json");
   const callSpans = assertIdentity(calls);

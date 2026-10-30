@@ -85,6 +85,11 @@
     "scope": "operator"
   },
   {
+    "start": 104,
+    "end": 110,
+    "scope": "string"
+  },
+  {
     "start": 111,
     "end": 112,
     "scope": "punctuation"
@@ -160,6 +165,11 @@
     "scope": "operator"
   },
   {
+    "start": 198,
+    "end": 204,
+    "scope": "string"
+  },
+  {
     "start": 207,
     "end": 208,
     "scope": "punctuation"
@@ -183,6 +193,11 @@
     "start": 228,
     "end": 234,
     "scope": "keyword"
+  },
+  {
+    "start": 235,
+    "end": 236,
+    "scope": "number"
   },
   {
     "start": 241,

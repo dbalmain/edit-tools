@@ -300,6 +300,11 @@
     "scope": "operator"
   },
   {
+    "start": 289,
+    "end": 295,
+    "scope": "string"
+  },
+  {
     "start": 298,
     "end": 301,
     "scope": "operator"
@@ -323,6 +328,11 @@
     "start": 309,
     "end": 310,
     "scope": "operator"
+  },
+  {
+    "start": 311,
+    "end": 312,
+    "scope": "number"
   },
   {
     "start": 312,

@@ -45,6 +45,11 @@
     "scope": "operator"
   },
   {
+    "start": 47,
+    "end": 53,
+    "scope": "string"
+  },
+  {
     "start": 54,
     "end": 59,
     "scope": "keyword"
@@ -93,6 +98,11 @@
     "start": 105,
     "end": 106,
     "scope": "operator"
+  },
+  {
+    "start": 107,
+    "end": 113,
+    "scope": "string"
   },
   {
     "start": 114,

@@ -37,13 +37,28 @@ impl TryFrom<String> for PackageFormat {
 }
 
 #[derive(Debug, Deserialize)]
+struct RawContextRule {
+    parent: Option<String>,
+    field: Option<String>,
+    parent_field: Option<String>,
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    ancestor: Option<String>,
+    /// Set of allowed first source bytes, written as one ASCII character each.
+    /// Empty and non-ASCII are refused in [`parse_first`].
+    first: Option<String>,
+    scope: String,
+}
+
+#[derive(Debug)]
 pub struct ContextRule {
     pub parent: Option<String>,
     pub field: Option<String>,
     pub parent_field: Option<String>,
-    #[serde(rename = "type")]
     pub kind: Option<String>,
     pub ancestor: Option<String>,
+    /// ASCII bytes. `None` means the row does not look at the source.
+    pub first: Option<Vec<u8>>,
     pub scope: String,
 }
 
@@ -72,7 +87,7 @@ struct RawPackage {
     #[serde(default)]
     background: HashMap<String, String>,
     #[serde(default)]
-    context: Vec<ContextRule>,
+    context: Vec<RawContextRule>,
 }
 
 impl TryFrom<RawPackage> for Package {
@@ -102,13 +117,50 @@ impl TryFrom<RawPackage> for Package {
             }
         }
 
+        let mut context = Vec::with_capacity(raw.context.len());
+        for (index, rule) in raw.context.into_iter().enumerate() {
+            let first = match rule.first.as_deref() {
+                Some(raw) => Some(
+                    parse_first(raw).map_err(|error| format!("context row {index}: {error}"))?,
+                ),
+                None => None,
+            };
+            context.push(ContextRule {
+                parent: rule.parent,
+                field: rule.field,
+                parent_field: rule.parent_field,
+                kind: rule.kind,
+                ancestor: rule.ancestor,
+                first,
+                scope: rule.scope,
+            });
+        }
+
         Ok(Self {
             scopes: raw.scopes,
             leaf,
             background: raw.background,
-            context: raw.context,
+            context,
         })
     }
+}
+
+/// `raw` is the set, one ASCII character per allowed byte. A non-empty check
+/// is the whole bound: there is no length, prefix, or pattern to validate.
+fn parse_first(raw: &str) -> Result<Vec<u8>, String> {
+    if raw.is_empty() {
+        return Err("`first` must be a non-empty set of ASCII bytes".to_owned());
+    }
+    let mut bytes = Vec::with_capacity(raw.len());
+    for ch in raw.chars() {
+        if !ch.is_ascii() {
+            return Err("`first` must contain only ASCII bytes".to_owned());
+        }
+        let mut encoded = [0; 1];
+        ch.encode_utf8(&mut encoded);
+        bytes.push(encoded[0]);
+    }
+    Ok(bytes)
 }
 
 fn validate_scope_prefixes(scopes: &HashSet<String>) -> Result<(), String> {
@@ -159,6 +211,7 @@ mod tests {
         assert_eq!(package.context[0].parent_field.as_deref(), Some("key"));
         assert_eq!(package.context[0].kind.as_deref(), Some("string_content"));
         assert_eq!(package.context[0].ancestor, None);
+        assert_eq!(package.context[0].first, None);
         assert_eq!(package.context[1].kind.as_deref(), Some("\""));
         assert_eq!(package.context[1].scope, "property");
     }
@@ -257,5 +310,69 @@ mod tests {
             ),
             "{error}"
         );
+    }
+
+    #[test]
+    fn loads_a_first_byte_set_as_ascii_bytes() {
+        let package = load(serde_json::json!({
+            "format": FORMAT,
+            "scopes": ["string", "number"],
+            "context": [
+                { "type": "literal", "first": "'", "scope": "string" },
+                { "type": "literal", "first": "0123456789.", "scope": "number" }
+            ]
+        }))
+        .expect("package loads");
+        assert_eq!(package.context[0].first.as_deref(), Some(&[b'\''][..]));
+        assert_eq!(
+            package.context[1].first.as_deref(),
+            Some(&b"0123456789."[..])
+        );
+    }
+
+    #[test]
+    fn refuses_an_empty_or_non_ascii_first_byte_set() {
+        let cases = [
+            (
+                "",
+                "context row 0: `first` must be a non-empty set of ASCII bytes",
+            ),
+            ("é", "context row 1: `first` must contain only ASCII bytes"),
+            (
+                "aéb",
+                "context row 0: `first` must contain only ASCII bytes",
+            ),
+        ];
+        for (index, (first, needle)) in cases.iter().enumerate() {
+            let mut rows = vec![
+                serde_json::json!({ "type": "literal", "first": "'", "scope": "string" }),
+                serde_json::json!({ "type": "literal", "first": "1", "scope": "number" }),
+            ];
+            let row = if index == 1 { 1 } else { 0 };
+            rows[row]["first"] = serde_json::Value::String((*first).to_owned());
+            let error = load(serde_json::json!({
+                "format": FORMAT,
+                "scopes": ["string", "number"],
+                "context": rows
+            }))
+            .expect_err("bad first-byte set must be refused");
+            assert!(error.to_string().contains(needle), "{first:?}: {error}");
+        }
+    }
+
+    #[test]
+    fn refuses_a_first_byte_set_that_is_not_a_string() {
+        for first in [serde_json::json!(["'"]), serde_json::json!(39)] {
+            let error = load(serde_json::json!({
+                "format": FORMAT,
+                "scopes": ["string"],
+                "context": [{ "type": "literal", "first": first, "scope": "string" }]
+            }))
+            .expect_err("non-string first-byte set must be refused");
+            assert!(
+                error.to_string().contains("expected a string"),
+                "{first}: {error}"
+            );
+        }
     }
 }

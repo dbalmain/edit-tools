@@ -20,6 +20,11 @@
     "scope": "punctuation"
   },
   {
+    "start": 86,
+    "end": 96,
+    "scope": "string"
+  },
+  {
     "start": 97,
     "end": 99,
     "scope": "keyword"
@@ -63,6 +68,11 @@
     "start": 138,
     "end": 139,
     "scope": "punctuation"
+  },
+  {
+    "start": 142,
+    "end": 149,
+    "scope": "variable"
   },
   {
     "start": 150,
@@ -175,6 +185,11 @@
     "scope": "punctuation"
   },
   {
+    "start": 248,
+    "end": 249,
+    "scope": "number"
+  },
+  {
     "start": 249,
     "end": 250,
     "scope": "punctuation"
@@ -275,6 +290,11 @@
     "scope": "punctuation"
   },
   {
+    "start": 345,
+    "end": 348,
+    "scope": "number"
+  },
+  {
     "start": 349,
     "end": 351,
     "scope": "keyword"
@@ -288,6 +308,11 @@
     "start": 358,
     "end": 359,
     "scope": "punctuation"
+  },
+  {
+    "start": 362,
+    "end": 364,
+    "scope": "number"
   },
   {
     "start": 365,
@@ -305,6 +330,11 @@
     "scope": "punctuation"
   },
   {
+    "start": 377,
+    "end": 379,
+    "scope": "number"
+  },
+  {
     "start": 380,
     "end": 382,
     "scope": "keyword"
@@ -318,6 +348,11 @@
     "start": 391,
     "end": 392,
     "scope": "punctuation"
+  },
+  {
+    "start": 395,
+    "end": 398,
+    "scope": "number"
   },
   {
     "start": 399,
@@ -373,6 +408,11 @@
     "start": 453,
     "end": 457,
     "scope": "operator"
+  },
+  {
+    "start": 458,
+    "end": 462,
+    "scope": "string"
   },
   {
     "start": 465,

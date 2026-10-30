@@ -26,10 +26,19 @@ impl Span {
 
 pub type PackageMap = HashMap<String, Package>;
 
+struct Out<'a> {
+    source: &'a [u8],
+    spans: &'a mut Vec<Span>,
+}
+
 pub fn highlight(tree: &TreeDoc, packages: &PackageMap) -> Vec<Span> {
     let mut spans = Vec::new();
     let empty = Package::empty();
     let package = package_for(&tree.language, packages, &empty);
+    let mut out = Out {
+        source: tree.source.as_bytes(),
+        spans: &mut spans,
+    };
     walk(
         &tree.root,
         None,
@@ -37,7 +46,7 @@ pub fn highlight(tree: &TreeDoc, packages: &PackageMap) -> Vec<Span> {
         package,
         packages,
         &empty,
-        &mut spans,
+        &mut out,
     );
     spans.sort_by_key(|span| (span.start, span.end));
     merge_adjacent(spans)
@@ -54,7 +63,7 @@ fn walk<'a>(
     package: &Package,
     packages: &PackageMap,
     empty: &Package,
-    spans: &mut Vec<Span>,
+    out: &mut Out<'_>,
 ) {
     if let Some(language) = node.language.as_deref() {
         walk_current(
@@ -64,10 +73,10 @@ fn walk<'a>(
             package_for(language, packages, empty),
             packages,
             empty,
-            spans,
+            out,
         );
     } else {
-        walk_current(node, parent, ancestors, package, packages, empty, spans);
+        walk_current(node, parent, ancestors, package, packages, empty, out);
     }
 }
 
@@ -78,37 +87,29 @@ fn walk_current<'a>(
     package: &Package,
     packages: &PackageMap,
     empty: &Package,
-    spans: &mut Vec<Span>,
+    out: &mut Out<'_>,
 ) {
     if node.children.is_empty() {
         if matches!(node.kind.as_str(), "ERROR" | "MISSING") {
-            emit(node.start, node.end, "error", spans);
+            emit(node.start, node.end, "error", out.spans);
             return;
         }
-        if let Some(scope) = leaf_scope(node, parent, ancestors, package) {
-            emit(node.start, node.end, scope, spans);
+        if let Some(scope) = leaf_scope(node, parent, ancestors, package, out.source) {
+            emit(node.start, node.end, scope, out.spans);
         }
         return;
     }
 
     ancestors.push(node);
     for child in &node.children {
-        walk(
-            child,
-            Some(node),
-            ancestors,
-            package,
-            packages,
-            empty,
-            spans,
-        );
+        walk(child, Some(node), ancestors, package, packages, empty, out);
     }
     ancestors.pop();
 
     if node.kind == "ERROR" {
-        backfill(node, "error", spans);
+        backfill(node, "error", out.spans);
     } else if let Some(scope) = package.background.get(&node.kind) {
-        backfill(node, scope, spans);
+        backfill(node, scope, out.spans);
     }
 }
 
@@ -117,11 +118,12 @@ fn leaf_scope<'a>(
     parent: Option<&Node>,
     ancestors: &[&Node],
     package: &'a Package,
+    source: &[u8],
 ) -> Option<&'a str> {
     package
         .context
         .iter()
-        .find(|rule| context_matches(rule, node, parent, ancestors))
+        .find(|rule| context_matches(rule, node, parent, ancestors, source))
         .map(|rule| rule.scope.as_str())
         .or_else(|| package.leaf.get(&node.kind).map(String::as_str))
         .or_else(|| package.background.get(&node.kind).map(String::as_str))
@@ -132,6 +134,7 @@ fn context_matches(
     node: &Node,
     parent: Option<&Node>,
     ancestors: &[&Node],
+    source: &[u8],
 ) -> bool {
     optional_eq(
         rule.parent.as_deref(),
@@ -147,6 +150,21 @@ fn context_matches(
                 .iter()
                 .any(|ancestor| ancestor.kind.as_str() == kind)
         })
+        && first_byte_matches(rule.first.as_deref(), node, source)
+}
+
+/// `allowed` is the row's `first` set. An empty leaf has no first byte: the
+/// byte at `start` belongs to whatever follows, so this leaf must not read it.
+fn first_byte_matches(allowed: Option<&[u8]>, node: &Node, source: &[u8]) -> bool {
+    let Some(allowed) = allowed else {
+        return true;
+    };
+    if node.start >= node.end {
+        return false;
+    }
+    source
+        .get(node.start)
+        .is_some_and(|byte| allowed.contains(byte))
 }
 
 fn optional_eq(expected: Option<&str>, actual: Option<&str>) -> bool {
@@ -533,5 +551,104 @@ mod tests {
         let spans = highlight(&tree, &packages);
         assert_eq!(spans, vec![Span::new(0, 2, "first")]);
         assert_partition(&tree, &packages["toy"], &spans);
+    }
+
+    fn toy(source: &str, package: &str, leaves: &[(usize, usize)]) -> Vec<Span> {
+        let children = leaves
+            .iter()
+            .map(|(start, end)| serde_json::json!({ "type": "tok", "start": start, "end": end }))
+            .collect::<Vec<_>>();
+        let raw = serde_json::json!({
+            "language": "toy",
+            "source": source,
+            "root": {
+                "type": "file",
+                "start": 0,
+                "end": source.len(),
+                "children": children
+            }
+        });
+        let loaded = Package::load(package).expect("package loads");
+        let tree = tree(&raw.to_string());
+        let packages = HashMap::from([("toy".to_owned(), loaded)]);
+        highlight(&tree, &packages)
+    }
+
+    #[test]
+    fn first_byte_is_a_conjunct_and_an_earlier_plain_row_wins() {
+        // é is two UTF-8 bytes, so the '1' leaf starts at byte 2. A UTF-16
+        // index would miss it. The quote and the digit are one set each.
+        let source = "é1'x";
+        assert_eq!(source.len(), 5);
+        let specific_first = r#"{
+          "format":"et-highlight/1",
+          "scopes":["string","number","variable","error"],
+          "context":[
+            {"type":"tok","first":"'","scope":"string"},
+            {"type":"tok","first":"1","scope":"number"},
+            {"type":"tok","scope":"variable"}
+          ]
+        }"#;
+        assert_eq!(
+            toy(source, specific_first, &[(0, 2), (2, 3), (3, 4), (4, 5)]),
+            vec![
+                Span::new(0, 2, "variable"),
+                Span::new(2, 3, "number"),
+                Span::new(3, 4, "string"),
+                Span::new(4, 5, "variable"),
+            ]
+        );
+
+        // The plain row is listed first, so it wins on the quote too.
+        // `first` is not a more-specific priority.
+        let plain_first = r#"{
+          "format":"et-highlight/1",
+          "scopes":["string","variable","error"],
+          "context":[
+            {"type":"tok","scope":"variable"},
+            {"type":"tok","first":"'","scope":"string"}
+          ]
+        }"#;
+        assert_eq!(
+            toy(source, plain_first, &[(0, 2), (3, 4)]),
+            vec![Span::new(0, 2, "variable"), Span::new(3, 4, "variable")]
+        );
+    }
+
+    #[test]
+    fn an_empty_leaf_does_not_read_the_byte_at_its_start() {
+        let node = Node {
+            kind: "tok".to_owned(),
+            language: None,
+            opaque: false,
+            start: 0,
+            end: 0,
+            field: None,
+            text: None,
+            children: Vec::new(),
+        };
+        assert!(!first_byte_matches(Some(b"x"), &node, b"x"));
+        assert!(first_byte_matches(None, &node, b"x"));
+    }
+
+    #[test]
+    fn sql_literals_split_on_the_first_source_byte() {
+        let package = Package::load(include_str!("../../packages/sql.highlight.json"))
+            .expect("shipped SQL package loads");
+        let tree = corpus("sql__literals.tree.json");
+        let packages = HashMap::from([("sql".to_owned(), package)]);
+        let spans = highlight(&tree, &packages);
+        let package = &packages["sql"];
+        assert_eq!(span_scope(&spans, 80, 82), "property");
+        assert_eq!(span_scope(&spans, 86, 96), "string");
+        assert_eq!(span_scope(&spans, 142, 149), "variable");
+        assert_eq!(span_scope(&spans, 248, 249), "number");
+        assert_eq!(span_scope(&spans, 287, 291), "constant");
+        assert_eq!(span_scope(&spans, 345, 348), "number");
+        assert_eq!(span_scope(&spans, 362, 364), "number");
+        assert_eq!(span_scope(&spans, 377, 379), "number");
+        assert_eq!(span_scope(&spans, 395, 398), "number");
+        assert_eq!(span_scope(&spans, 458, 462), "string");
+        assert_partition(&tree, package, &spans);
     }
 }
