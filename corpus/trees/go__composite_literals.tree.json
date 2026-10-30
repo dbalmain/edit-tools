@@ -1,11 +1,11 @@
 {
  "language": "go",
  "source_file": "corpus/src/go/composite_literals.go",
- "source": "package main\n\nvar flat = []int{1, 2, 3,} // flat slice\n\nvar flatMap = map[string]int{\"a\": 1, \"b\": 2,} // flat map\n\nvar broken = []int{\n1,\n2,\n3,\n}\n\nvar brokenMap = map[string]int{\n\"a\": 1,\n\"b\": 2,\n}\n\ntype Point struct {\n\tX int\n\tY int\n}\n\nvar points = []Point{{X: 1, Y: 2}, {X: 3, Y: 4}} // a slice of structs\n\nvar matrix = [][]int{\n{1, 2},\n{3, 4},\n}\n\nvar singleLineStruct = Point{X: 5, Y: 6,} // single-line struct\n",
+ "source": "package main\n\nvar flat = []int{1, 2, 3,} // flat slice\n\nvar flatMap = map[string]int{\"a\": 1, \"b\": 2,} // flat map\n\nvar broken = []int{\n1,\n2,\n3,\n}\n\nvar brokenMap = map[string]int{\n\"a\": 1,\n\"b\": 2,\n}\n\ntype Point struct {\n\tX int\n\tY int\n}\n\nvar points = []Point{{X: 1, Y: 2}, {X: 3, Y: 4}} // a slice of structs\n\nvar matrix = [][]int{\n{1, 2},\n{3, 4},\n}\n\nvar singleLineStruct = Point{X: 5, Y: 6,} // single-line struct\n\nvar keyName = \"x\"\n\nvar byName = map[string]int{keyName: 1} // identifier key, same shape as a field\n",
  "root": {
   "type": "source_file",
   "start": 0,
-  "end": 412,
+  "end": 513,
   "children": [
    {
     "type": "package_clause",
@@ -1676,6 +1676,227 @@
     "start": 390,
     "end": 411,
     "text": "// single-line struct"
+   },
+   {
+    "type": "var_declaration",
+    "start": 413,
+    "end": 430,
+    "children": [
+     {
+      "type": "var",
+      "start": 413,
+      "end": 416,
+      "text": "var"
+     },
+     {
+      "type": "var_spec",
+      "start": 417,
+      "end": 430,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 417,
+        "end": 424,
+        "field": "name",
+        "text": "keyName"
+       },
+       {
+        "type": "=",
+        "start": 425,
+        "end": 426,
+        "text": "="
+       },
+       {
+        "type": "expression_list",
+        "start": 427,
+        "end": 430,
+        "field": "value",
+        "children": [
+         {
+          "type": "interpreted_string_literal",
+          "start": 427,
+          "end": 430,
+          "children": [
+           {
+            "type": "\"",
+            "start": 427,
+            "end": 428,
+            "text": "\""
+           },
+           {
+            "type": "interpreted_string_literal_content",
+            "start": 428,
+            "end": 429,
+            "text": "x"
+           },
+           {
+            "type": "\"",
+            "start": 429,
+            "end": 430,
+            "text": "\""
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "var_declaration",
+    "start": 432,
+    "end": 471,
+    "children": [
+     {
+      "type": "var",
+      "start": 432,
+      "end": 435,
+      "text": "var"
+     },
+     {
+      "type": "var_spec",
+      "start": 436,
+      "end": 471,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 436,
+        "end": 442,
+        "field": "name",
+        "text": "byName"
+       },
+       {
+        "type": "=",
+        "start": 443,
+        "end": 444,
+        "text": "="
+       },
+       {
+        "type": "expression_list",
+        "start": 445,
+        "end": 471,
+        "field": "value",
+        "children": [
+         {
+          "type": "composite_literal",
+          "start": 445,
+          "end": 471,
+          "children": [
+           {
+            "type": "map_type",
+            "start": 445,
+            "end": 459,
+            "field": "type",
+            "children": [
+             {
+              "type": "map",
+              "start": 445,
+              "end": 448,
+              "text": "map"
+             },
+             {
+              "type": "[",
+              "start": 448,
+              "end": 449,
+              "text": "["
+             },
+             {
+              "type": "type_identifier",
+              "start": 449,
+              "end": 455,
+              "field": "key",
+              "text": "string"
+             },
+             {
+              "type": "]",
+              "start": 455,
+              "end": 456,
+              "text": "]"
+             },
+             {
+              "type": "type_identifier",
+              "start": 456,
+              "end": 459,
+              "field": "value",
+              "text": "int"
+             }
+            ]
+           },
+           {
+            "type": "literal_value",
+            "start": 459,
+            "end": 471,
+            "field": "body",
+            "children": [
+             {
+              "type": "{",
+              "start": 459,
+              "end": 460,
+              "text": "{"
+             },
+             {
+              "type": "keyed_element",
+              "start": 460,
+              "end": 470,
+              "children": [
+               {
+                "type": "literal_element",
+                "start": 460,
+                "end": 467,
+                "field": "key",
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 460,
+                  "end": 467,
+                  "text": "keyName"
+                 }
+                ]
+               },
+               {
+                "type": ":",
+                "start": 467,
+                "end": 468,
+                "text": ":"
+               },
+               {
+                "type": "literal_element",
+                "start": 469,
+                "end": 470,
+                "field": "value",
+                "children": [
+                 {
+                  "type": "int_literal",
+                  "start": 469,
+                  "end": 470,
+                  "text": "1"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "}",
+              "start": 470,
+              "end": 471,
+              "text": "}"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "comment",
+    "start": 472,
+    "end": 512,
+    "text": "// identifier key, same shape as a field"
    }
   ]
  }

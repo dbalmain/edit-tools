@@ -297,7 +297,7 @@
   {
     "start": 389,
     "end": 393,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 393,
@@ -317,7 +317,7 @@
   {
     "start": 404,
     "end": 409,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 409,

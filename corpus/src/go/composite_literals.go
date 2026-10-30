@@ -28,3 +28,7 @@ var matrix = [][]int{
 }
 
 var singleLineStruct = Point{X: 5, Y: 6,} // single-line struct
+
+var keyName = "x"
+
+var byName = map[string]int{keyName: 1} // identifier key, same shape as a field

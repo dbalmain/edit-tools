@@ -1,6 +1,9 @@
 {
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-go" },
+  "notes": [
+    "A keyed composite literal stores the key as literal_element field key. An identifier there is the same node for T{Name: 1} and map[string]int{k: 1}. map_type is the type sibling of literal_value, not an ancestor of the key, and a row cannot see siblings. Nested fields in map[string]T{k: {F: 1}} have no map_type ancestor either. property would claim a map-key expression is a field. variable, the identifier leaf, is the conservative paint."
+  ],
   "scopes": [
     "comment",
     "string",
@@ -156,12 +159,6 @@
       "field": "name",
       "type": "identifier",
       "scope": "constant"
-    },
-    {
-      "parent": "literal_element",
-      "parent_field": "key",
-      "type": "identifier",
-      "scope": "property"
     },
     {
       "parent": "type_parameter_declaration",

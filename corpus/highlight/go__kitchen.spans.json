@@ -157,7 +157,7 @@
   {
     "start": 145,
     "end": 147,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 147,
@@ -177,7 +177,7 @@
   {
     "start": 152,
     "end": 156,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 156,
@@ -197,7 +197,7 @@
   {
     "start": 167,
     "end": 171,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 171,
@@ -262,7 +262,7 @@
   {
     "start": 217,
     "end": 219,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 219,
@@ -282,7 +282,7 @@
   {
     "start": 224,
     "end": 228,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 228,
@@ -302,7 +302,7 @@
   {
     "start": 238,
     "end": 242,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 242,

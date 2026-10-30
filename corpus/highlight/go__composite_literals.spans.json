@@ -397,7 +397,7 @@
   {
     "start": 257,
     "end": 258,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 258,
@@ -417,7 +417,7 @@
   {
     "start": 263,
     "end": 264,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 264,
@@ -442,7 +442,7 @@
   {
     "start": 271,
     "end": 272,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 272,
@@ -462,7 +462,7 @@
   {
     "start": 277,
     "end": 278,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 278,
@@ -597,7 +597,7 @@
   {
     "start": 377,
     "end": 378,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 378,
@@ -617,7 +617,7 @@
   {
     "start": 383,
     "end": 384,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 384,
@@ -637,6 +637,96 @@
   {
     "start": 390,
     "end": 411,
+    "scope": "comment"
+  },
+  {
+    "start": 413,
+    "end": 416,
+    "scope": "keyword"
+  },
+  {
+    "start": 417,
+    "end": 424,
+    "scope": "variable"
+  },
+  {
+    "start": 425,
+    "end": 426,
+    "scope": "operator"
+  },
+  {
+    "start": 427,
+    "end": 430,
+    "scope": "string"
+  },
+  {
+    "start": 432,
+    "end": 435,
+    "scope": "keyword"
+  },
+  {
+    "start": 436,
+    "end": 442,
+    "scope": "variable"
+  },
+  {
+    "start": 443,
+    "end": 444,
+    "scope": "operator"
+  },
+  {
+    "start": 445,
+    "end": 448,
+    "scope": "keyword"
+  },
+  {
+    "start": 448,
+    "end": 449,
+    "scope": "punctuation"
+  },
+  {
+    "start": 449,
+    "end": 455,
+    "scope": "type"
+  },
+  {
+    "start": 455,
+    "end": 456,
+    "scope": "punctuation"
+  },
+  {
+    "start": 456,
+    "end": 459,
+    "scope": "type"
+  },
+  {
+    "start": 459,
+    "end": 460,
+    "scope": "punctuation"
+  },
+  {
+    "start": 460,
+    "end": 467,
+    "scope": "variable"
+  },
+  {
+    "start": 467,
+    "end": 468,
+    "scope": "punctuation"
+  },
+  {
+    "start": 469,
+    "end": 470,
+    "scope": "number"
+  },
+  {
+    "start": 470,
+    "end": 471,
+    "scope": "punctuation"
+  },
+  {
+    "start": 472,
+    "end": 512,
     "scope": "comment"
   }
 ]
