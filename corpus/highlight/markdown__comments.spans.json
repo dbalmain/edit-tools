@@ -1,5 +1,15 @@
 [
   {
+    "start": 0,
+    "end": 33,
+    "scope": "comment"
+  },
+  {
+    "start": 209,
+    "end": 270,
+    "scope": "comment"
+  },
+  {
     "start": 402,
     "end": 403,
     "scope": "punctuation"
@@ -318,5 +328,25 @@
     "start": 597,
     "end": 598,
     "scope": "punctuation"
+  },
+  {
+    "start": 604,
+    "end": 639,
+    "scope": "comment"
+  },
+  {
+    "start": 641,
+    "end": 678,
+    "scope": "comment"
+  },
+  {
+    "start": 679,
+    "end": 706,
+    "scope": "comment"
+  },
+  {
+    "start": 708,
+    "end": 747,
+    "scope": "comment"
   }
 ]
