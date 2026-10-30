@@ -311,6 +311,32 @@ test("a destructured method parameter is a parameter, not a pattern binding", ()
   assertPartition(tree, loadPackage(rawPackage), spans);
 });
 
+test("a view-pattern expression is not a parameter binding", () => {
+  // corpus/trees cannot hold this: the format package has no rule for
+  // view_pattern, so the file refuses.
+  const rawPackage = JSON.parse(
+    fs.readFileSync(path.join(root, "packages", "haskell.highlight.json"), "utf8"),
+  );
+  const tree = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "fixtures", "haskell-view-pattern.tree.json"), "utf8"),
+  );
+  const spans = assertIdentity(tree, { haskell: rawPackage });
+  const key = byteOffset(tree.source, "key");
+  assert.equal(spanScope(spans, key, key + 3), "variable");
+  const just = byteOffset(tree.source, "Just x");
+  assert.equal(spanScope(spans, just + 5, just + 6), "parameter");
+  const body = byteOffset(tree.source, "= x");
+  assert.equal(spanScope(spans, body + 2, body + 3), "variable");
+  const bar = byteOffset(tree.source, "bar");
+  assert.equal(spanScope(spans, bar, bar + 3), "function");
+  const nestedKey = byteOffset(tree.source, "key", key + 3);
+  assert.equal(spanScope(spans, nestedKey, nestedKey + 3), "variable");
+  const pair = byteOffset(tree.source, "(key, n)");
+  assert.equal(spanScope(spans, pair + 1, pair + 4), "variable");
+  assert.equal(spanScope(spans, pair + 6, pair + 7), "variable");
+  assertPartition(tree, loadPackage(rawPackage), spans);
+});
+
 test("SQL literals split on the first source byte", () => {
   const sqlPackage = JSON.parse(
     fs.readFileSync(path.join(root, "packages", "sql.highlight.json"), "utf8"),
