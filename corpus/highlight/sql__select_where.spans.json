@@ -110,6 +110,11 @@
     "scope": "operator"
   },
   {
+    "start": 134,
+    "end": 140,
+    "scope": "string"
+  },
+  {
     "start": 143,
     "end": 146,
     "scope": "operator"
@@ -135,6 +140,11 @@
     "scope": "operator"
   },
   {
+    "start": 161,
+    "end": 173,
+    "scope": "string"
+  },
+  {
     "start": 176,
     "end": 179,
     "scope": "operator"
@@ -158,6 +168,11 @@
     "start": 186,
     "end": 191,
     "scope": "operator"
+  },
+  {
+    "start": 192,
+    "end": 196,
+    "scope": "string"
   },
   {
     "start": 197,
@@ -220,9 +235,19 @@
     "scope": "keyword"
   },
   {
+    "start": 239,
+    "end": 241,
+    "scope": "number"
+  },
+  {
     "start": 242,
     "end": 248,
     "scope": "keyword"
+  },
+  {
+    "start": 249,
+    "end": 250,
+    "scope": "number"
   },
   {
     "start": 250,

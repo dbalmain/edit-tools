@@ -270,6 +270,11 @@
     "scope": "operator"
   },
   {
+    "start": 330,
+    "end": 336,
+    "scope": "string"
+  },
+  {
     "start": 336,
     "end": 337,
     "scope": "punctuation"

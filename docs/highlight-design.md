@@ -62,7 +62,8 @@ grows a scanner VM.
 - Locals / semantic colouring of "this is the same variable".
 - Builtin word lists (`print`, `len`, `self`) and identifier-text heuristics
   (`^[A-Z]`). Those are the first two temptations after this design ships; they
-  are not in it.
+  are not in it. A first-byte membership test, added 2026-10-31, is neither.
+  Decision 7 says what it is allowed to look at.
 - Reopening roadmap point 3 (grammar/package coupling). A header field is
   reserved. The runtime ignores it in v1.
 
@@ -486,7 +487,7 @@ keyword leaf. JSON declares no backgrounds: its quote behaviour is expressed by
 leaf context on the `"` tokens.
 
 Context matching runs **only at leaves**. Every named key is evaluated against
-the **leaf** and its **immediate parent**, except `ancestor`:
+the **leaf** and its **immediate parent**, except `ancestor` and `first`:
 
 | key            | CST fact                                                    |
 | -------------- | ----------------------------------------------------------- |
@@ -495,6 +496,7 @@ the **leaf** and its **immediate parent**, except `ancestor`:
 | `parent_field` | `parent.field`                                              |
 | `type`         | `node.type`                                                 |
 | `ancestor`     | some node on the inclusive path `parent…language-region-root` has that type |
+| `first`        | the source byte at `node.start`, and only when `start < end` (Decision 7)    |
 
 Omitted keys are wildcards. A rule matches when every key it names agrees.
 **First listed rule whose entire conjunction holds wins.** A hit paints this
@@ -860,6 +862,15 @@ flowchart TD
   E --> K
 ```
 
+A context row matches when every key it sets holds. `parent`, `field`,
+`parent_field`, `type`, and `ancestor` are structural. `first`, when
+present, is the leaf's first source byte: the UTF-8 byte at `node.start`,
+and only when `start < end`. An empty leaf does not read that byte, because
+the byte belongs to whatever follows. A row that omits `first` does not
+mean "no byte"; it means the row does not care which byte is there. Listed
+order is the only precedence. The bound on what `first` may contain is
+Decision 7.
+
 Output is a flat span stream, not tree-sitter's nested `HighlightStart` /
 `HighlightEnd` events:
 
@@ -1081,9 +1092,12 @@ Copy these. They are why the formatter worked.
    kind of machine.
 3. **Policies, not predicates.** The formatter grew `trail`, `paren`,
    `verbatim`, `blank` rather than growing `when`. The highlight equivalent is
-   the context row, then later a word table if the corpus demands it. The moment
-   someone asks for `#match?` in the package language, say no unless a language
-   round produces a majority-case construct that parent/field cannot name.
+   the context row. The moment someone asks for `#match?` in the package
+   language, say no unless a language round produces a majority-case construct
+   that parent/field cannot name. `first` (Decision 7) is the one text test
+   that is still a policy: one source byte against a set the loader bounds.
+   It has no second byte, so it cannot become the word table this paragraph
+   used to leave open.
 4. **Two runtimes, identical output.** The output type changes (spans, not
    text). The bar does not.
 5. **A written "cannot do" list.** Below.
@@ -1113,7 +1127,9 @@ Named, because a limit you can name is cheaper than one you cannot.
 - **Paint `self` / `cls` as builtin.** Same.
 - **Paint `Foo()` as a constructor because it is PascalCase.** No `#match?`.
   `Foo` as a callee is a `function`; `Foo` as a class name is a `type`; `Foo` as
-  a value is a `variable`.
+  a value is a `variable`. The first-byte test in Decision 7 does not change
+  this. It can tell `'x'` from `1` when a grammar gave them one childless
+  node type. It cannot tell `Foo` from `foo`.
 - **Paint two mentions of the same local the same colour.** No `locals.scm`. I
   would not add one until a language arrives whose highlighting is considered
   wrong without it, and I do not expect that from the roster.
@@ -1187,7 +1203,7 @@ unfinished piece of the project. I would not wait.
 | Risk                                                                                                               | Severity | Mitigation                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Parent+field is not enough for a later roster language (Scheme is the named one: dispatch on the _head_ of a form) | Medium   | Same class of limit the formatter already has. Scheme is round 5; the finding would be a new context key, not a query engine. |
-| Someone adds `#match?` to "just fix `print`"                                                                       | Medium   | Word table as the _next_ policy, listed in non-goals so a reviewer can point at it.                                           |
+| Someone adds `#match?` to "just fix `print`"                                                                       | Medium   | Still no. Decision 7's `first` is one byte, so it cannot name `print`. Word lists stay in the non-goals.                      |
 | Goldens rot when the package grows a row                                                                           | Low      | Same as format goldens. Diff the span file.                                                                                   |
 | ERROR backfill overlaps a child span off-by-one                                                                    | Medium   | Partition checker is a gate, not a review comment.                                                                            |
 | Treating this as a 1 ms problem and building a parser in the same PR                                               | High     | The pilot uses frozen trees. Say no.                                                                                          |
@@ -1252,8 +1268,23 @@ recommendations above.
    policy.** Missing highlight package: walk children with empty tables so a
    nested stamp can still switch. Formatter generation stays strict; highlight
    dirty trees, when they exist, live under `corpus/trees-dirty/`.
-7. **No `#match?`, no word lists, no locals in v1.** The next policy, if the
-   corpus demands it, is a word table. Not a predicate.
+7. **No `#match?`, no word lists, no locals.** The one text test allowed, as
+   of 2026-10-31, is a first-byte membership check. A context row may carry
+   `first`: a non-empty JSON string, each character one ASCII byte. The row
+   matches a childless leaf only when `start < end` and the source byte at
+   `start` is one of those bytes. Both runtimes index UTF-8 bytes, the same
+   index the span stream already uses, not UTF-16 code units and not Unicode
+   scalar values. The loader refuses an empty string and any non-ASCII
+   character, so the set cannot hold a word, a prefix, a length, or a regex.
+   It is one byte compared with a small set. That is why the line holds. The
+   predicate this decision refuses is a pattern over text, which is where a
+   word list grows. A first byte has nowhere to put a second byte.
+   tree-sitter-sql 0.3.11 is why it exists: `'x'`, `1`, `.5`, and `"Order"`
+   are the same childless `literal`, and parent plus field cannot split
+   them. `#match?`, word lists, and locals stay out. `first` is one more
+   conjunct on the existing row, not a priority class. The first listed row
+   whose whole conjunction holds still wins, so a row that omits `first`
+   matches any first byte and beats a later row that names one.
 8. **Walker budget ≤ 2 KB gzip is a target, not a measurement.** Package sizes
    were measured at 274 / 735 in the proposal and are 285 / 795 after the
    follow-up. The walker target remains; this follow-up did not remeasure it.

@@ -5,6 +5,8 @@
   },
   "scopes": [
     "comment",
+    "string",
+    "number",
     "constant",
     "keyword",
     "operator",
@@ -421,6 +423,21 @@
     "not_distinct_from": "operator"
   },
   "context": [
+    {
+      "type": "literal",
+      "first": "'",
+      "scope": "string"
+    },
+    {
+      "type": "literal",
+      "first": "\"",
+      "scope": "variable"
+    },
+    {
+      "type": "literal",
+      "first": "0123456789.",
+      "scope": "number"
+    },
     {
       "ancestor": "invocation",
       "parent": "object_reference",
