@@ -3,17 +3,19 @@
 # requires-python = ">=3.11"
 # dependencies = ["tree-sitter"]
 # ///
-"""Measure packages/sql.json against the compact SQL house styles.
+"""Measure packages/sql.json against Dave's picks and the compact styles.
 
     ./harness/sql_style_probe.py
 
 Parses the 14 gallery samples with the pinned grammar, formats each at width
 80 with fmt-rust and fmt-js, and requires the two runtimes to agree
-byte-for-byte. The compact-a target is packages/sql.json. compact-b is the
-same package with indent 2 and `fill` in place of `each` on the select list,
-parenthesised lists, and SET assignments — staged through FMT_PACKAGES,
-because the CLIs load `{language}.json` from a directory and have no
-package-path argument.
+byte-for-byte. The package is Dave's picks. `dave` compares it to
+harness/sql_dave_expected.json, derived from compact-a's gallery renders
+(not written by Dave). compact-a compares that same formatting to the
+gallery render. compact-b is the package with indent 2 and `fill` in place
+of `each` on the select list, parenthesised lists, and SET assignments —
+staged through FMT_PACKAGES, because the CLIs load `{language}.json` from a
+directory and have no package-path argument.
 
 Comparison case-folds keyword leaves (node types `keyword_*`) on both sides.
 Identifier case is not folded: DATE and IDENTITY are identifiers in this
@@ -24,7 +26,9 @@ gate-3 signature (reparse, no ERROR, same token sequence, same comments).
 SQL stays highlight_only, so its manifest leaves gate3 empty — that is not
 "default", and signature() would look for a missing languages/_gate3.py.
 generic_signature() is the default structural check without editing the
-manifest. This probe is the measurement, not a harness gate.
+manifest. Corpus refusals, runtime disagreements, and gate-3 failures
+exit 1. A style miss is printed and does not change the exit status. This
+probe is the measurement, not a harness gate.
 """
 
 import difflib
@@ -130,7 +134,16 @@ def diff_text(got: str, want: str, label: str) -> str:
 
 
 def gallery_report(parser, manifests, package: dict, styles: dict) -> int:
-    """Print the gallery measurement. Return the number of runtime disagreements."""
+    """Print the gallery measurement. Return the number of runtime disagreements.
+
+    Style misses are printed and are not part of the count. dave and compact-a
+    share one formatting of the package; a runtime disagreement is counted once.
+    """
+    dave = json.loads(
+        (Path(__file__).resolve().parent / "sql_dave_expected.json").read_text(
+            encoding="utf-8"
+        )
+    )
     disagreements = 0
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
@@ -155,15 +168,14 @@ def gallery_report(parser, manifests, package: dict, styles: dict) -> int:
                 print(f"PARSE {sample['id']}: {problems}")
             samples.append((sample["id"], write_tree(trees, sample["id"], doc)))
 
-        for style, pkg_dir in (("compact-a", a_dir), ("compact-b", b_dir)):
-            exact = 0
-            case_leftover = 0
-            print(f"\n## {style}")
+        rendered: dict[tuple[str, str], tuple[str, str] | None] = {}
+        for key, pkg_dir in (("pkg", a_dir), ("b", b_dir)):
             for sid, tree in samples:
                 rust, js, rust_err, js_err = format_tree(tree, pkg_dir)
                 if rust is None or js is None or rust != js:
                     disagreements += 1
-                    print(f"\n### {sid}  RUNTIME")
+                    rendered[(key, sid)] = None
+                    print(f"\n### {sid}  RUNTIME ({key})")
                     if rust != js and rust is not None and js is not None:
                         print("rust and js disagree")
                         print(diff_text(js, rust, sid)[:2000])
@@ -172,7 +184,24 @@ def gallery_report(parser, manifests, package: dict, styles: dict) -> int:
                     if js is None:
                         print(f"js refuse: {js_err}")
                     continue
-                target = styles[style]["outputs"][sid]
+                rendered[(key, sid)] = (rust, js)
+
+        comparisons = (
+            ("dave", "pkg", dave["outputs"]),
+            ("compact-a", "pkg", styles["compact-a"]["outputs"]),
+            ("compact-b", "b", styles["compact-b"]["outputs"]),
+        )
+        for style, key, outputs in comparisons:
+            exact = 0
+            case_leftover = 0
+            print(f"\n## {style}")
+            for sid, _tree in samples:
+                got = rendered[(key, sid)]
+                if got is None:
+                    print(f"{sid}: runtime disagreement, see above")
+                    continue
+                rust, _js = got
+                target = outputs[sid]
                 got_f = fold_keywords(rust, parser)
                 want_f = fold_keywords(target, parser)
                 if got_f == want_f:
@@ -192,8 +221,14 @@ def gallery_report(parser, manifests, package: dict, styles: dict) -> int:
     return disagreements
 
 
-def corpus_report(parser, manifests, package: dict) -> None:
+def corpus_report(parser, manifests, package: dict) -> int:
+    """Format the corpus. Return refusals, runtime disagreements, and gate-3 failures.
+
+    A parse note is printed and is not a failure: the file is still formatted
+    and checked. Style is not judged here.
+    """
     print("\n## corpus gate 3")
+    failures = 0
     manifest = manifests["sql"]
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
@@ -216,6 +251,7 @@ def corpus_report(parser, manifests, package: dict) -> None:
             if problems:
                 print(f"{path.name}: parse {problems}")
             if rust is None or js is None or rust != js:
+                failures += 1
                 print(f"{path.name}: RUNTIME rust={rust_err or 'ok'} js={js_err or 'ok'}")
                 continue
             before = gate3.generic_signature(
@@ -225,10 +261,13 @@ def corpus_report(parser, manifests, package: dict) -> None:
                 rust, manifest, parser, manifests, {"sql": parser}
             )
             if before is None or after is None or before != after:
+                failures += 1
                 print(f"{path.name}: gate3 FAIL")
                 print(_gate3_why(before, after)[:800])
             else:
                 print(f"{path.name}: gate3 ok ({len(rust)} bytes)")
+    print(f"\ncorpus failures: {failures}")
+    return failures
 
 
 def _gate3_why(before, after) -> str:
@@ -263,8 +302,10 @@ def main() -> int:
     gallery = json.loads(GALLERY.read_text(encoding="utf-8"))
     styles = {style["id"]: style for style in gallery["styles"]}
     disagreements = gallery_report(parser, manifests, package, styles)
-    corpus_report(parser, manifests, package)
-    return 1 if disagreements else 0
+    corpus_failures = corpus_report(parser, manifests, package)
+    # Style misses stay in the gallery printout. Runtime disagreement and a
+    # corpus correctness failure are the only exits.
+    return 1 if disagreements or corpus_failures else 0
 
 
 if __name__ == "__main__":

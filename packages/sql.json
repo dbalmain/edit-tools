@@ -479,6 +479,13 @@
           ],
           [
             "hard"
+          ],
+          [
+            "blank",
+            1,
+            [
+              "statement"
+            ]
           ]
         ]
       ],
@@ -536,14 +543,14 @@
           ]
         ],
         [
-          "line"
+          "hard"
         ],
         [
           "child",
           "t:select"
         ],
         [
-          "line"
+          "hard"
         ],
         [
           "child",
@@ -569,7 +576,7 @@
             [
               "seq",
               [
-                "line"
+                "hard"
               ],
               [
                 "child",
@@ -663,13 +670,13 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
             "each",
             "t:join",
             [
-              "line"
+              "hard"
             ]
           ]
         ]
@@ -680,7 +687,7 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
             "child",
@@ -694,7 +701,7 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
             "child",
@@ -708,7 +715,7 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
             "child",
@@ -722,7 +729,7 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
             "child",
@@ -850,7 +857,7 @@
           [
             "indent",
             [
-              "line"
+              "hard"
             ],
             [
               "child",
@@ -1115,7 +1122,7 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
             "group",
@@ -1616,7 +1623,7 @@
           [
             "seq",
             [
-              "line"
+              "hard"
             ],
             [
               "child",
@@ -1668,22 +1675,28 @@
             "sp"
           ],
           [
-            "child",
-            "named"
+            "group",
+            [
+              "child",
+              "named"
+            ]
           ],
           [
-            "line"
-          ],
-          [
-            "child",
-            "t:keyword_then"
-          ],
-          [
-            "sp"
-          ],
-          [
-            "child",
-            "named"
+            "indent",
+            [
+              "hard"
+            ],
+            [
+              "child",
+              "t:keyword_then"
+            ],
+            [
+              "sp"
+            ],
+            [
+              "child",
+              "named"
+            ]
           ]
         ],
         [
@@ -1704,22 +1717,28 @@
                 "sp"
               ],
               [
-                "child",
-                "named"
+                "group",
+                [
+                  "child",
+                  "named"
+                ]
               ],
               [
-                "line"
-              ],
-              [
-                "child",
-                "t:keyword_then"
-              ],
-              [
-                "sp"
-              ],
-              [
-                "child",
-                "named"
+                "indent",
+                [
+                  "hard"
+                ],
+                [
+                  "child",
+                  "t:keyword_then"
+                ],
+                [
+                  "sp"
+                ],
+                [
+                  "child",
+                  "named"
+                ]
               ]
             ]
           ]
@@ -1742,22 +1761,28 @@
                 "sp"
               ],
               [
-                "child",
-                "named"
+                "group",
+                [
+                  "child",
+                  "named"
+                ]
               ],
               [
-                "line"
-              ],
-              [
-                "child",
-                "t:keyword_then"
-              ],
-              [
-                "sp"
-              ],
-              [
-                "child",
-                "named"
+                "indent",
+                [
+                  "hard"
+                ],
+                [
+                  "child",
+                  "t:keyword_then"
+                ],
+                [
+                  "sp"
+                ],
+                [
+                  "child",
+                  "named"
+                ]
               ]
             ]
           ]
@@ -1780,22 +1805,28 @@
                 "sp"
               ],
               [
-                "child",
-                "named"
+                "group",
+                [
+                  "child",
+                  "named"
+                ]
               ],
               [
-                "line"
-              ],
-              [
-                "child",
-                "t:keyword_then"
-              ],
-              [
-                "sp"
-              ],
-              [
-                "child",
-                "named"
+                "indent",
+                [
+                  "hard"
+                ],
+                [
+                  "child",
+                  "t:keyword_then"
+                ],
+                [
+                  "sp"
+                ],
+                [
+                  "child",
+                  "named"
+                ]
               ]
             ]
           ]
@@ -1818,22 +1849,28 @@
                 "sp"
               ],
               [
-                "child",
-                "named"
+                "group",
+                [
+                  "child",
+                  "named"
+                ]
               ],
               [
-                "line"
-              ],
-              [
-                "child",
-                "t:keyword_then"
-              ],
-              [
-                "sp"
-              ],
-              [
-                "child",
-                "named"
+                "indent",
+                [
+                  "hard"
+                ],
+                [
+                  "child",
+                  "t:keyword_then"
+                ],
+                [
+                  "sp"
+                ],
+                [
+                  "child",
+                  "named"
+                ]
               ]
             ]
           ]
@@ -1856,22 +1893,28 @@
                 "sp"
               ],
               [
-                "child",
-                "named"
+                "group",
+                [
+                  "child",
+                  "named"
+                ]
               ],
               [
-                "line"
-              ],
-              [
-                "child",
-                "t:keyword_then"
-              ],
-              [
-                "sp"
-              ],
-              [
-                "child",
-                "named"
+                "indent",
+                [
+                  "hard"
+                ],
+                [
+                  "child",
+                  "t:keyword_then"
+                ],
+                [
+                  "sp"
+                ],
+                [
+                  "child",
+                  "named"
+                ]
               ]
             ]
           ]
@@ -1885,17 +1928,20 @@
               "line"
             ],
             [
-              "group",
+              "seq",
               [
                 "child",
                 "t:keyword_else"
               ],
               [
-                "sp"
-              ],
-              [
-                "child",
-                "named"
+                "indent",
+                [
+                  "hard"
+                ],
+                [
+                  "child",
+                  "named"
+                ]
               ]
             ]
           ]
@@ -2042,7 +2088,7 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
             "opt",
@@ -2068,7 +2114,7 @@
                 ]
               ],
               [
-                "line"
+                "hard"
               ]
             ]
           ],
@@ -2082,7 +2128,7 @@
                 "t:keyword_except"
               ],
               [
-                "line"
+                "hard"
               ]
             ]
           ],
@@ -2096,7 +2142,7 @@
                 "t:keyword_intersect"
               ],
               [
-                "line"
+                "hard"
               ]
             ]
           ]
@@ -2136,28 +2182,31 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
-            "child",
-            "t:keyword_values"
-          ],
-          [
-            "indent",
+            "group",
             [
-              "line"
+              "child",
+              "t:keyword_values"
             ],
             [
-              "each",
-              "t:list",
+              "indent",
               [
-                "seq",
+                "line"
+              ],
+              [
+                "each",
+                "t:list",
                 [
-                  "tok",
-                  ","
-                ],
-                [
-                  "line"
+                  "seq",
+                  [
+                    "tok",
+                    ","
+                  ],
+                  [
+                    "line"
+                  ]
                 ]
               ]
             ]
@@ -2170,7 +2219,7 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
             "child",
@@ -2184,7 +2233,7 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
             "child",
@@ -2207,28 +2256,31 @@
         "t:relation"
       ],
       [
-        "line"
+        "hard"
       ],
       [
-        "child",
-        "t:keyword_set"
-      ],
-      [
-        "indent",
+        "group",
         [
-          "line"
+          "child",
+          "t:keyword_set"
         ],
         [
-          "each",
-          "t:assignment",
+          "indent",
           [
-            "seq",
+            "line"
+          ],
+          [
+            "each",
+            "t:assignment",
             [
-              "tok",
-              ","
-            ],
-            [
-              "line"
+              "seq",
+              [
+                "tok",
+                ","
+              ],
+              [
+                "line"
+              ]
             ]
           ]
         ]
@@ -2239,7 +2291,7 @@
         [
           "seq",
           [
-            "line"
+            "hard"
           ],
           [
             "child",
@@ -2783,7 +2835,7 @@
           [
             "seq",
             [
-              "line"
+              "hard"
             ],
             [
               "child",
