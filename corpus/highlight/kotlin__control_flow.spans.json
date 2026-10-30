@@ -291,8 +291,13 @@
   },
   {
     "start": 239,
-    "end": 252,
+    "end": 248,
     "scope": "keyword"
+  },
+  {
+    "start": 248,
+    "end": 252,
+    "scope": "variable"
   },
   {
     "start": 261,
@@ -326,8 +331,13 @@
   },
   {
     "start": 273,
-    "end": 283,
+    "end": 279,
     "scope": "keyword"
+  },
+  {
+    "start": 279,
+    "end": 283,
+    "scope": "variable"
   },
   {
     "start": 292,
