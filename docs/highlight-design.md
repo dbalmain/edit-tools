@@ -1312,6 +1312,23 @@ recommendations above.
    `0123456789.`) are the allowed use: one childless node type, split by the
    byte the grammar already wrote.
 
+   CSS is the same shape. tree-sitter-css stores the name in `var(--fg)` as a
+   childless `plain_value`, the node it also uses for `red` and `grid`. The
+   declaration `--fg:` is a `property_name`, so the left-hand name is already
+   `property`. `packages/css.highlight.json` is `et-highlight/2`. Its row is
+   parent `arguments`, type `plain_value`, `first` `"-"`, scope `variable`.
+   `var(--fg)` and `var(--a, var(--b))` both put that name under `arguments`, so
+   both paint `variable`. The callee is not on the row: `function_name` is a
+   sibling of `arguments`, and a context row sees the leaf and its parent. Any
+   dash-leading argument of any function takes the same scope.
+   `display: -ms-grid` does not reach the row. As a declaration value its parent
+   is `declaration`; inside `@supports (display: -ms-grid)` its parent is
+   `feature_query`. Both stay `keyword`, the leaf default. A vendor-prefixed
+   argument that did sit under `arguments` would paint `variable`. The corpus
+   does not contain one. The set is a single byte, so the row also cannot
+   require the second hyphen of `--`. The package's `notes` header records the
+   same limit. Unknown headers stay unread, as `grammar` does.
+
    `first` is a format `/2` key. A package that sets it says `et-highlight/2`,
    so a runtime that only loads `/1` refuses the package instead of dropping the
    key and broadening the row. Both versions refuse a context-row key they do

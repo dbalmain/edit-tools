@@ -1,6 +1,12 @@
 {
-  "format": "et-highlight/1",
+  "format": "et-highlight/2",
   "grammar": { "name": "tree-sitter-css" },
+  "notes": [
+    "A childless plain_value under arguments whose first byte is '-' is a variable. That is the custom-property name in var(--fg) and in var(--a, var(--b)).",
+    "The callee is a sibling function_name, so the row cannot require the call to be var. Any dash-leading argument of any function takes the same scope.",
+    "display: -ms-grid is a plain_value under declaration. The same token in @supports (display: -ms-grid) is under feature_query. Both stay keyword.",
+    "A vendor-prefixed argument under arguments would paint variable. The corpus has no such argument. The set is one byte, so the row cannot require the second hyphen of '--'."
+  ],
   "scopes": [
     "comment",
     "string",
@@ -72,6 +78,12 @@
     "color_value": "string"
   },
   "context": [
-    { "parent": "color_value", "type": "#", "scope": "string" }
+    { "parent": "color_value", "type": "#", "scope": "string" },
+    {
+      "parent": "arguments",
+      "type": "plain_value",
+      "first": "-",
+      "scope": "variable"
+    }
   ]
 }
