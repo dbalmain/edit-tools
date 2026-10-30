@@ -367,7 +367,7 @@
   {
     "start": 340,
     "end": 345,
-    "scope": "keyword"
+    "scope": "variable"
   },
   {
     "start": 345,
@@ -477,7 +477,7 @@
   {
     "start": 476,
     "end": 483,
-    "scope": "keyword"
+    "scope": "variable"
   },
   {
     "start": 483,
@@ -747,7 +747,7 @@
   {
     "start": 727,
     "end": 735,
-    "scope": "keyword"
+    "scope": "variable"
   },
   {
     "start": 735,

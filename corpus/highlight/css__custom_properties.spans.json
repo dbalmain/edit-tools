@@ -122,7 +122,7 @@
   {
     "start": 198,
     "end": 202,
-    "scope": "keyword"
+    "scope": "variable"
   },
   {
     "start": 202,
@@ -397,7 +397,7 @@
   {
     "start": 350,
     "end": 354,
-    "scope": "keyword"
+    "scope": "variable"
   },
   {
     "start": 354,
@@ -437,7 +437,7 @@
   {
     "start": 380,
     "end": 390,
-    "scope": "keyword"
+    "scope": "variable"
   },
   {
     "start": 390,
@@ -467,7 +467,7 @@
   {
     "start": 404,
     "end": 414,
-    "scope": "keyword"
+    "scope": "variable"
   },
   {
     "start": 414,
@@ -507,7 +507,7 @@
   {
     "start": 437,
     "end": 449,
-    "scope": "keyword"
+    "scope": "variable"
   },
   {
     "start": 449,
