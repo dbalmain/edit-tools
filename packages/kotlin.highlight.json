@@ -1,0 +1,212 @@
+{
+  "format": "et-highlight/1",
+  "grammar": { "name": "tree-sitter-kotlin" },
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "abstract",
+    "annotation",
+    "break",
+    "by",
+    "catch",
+    "class",
+    "companion",
+    "const",
+    "continue",
+    "data",
+    "do",
+    "else",
+    "enum",
+    "finally",
+    "for",
+    "fun",
+    "get",
+    "if",
+    "import",
+    "infix",
+    "inline",
+    "interface",
+    "internal",
+    "object",
+    "open",
+    "operator",
+    "out",
+    "override",
+    "package",
+    "param",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "sealed",
+    "super",
+    "this",
+    "throw",
+    "try",
+    "typealias",
+    "val",
+    "var",
+    "vararg",
+    "when",
+    "where",
+    "while"
+  ],
+  "operator": [
+    "!",
+    "!=",
+    "!==",
+    "!in",
+    "%",
+    "%=",
+    "&",
+    "&&",
+    "*",
+    "*=",
+    "+",
+    "++",
+    "+=",
+    "-",
+    "--",
+    "-=",
+    "->",
+    "..",
+    "..<",
+    "/",
+    "/=",
+    "::",
+    "<",
+    "<<",
+    "<=",
+    "=",
+    "==",
+    "===",
+    ">",
+    ">=",
+    ">>",
+    "?.",
+    "?:",
+    "as",
+    "as?",
+    "in",
+    "is",
+    "|",
+    "||"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    ":",
+    "@",
+    "?",
+    "$",
+    "${"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "line_comment": "comment",
+    "block_comment": "comment",
+    "string_content": "string",
+    "escape_sequence": "string.escape",
+    "number_literal": "number",
+    "float_literal": "number",
+    "reification_modifier": "keyword",
+    "label": "keyword",
+    "\"": "string",
+    "'": "string",
+    "\"\"\"": "string"
+  },
+  "background": {
+    "character_literal": "string"
+  },
+  "context": [
+    {
+      "parent": "function_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "class_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "object_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "call_expression",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "user_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "type_parameter",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "class_parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "lambda_parameters",
+      "parent": "variable_declaration",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "enum_entry",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "type_constraint",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "catch_block",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "labeled_expression",
+      "type": "identifier",
+      "scope": "keyword"
+    }
+  ]
+}

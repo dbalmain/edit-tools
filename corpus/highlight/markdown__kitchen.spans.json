@@ -1,5 +1,10 @@
 [
   {
+    "start": 34,
+    "end": 74,
+    "scope": "comment"
+  },
+  {
     "start": 325,
     "end": 326,
     "scope": "punctuation"
