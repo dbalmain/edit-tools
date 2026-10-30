@@ -238,7 +238,9 @@ def main() -> int:
           f"{sum(len(v) for v in secondaries['sites'].values())} grammar(s)")
 
     print("divergences")
-    by_language = cases(ROOT, selected)
+    # Highlight-only languages have trees and no reference output. Scoring
+    # them here would ask the formatter for a package that does not exist.
+    by_language = cases(ROOT, mf.formattable(selected))
     divergences = DATA / "divergences"
     divergences.mkdir(exist_ok=True)
     for name, items in sorted(by_language.items()):
@@ -250,7 +252,7 @@ def main() -> int:
 
     index = []
     for name, m in sorted(selected.items()):
-        items = by_language[name]
+        items = by_language.get(name, [])
         files = sorted(p.name for p in (ROOT / "corpus" / "src" / name).iterdir() if p.suffix)
         index.append(
             {

@@ -75,6 +75,10 @@ def main() -> int:
     written = 0
 
     for name, m in manifests.items():
+        if m.highlight_only:
+            print(f"{name}: highlight-only, no reference formatter "
+                  f"({m.highlight_only_reason})")
+            continue
         src_dir = SRC / name
         if not src_dir.is_dir():
             print(f"{name}: no corpus at {src_dir.relative_to(ROOT)}, skipped")

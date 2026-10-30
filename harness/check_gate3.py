@@ -688,6 +688,10 @@ def main() -> int:
     pending = package_status.awaiting_package(
         package_status.roster_on_disk(ROOT), manifests, known
     )
+    highlight_only = {n: m for n, m in manifests.items() if m.highlight_only}
+    manifests = mf.formattable(manifests)
+    for name, m in sorted(highlight_only.items()):
+        print(f"  {name}: highlight-only, gate 3 skipped ({m.highlight_only_reason})")
     parsers = mf.parsers(bootstrapped)
     failures: list[str] = []
     checked = disagreements = destructive = uncompared = 0
@@ -905,8 +909,9 @@ def main() -> int:
         print(f"  FAIL {f}")
 
     adversarial = sum(sum(counts.values()) for counts in useful_counts.values())
+    skipped = f"; {len(highlight_only)} highlight-only skipped" if highlight_only else ""
     print(f"\n{checked} reference outputs checked across "
-          f"{len(manifests)} language(s); "
+          f"{len(manifests)} language(s){skipped}; "
           f"{destructive} destructive mutations rejected; "
           f"{adversarial} useful adversarial mutations checked; "
           f"{disagreements} generic/override disagreement(s); "

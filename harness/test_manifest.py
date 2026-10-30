@@ -234,13 +234,19 @@ class FormattedGuestsTests(unittest.TestCase):
         self.assertEqual(manifest.formatted_guests(host, aliases), frozenset())
 
     def test_roster_markdown_formats_every_aliased_language(self):
-        """An info site is a capability edge, not a corpus-content edge."""
+        """An info site is a capability edge, not a corpus-content edge.
+
+        Highlight-only languages stay in the alias map for injection parsing
+        and are not formatted guests: there is no format package to load.
+        """
         manifests = manifest.load_all()
         aliases = manifest.injection_map(manifests)
 
         self.assertEqual(
             manifest.formatted_guests(manifests["markdown"], aliases),
-            frozenset(manifests),
+            frozenset(
+                name for name, m in manifests.items() if not m.highlight_only
+            ),
         )
 
 
@@ -456,6 +462,104 @@ class CorpusThresholdManifestTests(unittest.TestCase):
         toml = loaded["toml"].corpus_thresholds["width_sensitive"]
         self.assertEqual(toml.minimum_files, 4)
         self.assertIn("arrays only", toml.reason)
+
+
+class HighlightOnlyManifestTests(unittest.TestCase):
+    """A language may enter the harness with a grammar and no formatter."""
+
+    def parse(self, text: str, filename: str = "sql.toml") -> manifest.Manifest:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / filename
+        path.write_text(text)
+        return manifest.parse(path)
+
+    def test_omitted_flag_still_requires_a_reference(self):
+        self.assertFalse(manifest.parse(
+            Path(__file__).resolve().parent / "languages" / "json.toml"
+        ).highlight_only)
+
+    def test_flag_records_the_reason_and_clears_formatter_fields(self):
+        parsed = self.parse(
+            'name = "sql"\n'
+            'extensions = [".sql"]\n'
+            'grammar = "tree-sitter-sql==0.3.11"\n'
+            'grammar_module = "tree_sitter_sql"\n'
+            'injection_aliases = ["sql"]\n'
+            "highlight_only = true\n"
+            'highlight_only_reason = "formatting is deferred"\n'
+        )
+
+        self.assertTrue(parsed.highlight_only)
+        self.assertEqual(parsed.highlight_only_reason, "formatting is deferred")
+        self.assertEqual(parsed.reference, "")
+        self.assertEqual(parsed.widths, ())
+        self.assertEqual(parsed.gate3, "")
+        with self.assertRaisesRegex(manifest.ManifestError, "no reference"):
+            parsed.reference_command(80)
+
+    def test_reason_is_required(self):
+        with self.assertRaisesRegex(manifest.ManifestError, "highlight_only_reason"):
+            self.parse(
+                'name = "sql"\n'
+                'extensions = [".sql"]\n'
+                'grammar = "tree-sitter-sql==0.3.11"\n'
+                'grammar_module = "tree_sitter_sql"\n'
+                'injection_aliases = ["sql"]\n'
+                "highlight_only = true\n"
+            )
+
+    def test_a_reference_beside_the_flag_is_rejected(self):
+        """A command nobody ran must not sit next to the flag that says so."""
+        with self.assertRaisesRegex(manifest.ManifestError, "must not set"):
+            self.parse(
+                'name = "sql"\n'
+                'extensions = [".sql"]\n'
+                'grammar = "tree-sitter-sql==0.3.11"\n'
+                'grammar_module = "tree_sitter_sql"\n'
+                'injection_aliases = ["sql"]\n'
+                "highlight_only = true\n"
+                'highlight_only_reason = "formatting is deferred"\n'
+                'reference = "sqlfmt"\n'
+            )
+
+    def test_reason_without_the_flag_is_rejected(self):
+        with self.assertRaisesRegex(manifest.ManifestError, "not true"):
+            self.parse(
+                BASE + 'highlight_only_reason = "formatting is deferred"\n',
+                filename="json.toml",
+            )
+
+    def test_an_aliased_highlight_only_guest_is_not_formatted(self):
+        guest = self.parse(
+            'name = "sql"\n'
+            'extensions = [".sql"]\n'
+            'grammar = "tree-sitter-sql==0.3.11"\n'
+            'grammar_module = "tree_sitter_sql"\n'
+            'injection_aliases = ["sql"]\n'
+            "highlight_only = true\n"
+            'highlight_only_reason = "formatting is deferred"\n'
+        )
+        host = self.parse(
+            'name = "markdown"\n'
+            'extensions = [".md"]\n'
+            'grammar = "tree-sitter-markdown==0.5.1"\n'
+            'grammar_module = "tree_sitter_markdown"\n'
+            'injection_aliases = ["markdown"]\n'
+            'reference = "prettier --print-width {width}"\n'
+            'reference_version = "1.0.0"\n'
+            'reference_width = "flag"\n'
+            "widths = [80]\n"
+            'gate3 = "default"\n'
+            "injections = [{ node = \"fenced_code_block\", info = \"info_string\", "
+            "content = \"code_fence_content\" }]\n",
+            filename="markdown.toml",
+        )
+        aliases = manifest.injection_map({"markdown": host, "sql": guest})
+
+        self.assertEqual(
+            manifest.formatted_guests(host, aliases), frozenset({"markdown"})
+        )
 
 
 if __name__ == "__main__":

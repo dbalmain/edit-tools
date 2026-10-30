@@ -124,6 +124,9 @@ class Report:
     # Languages excluded from every gate, mapped to why: own package missing,
     # or a guest they format is pending.
     pending: dict = field(default_factory=dict)
+    # Highlight-only languages, mapped to the manifest reason. Not pending:
+    # there is no format package to wait for.
+    highlight_only: dict = field(default_factory=dict)
 
     @property
     def disqualified(self) -> bool:
@@ -192,21 +195,30 @@ def overflow_lines(text: str, width: int, tokens: list[str]) -> int:
 
 
 def corpus(manifests: dict[str, mf.Manifest]) -> list[tuple[Path, mf.Manifest]]:
-    """Every tree whose language is in `manifests`, with its manifest.
+    """Every formattable tree whose language is in `manifests`, with its manifest.
 
-    A tree whose language has no manifest is an error, not a skip: it means a
-    manifest was deleted or a tree was committed without one, and silently
-    scoring 14 of 15 languages is how a regression hides.
+    Highlight-only languages have trees and no formatter. Those trees are not
+    cases and not orphans. A tree whose language has no manifest is an error
+    when this is the full formattable roster: a manifest was deleted or a tree
+    was committed without one, and silently scoring 14 of 15 languages is how
+    a regression hides. A subset (``--language``, or a language still awaiting
+    its package) leaves the other trees out on purpose.
     """
+    known = mf.load_all()
+    highlight_only = {name for name, m in known.items() if m.highlight_only}
+    scoring = {name: m for name, m in manifests.items() if name not in highlight_only}
     out = []
     orphans = []
     for path in sorted(TREES.glob("*.tree.json")):
         language = json.loads(path.read_text())["language"]
-        if language in manifests:
-            out.append((path, manifests[language]))
+        if language in highlight_only:
+            continue
+        if language in scoring:
+            out.append((path, scoring[language]))
         else:
             orphans.append((path.name, language))
-    if orphans and len(manifests) == len(mf.load_all()):
+    formattable = sum(1 for name in known if name not in highlight_only)
+    if orphans and len(scoring) == formattable:
         names = ", ".join(f"{n} ({lang})" for n, lang in orphans[:5])
         sys.exit(f"trees with no manifest: {names}")
     return out
@@ -571,11 +583,19 @@ def main() -> int:
     known = mf.bootstrap()
     submission = args.submission.resolve()
     manifests = mf.selected(known, args.language)
+    highlight_only = {n: m for n, m in manifests.items() if m.highlight_only}
+    formattable = mf.formattable(manifests)
     pending = package_status.awaiting_package(
-        package_status.roster_on_disk(submission), manifests, known
+        package_status.roster_on_disk(submission), formattable, known
     )
-    scored = {n: m for n, m in manifests.items() if n not in pending}
+    scored = {n: m for n, m in formattable.items() if n not in pending}
     if not scored:
+        if highlight_only and not pending:
+            for name in sorted(highlight_only):
+                reason = highlight_only[name].highlight_only_reason
+                print(f"  highlight-only   {name} ({reason})")
+            print("nothing to score")
+            return 0
         names = ", ".join(
             f"{n} ({pending[n]})" for n in sorted(pending)
         )
@@ -583,15 +603,20 @@ def main() -> int:
         return 0 if args.language else 1
     rep = score(submission, scored, args.verbose, known)
     rep.pending = {n: pending[n] for n in sorted(pending)}
+    rep.highlight_only = {
+        n: highlight_only[n].highlight_only_reason for n in sorted(highlight_only)
+    }
 
     if args.json:
         print(json.dumps(rep.__dict__, indent=2))
         return 0 if not rep.disqualified else 1
 
     print(f"submission: {rep.submission}\n")
-    if rep.pending:
+    if rep.pending or rep.highlight_only:
         for name, reason in rep.pending.items():
             print(f"  awaiting package   {name} ({reason})")
+        for name, reason in rep.highlight_only.items():
+            print(f"  highlight-only     {name} ({reason})")
         print()
     for name, g in rep.gates.items():
         mark = "PASS" if g["pass"] else "FAIL"

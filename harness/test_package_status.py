@@ -294,6 +294,50 @@ class LivePendingPropagationTests(unittest.TestCase):
 
         self.assertIn("json is pending", section)
 
+    def test_highlight_only_absence_does_not_pend_its_host(self):
+        """No format package is the declaration, not a missing onboard.
+
+        Markdown's info site can name every alias. If a highlight-only
+        language counted as a missing format package, markdown would pend
+        on a package the manifest has said will not exist.
+        """
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        path = root / "sql.toml"
+        path.write_text(
+            "\n".join(
+                (
+                    'name = "sql"',
+                    'extensions = [".sql"]',
+                    'grammar = "tree-sitter-sql==0.3.11"',
+                    'grammar_module = "tree_sitter_sql"',
+                    'injection_aliases = ["sql"]',
+                    "highlight_only = true",
+                    'highlight_only_reason = "formatting is deferred"',
+                    "",
+                )
+            )
+        )
+        sql = manifest.parse(path)
+        host = _parse_lang(
+            root,
+            "markdown",
+            extra=(
+                "[[injections]]\n"
+                'node = "fenced_code_block"\n'
+                'info = "info_string"\n'
+                'content = "code_fence_content"\n'
+            ),
+        )
+        manifests = {"sql": sql, "markdown": host}
+
+        pending = package_status.awaiting_package(
+            lambda name: name == "markdown", manifests
+        )
+
+        self.assertEqual(pending, {})
+
 
 class RosterPredicateTests(unittest.TestCase):
     """The seam itself: the closure is pure, and only the roster touches disk."""

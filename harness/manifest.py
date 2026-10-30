@@ -12,6 +12,11 @@ call `bootstrap()`, which reads the manifests, notices a grammar module it canno
 import, and re-execs itself under `uv run --with <pinned requirement>`. Adding a
 grammar is then a line in the new language's own manifest.
 
+A language that is highlighted and not formatted sets `highlight_only` and
+`highlight_only_reason`, and omits the reference-formatter fields. The
+formatter scorer, gate 3, and the reference corpus skip it. Filling those
+fields with a command nobody ran is the failure that flag exists to prevent.
+
 Not a module in a package: harness scripts are standalone `uv` scripts, so they
 `sys.path.insert` this directory and import it by name.
 """
@@ -39,13 +44,18 @@ _BOOTSTRAPPED = "EDITOR_TOOLS_GRAMMARS_READY"
 _REQUIRED = ("name", "extensions", "grammar", "grammar_module", "reference",
              "reference_version", "widths", "reference_width", "gate3",
              "injection_aliases")
-_KNOWN = set(_REQUIRED) | {"grammar_symbol", "gate3_requires",
-                           "transparent_wrappers", "equivalent_kinds",
-                           "comment_kinds", "layout_leaves", "whitespace_nodes", "optional_tokens", "equivalent_tokens",
-                           "prose_nodes", "prose_prefix_nodes",
-                           "injections",
-                           "incomparable", "corpus_thresholds",
-                           "secondary_grammars"}
+# Present only on a formatted language. A highlight-only manifest that set
+# any of these would be describing a reference formatter it does not have,
+# and a loader that ignored the keys would hide the typo.
+_FORMATTER_FIELDS = ("reference", "reference_version", "widths", "reference_width",
+                     "gate3", "gate3_requires", "incomparable", "corpus_thresholds")
+_KNOWN = set(_REQUIRED) | set(_FORMATTER_FIELDS) | {
+    "grammar_symbol", "highlight_only", "highlight_only_reason",
+    "transparent_wrappers", "equivalent_kinds",
+    "comment_kinds", "layout_leaves", "whitespace_nodes", "optional_tokens", "equivalent_tokens",
+    "prose_nodes", "prose_prefix_nodes",
+    "injections",
+    "secondary_grammars"}
 
 
 class ManifestError(Exception):
@@ -155,6 +165,11 @@ class Manifest:
     # quote/list owns them, so they are neither prose content nor whitespace.
     prose_prefix_nodes: frozenset[str] = frozenset()
     corpus_thresholds: dict[str, CorpusThreshold] = field(default_factory=dict)
+    # Grammar, corpus, and trees, and no reference formatter. The formatter
+    # fields above are empty and `reference_command` refuses. The reason is
+    # required so a skip is a decision someone can read, not a missing key.
+    highlight_only: bool = False
+    highlight_only_reason: str = ""
 
     @property
     def token_canon(self) -> dict[str, str]:
@@ -171,6 +186,11 @@ class Manifest:
         return self.reference_width == "fixed"
 
     def reference_command(self, width: int) -> str:
+        if self.highlight_only:
+            raise ManifestError(
+                f"{self.path.name}: highlight-only language has no reference "
+                f"formatter ({self.highlight_only_reason})"
+            )
         return self.reference.replace("{width}", str(width))
 
 
@@ -442,34 +462,69 @@ def parse(path: Path) -> Manifest:
             f"(`tree-sitter-x==1.2.3`, or `name @ git+https://...`), got {grammar!r}"
         )
 
-    widths = tuple(_need(raw, "widths", list, path))
-    if not widths or not all(isinstance(w, int) and w > 0 for w in widths):
-        raise ManifestError(f"{path.name}: `widths` must be a non-empty list of ints")
-
-    ref_width = _need(raw, "reference_width", str, path)
-    reference = _need(raw, "reference", str, path)
-    if ref_width == "flag":
-        if "{width}" not in reference:
-            raise ManifestError(
-                f"{path.name}: reference_width = \"flag\" but `reference` has no "
-                f"`{{width}}` placeholder -- the width would never reach the tool"
-            )
-    elif ref_width == "fixed":
-        if "{width}" in reference:
-            raise ManifestError(
-                f"{path.name}: reference_width = \"fixed\" but `reference` "
-                f"interpolates `{{width}}`; use \"flag\" instead"
-            )
-        if len(widths) != 1:
-            raise ManifestError(
-                f"{path.name}: reference_width = \"fixed\" needs exactly one width "
-                f"(the reference has only one output), got {list(widths)}"
-            )
-    else:
+    highlight_only = raw.get("highlight_only", False)
+    if not isinstance(highlight_only, bool):
+        raise ManifestError(f"{path.name}: `highlight_only` must be a boolean")
+    reason = raw.get("highlight_only_reason", "")
+    if not isinstance(reason, str):
         raise ManifestError(
-            f"{path.name}: `reference_width` must be \"flag\" or \"fixed\", "
-            f"got {ref_width!r}"
+            f"{path.name}: `highlight_only_reason` must be a string"
         )
+    if highlight_only:
+        if not reason.strip():
+            raise ManifestError(
+                f"{path.name}: `highlight_only` requires a non-empty "
+                f"`highlight_only_reason` (why there is no reference formatter)"
+            )
+        forbidden = [key for key in _FORMATTER_FIELDS if key in raw]
+        if forbidden:
+            raise ManifestError(
+                f"{path.name}: highlight-only manifest must not set "
+                f"{forbidden}; those fields describe a reference formatter"
+            )
+        widths: tuple[int, ...] = ()
+        ref_width = ""
+        reference = ""
+        reference_version = ""
+        gate3 = ""
+    else:
+        if "highlight_only_reason" in raw:
+            raise ManifestError(
+                f"{path.name}: `highlight_only_reason` is set but "
+                f"`highlight_only` is not true"
+            )
+        widths = tuple(_need(raw, "widths", list, path))
+        if not widths or not all(isinstance(w, int) and w > 0 for w in widths):
+            raise ManifestError(
+                f"{path.name}: `widths` must be a non-empty list of ints"
+            )
+
+        ref_width = _need(raw, "reference_width", str, path)
+        reference = _need(raw, "reference", str, path)
+        if ref_width == "flag":
+            if "{width}" not in reference:
+                raise ManifestError(
+                    f"{path.name}: reference_width = \"flag\" but `reference` has no "
+                    f"`{{width}}` placeholder -- the width would never reach the tool"
+                )
+        elif ref_width == "fixed":
+            if "{width}" in reference:
+                raise ManifestError(
+                    f"{path.name}: reference_width = \"fixed\" but `reference` "
+                    f"interpolates `{{width}}`; use \"flag\" instead"
+                )
+            if len(widths) != 1:
+                raise ManifestError(
+                    f"{path.name}: reference_width = \"fixed\" needs exactly one width "
+                    f"(the reference has only one output), got {list(widths)}"
+                )
+        else:
+            raise ManifestError(
+                f"{path.name}: `reference_width` must be \"flag\" or \"fixed\", "
+                f"got {ref_width!r}"
+            )
+        reference_version = _need(raw, "reference_version", str, path)
+        gate3 = _need(raw, "gate3", str, path)
 
     extensions = tuple(_need(raw, "extensions", list, path))
     if not extensions or not all(
@@ -548,10 +603,12 @@ def parse(path: Path) -> Manifest:
         injections=_injections(raw, path),
         secondary_grammars=_secondary_grammars(raw, path),
         reference=reference,
-        reference_version=_need(raw, "reference_version", str, path),
+        reference_version=reference_version,
         widths=widths,
         reference_width=ref_width,
-        gate3=_need(raw, "gate3", str, path),
+        gate3=gate3,
+        highlight_only=highlight_only,
+        highlight_only_reason=reason.strip(),
         gate3_requires=tuple(raw.get("gate3_requires", [])),
         transparent_wrappers=frozenset(raw.get("transparent_wrappers", [])),
         equivalent_kinds=tuple(equiv),
@@ -630,7 +687,9 @@ def formatted_guests(
     Same routing `injection.region_for` uses: a `guest` field is looked up in
     the alias map, and an `info` site can resolve to any alias. Opaque sites
     (`format = false`) splice a parse for readers but emit the host's bytes,
-    so their package is never loaded.
+    so their package is never loaded. A highlight-only alias is still a parse
+    guest and is not a formatted one: there is no format package to load, and
+    counting it would pend every info-site host on a package that will not exist.
     """
     names: set[str] = set()
     for site in host.injections:
@@ -638,11 +697,23 @@ def formatted_guests(
             continue
         if site.guest is not None:
             guest = aliases.get(site.guest)
-            if guest is not None:
+            if guest is not None and not guest.highlight_only:
                 names.add(guest.name)
             continue
-        names.update(m.name for m in aliases.values())
+        names.update(
+            m.name for m in aliases.values() if not m.highlight_only
+        )
     return frozenset(names)
+
+
+def formattable(manifests: dict[str, Manifest]) -> dict[str, Manifest]:
+    """Drop highlight-only languages from a formatter-facing selection.
+
+    The grammar, corpus, and trees stay in the roster. The formatter scorer,
+    gate 3, and the reference corpus do not apply to a language that has said
+    it has no reference formatter.
+    """
+    return {name: m for name, m in manifests.items() if not m.highlight_only}
 
 
 # --------------------------------------------------------------------------
