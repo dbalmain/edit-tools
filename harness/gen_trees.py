@@ -370,7 +370,7 @@ def main() -> int:
     seen: dict[str, Path] = {}
 
     for name, m in manifests.items():
-        package = package_for(name)
+        package = None if m.highlight_only else package_for(name)
         for path in sources(m):
             # Two extensions can share a stem (`app.ts` / `app.tsx`); the tree
             # name has no room for both, so say so rather than overwrite.
@@ -392,7 +392,9 @@ def main() -> int:
             if problems:
                 failures.extend(problems)
                 continue
-            doc = formatter_view(doc, package)
+            # A highlight-only language has no format package. The frozen tree
+            # is the syntax view; there is no source-partition projection.
+            doc = formatter_view(doc, {} if package is None else package)
             dest = OUT / f"{key}.tree.json"
             dest.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
             written += 1

@@ -358,6 +358,60 @@ class PendingMainTests(unittest.TestCase):
         )
         self.assertEqual(score_run.call_args.args[1], {"toml": self.manifests["toml"]})
 
+    def test_highlight_only_is_reported_and_not_scored(self):
+        path = self.submission / "langs" / "sql.toml"
+        path.write_text(
+            "\n".join(
+                (
+                    'name = "sql"',
+                    'extensions = [".sql"]',
+                    'grammar = "tree-sitter-sql==0.3.11"',
+                    'grammar_module = "tree_sitter_sql"',
+                    'injection_aliases = ["sql"]',
+                    "highlight_only = true",
+                    'highlight_only_reason = "formatting is deferred"',
+                    "",
+                )
+            )
+        )
+        sql = manifest.parse(path)
+        self.manifests["sql"] = sql
+        for name in ("json", "toml"):
+            (self.submission / "packages" / f"{name}.json").write_text("{}")
+
+        result, report, score_run = self.run_main(self.manifests)
+
+        self.assertEqual(result, 0)
+        self.assertEqual(report.highlight_only, {"sql": "formatting is deferred"})
+        self.assertEqual(
+            set(score_run.call_args.args[1]),
+            {"json", "toml"},
+        )
+
+    def test_selecting_only_a_highlight_only_language_passes(self):
+        path = self.submission / "langs" / "sql.toml"
+        path.write_text(
+            "\n".join(
+                (
+                    'name = "sql"',
+                    'extensions = [".sql"]',
+                    'grammar = "tree-sitter-sql==0.3.11"',
+                    'grammar_module = "tree_sitter_sql"',
+                    'injection_aliases = ["sql"]',
+                    "highlight_only = true",
+                    'highlight_only_reason = "formatting is deferred"',
+                    "",
+                )
+            )
+        )
+        sql = manifest.parse(path)
+        self.manifests["sql"] = sql
+
+        result, _, score_run = self.run_main({"sql": sql}, "--language", "sql")
+
+        self.assertEqual(result, 0)
+        score_run.assert_not_called()
+
     def test_a_host_is_scored_when_its_guest_package_exists(self):
         """A guest that exists and would refuse is still scored, host included."""
         langs = self.submission / "langs"
@@ -568,6 +622,44 @@ class TabsCountAsColumns(unittest.TestCase):
         line = " " * 16 + "0123456789"
         self.assertEqual(score.overflow_lines(line, 20, []), 1)
         self.assertEqual(score.overflow_lines(line, 30, []), 0)
+
+
+class HighlightOnlyCorpusTests(unittest.TestCase):
+    """Highlight-only trees must not weaken the full-roster orphan check.
+
+    `score.corpus` errors when a tree has no manifest, but only on a full
+    roster: a `--language` subset leaves every other tree out on purpose.
+    Comparing that roster to `load_all()` counted highlight-only languages,
+    so the lengths never matched and a stray tree was skipped.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.known = manifest.load_all()
+
+    def _tree(self, name: str, language: str) -> None:
+        (self.root / name).write_text(json.dumps({"language": language}))
+
+    def test_highlight_only_trees_are_omitted_and_unknown_trees_still_fail(self):
+        self._tree("sql__a.tree.json", "sql")
+        self._tree("json__a.tree.json", "json")
+        self._tree("zz__a.tree.json", "zz")
+        with mock.patch.object(score, "TREES", self.root):
+            with self.assertRaises(SystemExit) as caught:
+                score.corpus(manifest.formattable(self.known))
+        message = str(caught.exception)
+        self.assertIn("zz__a.tree.json", message)
+        self.assertNotIn("sql__a.tree.json", message)
+
+    def test_a_subset_keeps_its_trees_and_skips_the_rest(self):
+        self._tree("sql__a.tree.json", "sql")
+        self._tree("json__a.tree.json", "json")
+        self._tree("zz__a.tree.json", "zz")
+        with mock.patch.object(score, "TREES", self.root):
+            got = score.corpus({"json": self.known["json"]})
+        self.assertEqual([path.name for path, _ in got], ["json__a.tree.json"])
 
 
 if __name__ == "__main__":

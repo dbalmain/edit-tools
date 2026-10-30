@@ -70,7 +70,14 @@ def awaiting_package(
     on that guest's package whether or not we asked to score the guest.
     """
     all_manifests = all_manifests if all_manifests is not None else manifests
-    missing = {name for name in all_manifests if not available(name)}
+    # Highlight-only languages have no format package on purpose. Treating
+    # that absence as "awaiting" would report a package nobody is going to
+    # write, and would pend any host that still listed them as a guest.
+    missing = {
+        name
+        for name, m in all_manifests.items()
+        if not m.highlight_only and not available(name)
+    }
     aliases = mf.injection_map(all_manifests)
     direct = {
         name: mf.formatted_guests(m, aliases) for name, m in all_manifests.items()

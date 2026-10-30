@@ -213,14 +213,23 @@ def main(argv=None) -> int:
 
     manifests = mf.selected(mf.bootstrap(), args.language)
     any_seen = False
+    skipped = False
     all_passed = True
     for name, m in sorted(manifests.items()):
+        if m.highlight_only:
+            print(f"{name}  --  highlight-only, no reference "
+                  f"({m.highlight_only_reason})")
+            print()
+            skipped = True
+            continue
         s = stats_for(m)
         if s is None:
             continue
         any_seen = True
         all_passed = report(name, s) and all_passed
     if not any_seen:
+        if skipped:
+            return 0
         print("no corpus found")
         return 1
     return 0 if all_passed else 1

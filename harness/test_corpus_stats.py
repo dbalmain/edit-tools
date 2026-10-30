@@ -99,7 +99,9 @@ class CorpusStatsGateTests(unittest.TestCase):
         with (
             mock.patch.object(corpus_stats.mf, "bootstrap", return_value={}),
             mock.patch.object(
-                corpus_stats.mf, "selected", return_value={"python": object()}
+                corpus_stats.mf,
+                "selected",
+                return_value={"python": mock.Mock(highlight_only=False)},
             ),
             mock.patch.object(corpus_stats, "stats_for", return_value=measured),
         ):

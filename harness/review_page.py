@@ -445,10 +445,13 @@ def status_section(
         counts = {"accepted": 0, "stale": 0, "unreviewed": 0}
         for record in mine:
             counts[states[record.id][0]] += 1
-        cases = len(manifests[name].widths) * len(
-            score.corpus({name: manifests[name]})
-        )
-        note = pending[name] if name in pending else f"{cases - len(mine)} agree"
+        manifest = manifests[name]
+        if manifest.highlight_only:
+            cases = 0
+            note = manifest.highlight_only_reason
+        else:
+            cases = len(manifest.widths) * len(score.corpus({name: manifest}))
+            note = pending[name] if name in pending else f"{cases - len(mine)} agree"
         rows.append(
             f"<tr><td><strong>{html.escape(name)}</strong></td>"
             f"<td class='meta'>{html.escape(note)}</td>"
@@ -489,11 +492,12 @@ def main() -> int:
     parsers = mf.parsers(known)
     packages = highlight_packages(submission)
 
+    formattable = mf.formattable(selected)
     scored = {
         name: m
-        for name, m in selected.items()
+        for name, m in formattable.items()
         if name not in package_status.awaiting_package(
-            package_status.roster_on_disk(submission), selected, known
+            package_status.roster_on_disk(submission), formattable, known
         )
     }
     records, problems = review_formatter.divergences(submission, score.corpus(scored))
