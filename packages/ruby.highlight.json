@@ -6,6 +6,7 @@
     "string",
     "string.escape",
     "string.special",
+    "regexp",
     "number",
     "constant",
     "keyword",
@@ -173,11 +174,7 @@
       "type": "string_content",
       "scope": "string.special"
     },
-    {
-      "parent": "regex",
-      "type": "/",
-      "scope": "string"
-    },
+    { "parent": "regex", "scope": "regexp" },
     {
       "parent": "pair",
       "type": ":",
