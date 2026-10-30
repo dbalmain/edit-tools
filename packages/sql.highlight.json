@@ -3,6 +3,9 @@
   "grammar": {
     "name": "tree-sitter-sql"
   },
+  "notes": [
+    "An object_reference name under an invocation is the callee. The same identifier, field name and no parent_field, is also a relation or a qualifier nested in the call: coalesce((select x from users), 0) paints users function, and sum(t.x) paints t function. The row cannot see that the object_reference's parent is invocation rather than relation or field. Dropping it would paint every callee type, the relation paint. from users outside a call stays type, and a subquery in FROM is not inside the invocation."
+  ],
   "scopes": [
     "comment",
     "string",
