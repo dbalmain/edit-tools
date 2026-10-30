@@ -201,6 +201,68 @@ class FixtureIdentityTests(IsolatedFixtures):
         self.assertEqual(rc, 1, text)
         self.assertIn("1 new BREAK", text)
 
+    def _same_symptom_different_bytes(self):
+        """Two BREAKs. Same coarse symptom, different full fingerprint.
+
+        `symptom` keeps the return code, the stdout length, the first 48
+        bytes, and the first mismatch window. Byte 51 is past all of that.
+        """
+        known = self._diverge(b"R" + b"a" * 60, js_out=b"J" + b"b" * 60)
+        novel = self._diverge(b"R" + b"a" * 50 + b"Q" + b"a" * 9, js_out=b"J" + b"b" * 60)
+        self.assertEqual(doc_fuzz.symptom(*known), doc_fuzz.symptom(*novel))
+        self.assertNotEqual(doc_fuzz.fingerprint(*known), doc_fuzz.fingerprint(*novel))
+        return known, novel
+
+    def test_a_capped_symptom_does_not_count_an_unseen_fingerprint_as_known(self):
+        # Two cases reproduce a saved failure. A third has the same symptom
+        # and a different fingerprint, and its origin is not on disk. The
+        # cap used to skip shrinking and still add it to `known`, so the
+        # run exited 0.
+        known, novel = self._same_symptom_different_bytes()
+        stored = _leaf_case("stored-fixture")
+        doc_fuzz.write_fixture(stored, *known, stored.origin(), None)
+        cases = [
+            _leaf_case("known-a"),
+            _leaf_case("known-b"),
+            _leaf_case("novel-case"),
+        ]
+
+        def fake_pair(tree: Path, width: int, packages: Path):
+            data = json.loads(tree.read_text(encoding="utf-8"))
+            if data.get("source") == "novel-case":
+                return novel
+            return known
+
+        doc_fuzz.invoke_pair = fake_pair
+        doc_fuzz.generate_many = lambda seed, count: cases
+        rc, text = self._run(["--cases", "3", "--seed", "1", "--no-record"])
+        self.assertEqual(rc, 1, text)
+        self.assertIn("0 new BREAK", text)
+        self.assertIn("2 known BREAK", text)
+        self.assertIn("1 UNCHECKED", text)
+        self.assertNotIn("3 known BREAK", text)
+
+    def test_a_capped_case_whose_fingerprint_is_already_stored_stays_known(self):
+        # The cap may skip shrinking. It may still call the case known when
+        # the unshrunk outputs are the fixture, because that fingerprint is
+        # the same function shrink would record.
+        known, _novel = self._same_symptom_different_bytes()
+        stored = _leaf_case("stored-fixture")
+        doc_fuzz.write_fixture(stored, *known, stored.origin(), None)
+        cases = [_leaf_case("known-a"), _leaf_case("known-b"), _leaf_case("known-c")]
+
+        def fake_pair(tree: Path, width: int, packages: Path):
+            return known
+
+        doc_fuzz.invoke_pair = fake_pair
+        doc_fuzz.generate_many = lambda seed, count: cases
+        rc, text = self._run(["--cases", "3", "--seed", "1", "--no-record"])
+        self.assertEqual(rc, 0, text)
+        self.assertIn("0 new BREAK", text)
+        self.assertIn("3 known BREAK", text)
+        self.assertIn("0 UNCHECKED", text)
+        self.assertIn("[KNOWN]", text)
+
 
 class MultilineReachabilityTests(unittest.TestCase):
     """The true arm of `multiline` on `t:word` has to be generable."""

@@ -1502,6 +1502,9 @@ def main() -> int:
     ran = 0
     new_breaks: list[str] = []
     known = 0
+    # A symptom seen twice may stop shrinking. Those cases are not known
+    # unless the unshrunk fingerprint is already a fixture.
+    unchecked = 0
     opcodes: set[str] = set()
     themes: dict[str, int] = {}
     refuse_samples: list[str] = []
@@ -1510,7 +1513,7 @@ def main() -> int:
     reported: set[str] = set()
 
     def consume(batch: list[Case]) -> None:
-        nonlocal refused, ran, known
+        nonlocal refused, ran, known, unchecked
         pairs = run_cases(batch, args.jobs)
         for case, (rust, js) in zip(batch, pairs):
             ran += 1
@@ -1527,11 +1530,16 @@ def main() -> int:
             origin = case.origin()
             sig = symptom(rust, js)
             seen_symptom[sig] = seen_symptom.get(sig, 0) + 1
-            # Cap only an origin we have never recorded. One that is already
-            # on disk is known only when shrink reproduces that fingerprint;
-            # a different BREAK, including a one-sided refusal, is new.
+            # Cap only an origin we have never recorded. Stopping the shrink
+            # is a budget. The unshrunk fingerprint is the same function a
+            # shrink would record, so a hit is that fixture. Anything else
+            # was not checked and must not be counted as known.
             if origin not in origins and seen_symptom[sig] > 2:
-                known += 1
+                fp = fingerprint(rust, js)
+                if fp in initial_fps or fp in reported:
+                    known += 1
+                else:
+                    unchecked += 1
                 continue
             shrunk, sr, sj = shrink(case, cache)
             fp = fingerprint(sr, sj)
@@ -1566,7 +1574,8 @@ def main() -> int:
             elapsed = time.monotonic() - started
             print(
                 f"  … {ran} cases in {elapsed:.0f}s, "
-                f"{totals['BREAK']} BREAK ({len(new_breaks)} new, {known} known), "
+                f"{totals['BREAK']} BREAK ({len(new_breaks)} new, {known} known, "
+                f"{unchecked} unchecked), "
                 f"{totals['EXEC']} EXEC, {refused} refuse",
                 flush=True,
             )
@@ -1577,7 +1586,7 @@ def main() -> int:
     emitted = ran - refused - totals["EXEC"]
     if refuse_rate > REFUSE_BUDGET and ran >= 20:
         status = "FAULT"
-    elif totals["EXEC"] or new_breaks or fixture_bad:
+    elif totals["EXEC"] or new_breaks or fixture_bad or unchecked:
         status = "FAIL"
     elif known:
         status = "KNOWN"
@@ -1586,7 +1595,7 @@ def main() -> int:
 
     print(
         f"[{status}] doc-fuzz  "
-        f"{len(new_breaks)} new BREAK  {known} known BREAK  "
+        f"{len(new_breaks)} new BREAK  {known} known BREAK  {unchecked} UNCHECKED  "
         f"{totals['SOFT']} SOFT  {totals['COSMETIC']} COSMETIC  "
         f"{totals['MATCH']} MATCH  {totals['EXEC']} EXEC  "
         f"({ran} cases, {emitted} emitted, {refused} refuse = {refuse_rate:.0%}, "
