@@ -18,6 +18,18 @@ function expectedFormats() {
   return names.join(" or ");
 }
 
+/** Unicode code-point order. `Array.prototype.sort` is UTF-16 order. */
+function compareCodePoints(left, right) {
+  const lc = [...left];
+  const rc = [...right];
+  const n = Math.min(lc.length, rc.length);
+  for (let i = 0; i < n; i++) {
+    const order = lc[i].codePointAt(0) - rc[i].codePointAt(0);
+    if (order !== 0) return order;
+  }
+  return lc.length - rc.length;
+}
+
 function unknownFormat(found) {
   return `unknown package format \`${found}\`; expected ${expectedFormats()}`;
 }
@@ -106,7 +118,10 @@ function loadPackage(raw) {
     if (!source || typeof source !== "object" || Array.isArray(source)) {
       throw new Refusal(`context row ${index} must be an object`);
     }
-    const unknown = Object.keys(source).filter((key) => !allowed.has(key)).sort();
+    const unknown = Object.keys(source).filter((key) => !allowed.has(key));
+    // Code-point order, matching Rust's UTF-8 byte sort. String `.sort()`
+    // compares UTF-16 units, so U+10000 (a surrogate pair) sorts before U+E000.
+    unknown.sort(compareCodePoints);
     if (unknown.length > 0) {
       throw new Refusal(`context row ${index}: unknown key \`${unknown[0]}\``);
     }

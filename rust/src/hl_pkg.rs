@@ -178,6 +178,8 @@ fn parse_row(row: &Value, index: usize, allows_first: bool) -> Result<ContextRul
         .map(String::as_str)
         .filter(|key| !allowed.contains(key))
         .collect();
+    // Code-point order. UTF-8 byte order already is that. JS must use the
+    // same order: UTF-16 `.sort()` puts U+10000 before U+E000.
     unknown.sort_unstable();
     if let Some(key) = unknown.first() {
         return Err(format!("context row {index}: unknown key `{key}`"));

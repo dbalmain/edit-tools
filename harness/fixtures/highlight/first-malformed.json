@@ -54,6 +54,16 @@
       "format": "et-highlight/2",
       "row": { "type": "literal", "firts": "0", "scope": "number" },
       "error": "context row 0: unknown key `firts`"
+    },
+    {
+      "format": "et-highlight/2",
+      "row": {
+        "type": "literal",
+        "scope": "number",
+        "\uE000": "a",
+        "\uD800\uDC00": "b"
+      },
+      "error": "context row 0: unknown key `\uE000`"
     }
   ]
 }
