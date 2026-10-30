@@ -18,14 +18,17 @@ builds well-typed rules over trees whose leaves really cover the source.
 its own invocation. Cases run in parallel.
 
 Both runtimes refusing is agreement, and it is also a generator fault when it
-is common: the run exits 2 if that fraction exceeds the budget. A BREAK is
-shrunk and written under `harness/fixtures/doc_fuzz/`. A fingerprint already
-on disk is a known divergence: `--fast` reports it and stays green, and fails
-if a saved fixture stops breaking or a new fingerprint appears. That is what
-lets an unfixed divergence stay visible without pinning `test.sh` red.
+is common: the run exits 2 if that fraction exceeds the budget. A timeout or
+a failure to exec is not agreement and not a refusal: nothing was emitted, and
+the run exits 1. A BREAK is shrunk and written under `harness/fixtures/doc_fuzz/`.
+Replaying a saved fixture must reproduce that fingerprint and those outputs.
+A generated case whose origin is already recorded is known only when shrink
+reaches the same fingerprint. `--fast` stays green for those, and fails if a
+saved failure changed or a new fingerprint appears.
 
 Exit 0 when every break is already a fixture (or there are none). Exit 1 on a
-new break or a fixture that no longer breaks. Exit 2 on a generator fault.
+new break, a fixture whose failure changed, or an execution failure. Exit 2
+on a generator fault.
 """
 
 from __future__ import annotations
@@ -117,9 +120,14 @@ class Result:
 
 
 def classify(rust: Run, js: Run) -> str:
-    """Same buckets as parity_fuzz.py. Both-refuse with the same stderr is MATCH."""
+    """Formatter outcomes. An invocation error is EXEC, never agreement.
+
+    parity_fuzz.py still treats a shared error string as MATCH. That is wrong
+    here: this summary counts every non-refusal as emitted output, so a pair
+    of timeouts would be a green run that formatted nothing.
+    """
     if rust.error or js.error:
-        return "MATCH" if rust.error == js.error else "BREAK"
+        return "EXEC"
     r_ok, j_ok = rust.rc == 0, js.rc == 0
     if r_ok and j_ok:
         return "MATCH" if rust.stdout == js.stdout else "BREAK"
@@ -378,6 +386,7 @@ class Gen:
         ops: set[str] = set()
         walk_ops(self.rules, ops)
         walk_ops(self.defs, ops)
+        # Set, not consulted. A header key here did not necessarily change a decision.
         for key in (
             "comment_gap",
             "blank_cap",
@@ -826,10 +835,21 @@ class Gen:
         children.append(self.build_named(depth - 1))
         return interior("block", children, start, self.buf.n)
 
+    def _word_with_newline(self) -> dict:
+        text = self.rng.choice(WORDS) + "\n" + self.rng.choice(WORDS)
+        return leaf(self.buf, "word", text, None)
+
     def build_stmt(self, depth: int) -> dict:
         self.ensure("stmt")
         start = self.buf.n
-        children = [self.build_named(depth - 1)]
+        # `multiline` on `t:word` is true only when that child's text contains
+        # a newline. build_word never emits one, so without this the true arm
+        # cannot run. The other branch keeps the single-line word reachable.
+        multiline = _tree_contains(self.rules["stmt"], ["multiline", ["t:word"]])
+        if multiline and self.rng.random() < 0.65:
+            children = [self._word_with_newline()]
+        else:
+            children = [self.build_named(depth - 1)]
         if self.rng.random() < 0.55:
             self.gap()
             children.append(leaf(self.buf, "note", self.rng.choice(["int", "str", "T"])))
@@ -910,7 +930,22 @@ OPCODES = {
 }
 
 
+def _tree_contains(value: Any, needle: list) -> bool:
+    if value == needle:
+        return True
+    if isinstance(value, list):
+        return any(_tree_contains(part, needle) for part in value)
+    if isinstance(value, dict):
+        return any(_tree_contains(part, needle) for part in value.values())
+    return False
+
+
 def walk_ops(value: Any, into: set[str]) -> None:
+    """Opcode and predicate names present in the syntax, not ones that ran.
+
+    Both arms of `when` are walked. A caller that treats this set as coverage
+    is counting source text, including the arm the predicate did not select.
+    """
     if isinstance(value, dict):
         for item in value.values():
             walk_ops(item, into)
@@ -1311,8 +1346,26 @@ def fixture_case(data: dict) -> Case:
     return Case(width=data["width"], package=data["package"], tree=data["tree"], theme=data.get("theme", ""))
 
 
+def _side_matches(run: Run, spec: dict) -> bool:
+    return (
+        run.rc == spec["rc"]
+        and run.error == spec.get("error", "")
+        and run.stderr == spec["stderr"]
+        and run.stdout.decode("utf-8", "replace") == spec["stdout"]
+    )
+
+
+def same_recorded_failure(data: dict, rust: Run, js: Run) -> bool:
+    """True only when the live pair is still this reviewed break."""
+    if classify(rust, js) != "BREAK":
+        return False
+    if fingerprint(rust, js) != data["fingerprint"]:
+        return False
+    return _side_matches(rust, data["rust"]) and _side_matches(js, data["js"])
+
+
 def check_fixtures(jobs: int) -> tuple[int, list[str]]:
-    """Re-run saved breaks. A fixture that no longer breaks is rot."""
+    """Re-run saved breaks. A different failure, or none, is rot."""
     notes: list[str] = []
     fixtures = load_fixtures()
     if not fixtures:
@@ -1320,14 +1373,34 @@ def check_fixtures(jobs: int) -> tuple[int, list[str]]:
     cases = [fixture_case(data) for data in fixtures.values()]
     pairs = run_cases(cases, jobs)
     bad = 0
-    for data, (rust, js) in zip(fixtures.values(), pairs):
-        klass = classify(rust, js)
-        if klass != "BREAK":
-            bad += 1
-            notes.append(
-                f"fixture {data['fingerprint']} is {klass}, was BREAK ({data['_path']})"
-            )
+    for data, (rust, js) in zip(fixtures.values(), pairs, strict=True):
+        if same_recorded_failure(data, rust, js):
+            continue
+        bad += 1
+        notes.append(
+            f"fixture {data['fingerprint']} is {classify(rust, js)} "
+            f"fp={fingerprint(rust, js)} ({data['_path']})"
+        )
     return bad, notes
+
+
+def format_generated(names: set[str]) -> str:
+    """Syntax and header keys present in the cases. Not an execution trace.
+
+    Predicate names include unselected `when` arms. A header name means the
+    key was set on the package, not that it changed a layout decision.
+    """
+    ops = sorted(name for name in names if not name.startswith(("pred:", "header:")))
+    preds = sorted(name.removeprefix("pred:") for name in names if name.startswith("pred:"))
+    headers = sorted(name.removeprefix("header:") for name in names if name.startswith("header:"))
+    lines = []
+    if ops:
+        lines.append("generated: " + " ".join(ops))
+    if preds:
+        lines.append("predicates: " + " ".join(preds))
+    if headers:
+        lines.append("headers: " + " ".join(headers))
+    return "\n".join(lines)
 
 
 def decode_out(raw: bytes) -> str:
@@ -1408,7 +1481,10 @@ def main() -> int:
         ops: set[str] = set()
         for case in cases:
             ops |= case.opcodes
-        print(f"validated {len(cases)} cases; opcodes: {' '.join(sorted(ops))}")
+        print(f"validated {len(cases)} cases")
+        text = format_generated(ops)
+        if text:
+            print(text)
         return 0
 
     if not RUST.exists() or not JS.exists():
@@ -1421,7 +1497,7 @@ def main() -> int:
     cache: dict[str, tuple[Run, Run]] = {}
     seen_symptom: dict[str, int] = {}
 
-    totals = {"BREAK": 0, "SOFT": 0, "COSMETIC": 0, "MATCH": 0}
+    totals = {"BREAK": 0, "SOFT": 0, "COSMETIC": 0, "MATCH": 0, "EXEC": 0}
     refused = 0
     ran = 0
     new_breaks: list[str] = []
@@ -1449,20 +1525,26 @@ def main() -> int:
             if klass != "BREAK":
                 continue
             origin = case.origin()
-            if origin in origins:
-                known += 1
-                continue
             sig = symptom(rust, js)
             seen_symptom[sig] = seen_symptom.get(sig, 0) + 1
-            if seen_symptom[sig] > 2:
+            # Cap only an origin we have never recorded. One that is already
+            # on disk is known only when shrink reproduces that fingerprint;
+            # a different BREAK, including a one-sided refusal, is new.
+            if origin not in origins and seen_symptom[sig] > 2:
                 known += 1
                 continue
             shrunk, sr, sj = shrink(case, cache)
             fp = fingerprint(sr, sj)
             path = None
-            if not args.no_record:
-                path = write_fixture(shrunk, sr, sj, origin, fixtures.get(fp))
-                fixtures[fp] = {"fingerprint": fp, "origins": [origin], "_path": str(path)}
+            previous = fixtures.get(fp)
+            have = list(previous.get("origins") or []) if previous else []
+            # Rewriting a fixture whose origin and fingerprint are already
+            # the ones on disk would dirty the tree on every --fast run.
+            if not args.no_record and not (origin in have and fp in initial_fps):
+                path = write_fixture(shrunk, sr, sj, origin, previous)
+                if origin not in have and len(have) < 8:
+                    have.append(origin)
+                fixtures[fp] = {"fingerprint": fp, "origins": have, "_path": str(path)}
             origins.add(origin)
             if fp in initial_fps or fp in reported:
                 known += 1
@@ -1485,17 +1567,17 @@ def main() -> int:
             print(
                 f"  … {ran} cases in {elapsed:.0f}s, "
                 f"{totals['BREAK']} BREAK ({len(new_breaks)} new, {known} known), "
-                f"{refused} refuse",
+                f"{totals['EXEC']} EXEC, {refused} refuse",
                 flush=True,
             )
 
     fixture_bad, fixture_notes = check_fixtures(args.jobs)
     elapsed = time.monotonic() - started
     refuse_rate = refused / ran if ran else 0.0
-    emitted = ran - refused
+    emitted = ran - refused - totals["EXEC"]
     if refuse_rate > REFUSE_BUDGET and ran >= 20:
         status = "FAULT"
-    elif new_breaks or fixture_bad:
+    elif totals["EXEC"] or new_breaks or fixture_bad:
         status = "FAIL"
     elif known:
         status = "KNOWN"
@@ -1506,12 +1588,13 @@ def main() -> int:
         f"[{status}] doc-fuzz  "
         f"{len(new_breaks)} new BREAK  {known} known BREAK  "
         f"{totals['SOFT']} SOFT  {totals['COSMETIC']} COSMETIC  "
-        f"{totals['MATCH']} MATCH  "
+        f"{totals['MATCH']} MATCH  {totals['EXEC']} EXEC  "
         f"({ran} cases, {emitted} emitted, {refused} refuse = {refuse_rate:.0%}, "
         f"{elapsed:.1f}s, seed {FAST_SEED if args.fast else seed})"
     )
-    if opcodes:
-        print("opcodes: " + " ".join(sorted(opcodes)))
+    generated = format_generated(opcodes)
+    if generated:
+        print(generated)
     if themes:
         print("themes: " + " ".join(f"{k}={v}" for k, v in sorted(themes.items())))
     for note in fixture_notes:
@@ -1527,7 +1610,7 @@ def main() -> int:
 
     if status == "FAULT":
         return 2
-    if new_breaks or fixture_bad:
+    if status == "FAIL":
         return 1
     return 0
 
