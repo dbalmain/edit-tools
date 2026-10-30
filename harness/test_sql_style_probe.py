@@ -7,6 +7,7 @@ cross; the counting is the probe's.
 """
 
 import io
+import json
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -45,6 +46,14 @@ def _same_signature(*_args, **_kwargs):
 
 
 class ProbeExitTest(unittest.TestCase):
+    def test_the_default_gallery_is_inside_the_checkout(self):
+        gallery = probe.DEFAULT_GALLERY
+        self.assertTrue(gallery.is_file(), gallery)
+        self.assertTrue(gallery.resolve().is_relative_to(probe.ROOT.resolve()))
+        self.assertNotIn(".ai", gallery.parts)
+        loaded = json.loads(gallery.read_text(encoding="utf-8"))
+        self.assertIn("one-line", {sample["id"] for sample in loaded["samples"]})
+
     def test_a_corpus_gate3_failure_fails_the_probe(self):
         def signature(*_args, **_kwargs):
             return None

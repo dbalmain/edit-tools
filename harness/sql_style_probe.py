@@ -6,10 +6,14 @@
 """Measure packages/sql.json against Dave's picks and the compact styles.
 
     ./harness/sql_style_probe.py
+    ./harness/sql_style_probe.py --gallery path/to/sql-gallery.json
 
-Parses the 14 gallery samples with the pinned grammar, formats each at width
+Parses the gallery samples with the pinned grammar, formats each at width
 80 with fmt-rust and fmt-js, and requires the two runtimes to agree
-byte-for-byte. The package is Dave's picks. `dave` compares it to
+byte-for-byte. The default gallery is the tracked one-sample fixture
+harness/fixtures/sql-style-gallery.json, which is what the unit tests read.
+The 14-sample measurement is an external file; pass it with --gallery.
+The package is Dave's picks. `dave` compares it to
 harness/sql_dave_expected.json, derived from compact-a's gallery renders
 (not written by Dave). compact-a compares that same formatting to the
 gallery render. compact-b is the package with indent 2 and `fill` in place
@@ -31,6 +35,7 @@ exit 1. A style miss is printed and does not change the exit status. This
 probe is the measurement, not a harness gate.
 """
 
+import argparse
 import difflib
 import json
 import os
@@ -45,7 +50,9 @@ import gen_trees  # noqa: E402
 import manifest as mf  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-GALLERY = Path("/home/dave/w/editor-tools/.ai/oct31/sql-gallery.json")
+# The suite's default. A full gallery is an explicit --gallery path, never a
+# file outside this checkout.
+DEFAULT_GALLERY = Path(__file__).resolve().parent / "fixtures" / "sql-style-gallery.json"
 WIDTH = "80"
 
 
@@ -133,12 +140,14 @@ def diff_text(got: str, want: str, label: str) -> str:
     return "\n".join(lines)
 
 
-def gallery_report(parser, manifests, package: dict, styles: dict) -> int:
+def gallery_report(parser, manifests, package: dict, gallery: dict) -> int:
     """Print the gallery measurement. Return the number of runtime disagreements.
 
     Style misses are printed and are not part of the count. dave and compact-a
     share one formatting of the package; a runtime disagreement is counted once.
+    `gallery` is the loaded document: samples plus the style output maps.
     """
+    styles = {style["id"]: style for style in gallery["styles"]}
     dave = json.loads(
         (Path(__file__).resolve().parent / "sql_dave_expected.json").read_text(
             encoding="utf-8"
@@ -156,7 +165,7 @@ def gallery_report(parser, manifests, package: dict, styles: dict) -> int:
         stage(a_dir, package)
         stage(b_dir, compact_b(package))
         samples = []
-        for sample in json.loads(GALLERY.read_text())["samples"]:
+        for sample in gallery["samples"]:
             doc, problems = gen_trees.parse_doc(
                 manifests["sql"],
                 sample["sql"].encode(),
@@ -215,8 +224,8 @@ def gallery_report(parser, manifests, package: dict, styles: dict) -> int:
                 print(f"\n### {sid}")
                 print(diff_text(got_f, want_f, sid))
             print(
-                f"\n{style}: {exact}/14 exact after keyword fold, "
-                f"{case_leftover}/14 differ only by non-keyword case"
+                f"\n{style}: {exact}/{len(samples)} exact after keyword fold, "
+                f"{case_leftover}/{len(samples)} differ only by non-keyword case"
             )
     return disagreements
 
@@ -295,18 +304,29 @@ def _gate3_why(before, after) -> str:
     return gate3._describe_generic(before[1], after[1])
 
 
-def main() -> int:
+def main(gallery_path: Path | None = None) -> int:
     manifests = mf.bootstrap()
     parser = mf.parser_for(manifests["sql"])
     package = json.loads((ROOT / "packages" / "sql.json").read_text(encoding="utf-8"))
-    gallery = json.loads(GALLERY.read_text(encoding="utf-8"))
-    styles = {style["id"]: style for style in gallery["styles"]}
-    disagreements = gallery_report(parser, manifests, package, styles)
+    path = DEFAULT_GALLERY if gallery_path is None else gallery_path
+    gallery = json.loads(path.read_text(encoding="utf-8"))
+    disagreements = gallery_report(parser, manifests, package, gallery)
     corpus_failures = corpus_report(parser, manifests, package)
     # Style misses stay in the gallery printout. Runtime disagreement and a
     # corpus correctness failure are the only exits.
     return 1 if disagreements or corpus_failures else 0
 
 
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--gallery",
+        type=Path,
+        default=DEFAULT_GALLERY,
+        help="gallery JSON (default: the tracked one-sample fixture)",
+    )
+    return parser.parse_args(argv)
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(parse_args().gallery))
