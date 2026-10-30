@@ -439,6 +439,11 @@
       "scope": "number"
     },
     {
+      "type": "literal",
+      "first": "Ee",
+      "scope": "string"
+    },
+    {
       "ancestor": "invocation",
       "parent": "object_reference",
       "field": "name",

@@ -221,6 +221,12 @@
       "scope": "type"
     },
     {
+      "parent": "apply",
+      "ancestor": "signature",
+      "type": "variable",
+      "scope": "type"
+    },
+    {
       "parent": "prefix",
       "field": "field",
       "parent_field": "constructor",

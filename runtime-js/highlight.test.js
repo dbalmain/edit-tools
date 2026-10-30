@@ -240,6 +240,29 @@ test("a first-byte row and a plain row compete by listed order", () => {
   ]);
 });
 
+test("a bare arrow parameter is not a body reference", () => {
+  // corpus/trees cannot hold this: fmt refuses arrow_function when the
+  // parameter is an identifier rather than formal_parameters.
+  const cases = [
+    ["javascript", "javascript.highlight.json", "javascript-arrow-parameter.tree.json"],
+    ["typescript", "typescript.highlight.json", "typescript-arrow-parameter.tree.json"],
+  ];
+  for (const [language, packageName, fixture] of cases) {
+    const rawPackage = JSON.parse(
+      fs.readFileSync(path.join(root, "packages", packageName), "utf8"),
+    );
+    const tree = JSON.parse(
+      fs.readFileSync(path.join(__dirname, "fixtures", fixture), "utf8"),
+    );
+    const spans = assertIdentity(tree, { [language]: rawPackage });
+    const binding = byteOffset(tree.source, "x");
+    const body = byteOffset(tree.source, "x", binding + 1);
+    assert.equal(spanScope(spans, binding, binding + 1), "parameter", language);
+    assert.equal(spanScope(spans, body, body + 1), "variable", language);
+    assertPartition(tree, loadPackage(rawPackage), spans);
+  }
+});
+
 test("SQL literals split on the first source byte", () => {
   const sqlPackage = JSON.parse(
     fs.readFileSync(path.join(root, "packages", "sql.highlight.json"), "utf8"),

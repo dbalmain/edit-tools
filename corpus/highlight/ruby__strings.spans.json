@@ -222,7 +222,7 @@
   {
     "start": 508,
     "end": 512,
-    "scope": "string"
+    "scope": "regexp"
   },
   {
     "start": 512,
@@ -242,7 +242,7 @@
   {
     "start": 518,
     "end": 520,
-    "scope": "string"
+    "scope": "regexp"
   },
   {
     "start": 522,

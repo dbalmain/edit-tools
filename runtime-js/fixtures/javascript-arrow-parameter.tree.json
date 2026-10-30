@@ -1,6 +1,6 @@
 {
  "language": "javascript",
- "source_file": "corpus/src/javascript/arrow_parameter.js",
+ "source_file": "runtime-js/fixtures/javascript-arrow-parameter.tree.json",
  "source": "const f = x => x + 1;\n",
  "root": {
   "type": "program",

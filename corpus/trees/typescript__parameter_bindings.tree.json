@@ -1,11 +1,11 @@
 {
  "language": "typescript",
  "source_file": "corpus/src/typescript/parameter_bindings.ts",
- "source": "function f(x = fallback) {}\n\nconst [first, ...rest] = xs;\n\nconst re = /foo/g;\n\nconst arrow = x => x + 1;\n",
+ "source": "function f(x = fallback) {}\n\nconst [first, ...rest] = xs;\n\nconst re = /foo/g;\n",
  "root": {
   "type": "program",
   "start": 0,
-  "end": 105,
+  "end": 78,
   "children": [
    {
     "type": "function_declaration",
@@ -255,96 +255,6 @@
       "type": ";",
       "start": 76,
       "end": 77,
-      "text": ";"
-     }
-    ]
-   },
-   {
-    "type": "lexical_declaration",
-    "start": 79,
-    "end": 104,
-    "children": [
-     {
-      "type": "const",
-      "start": 79,
-      "end": 84,
-      "field": "kind",
-      "text": "const"
-     },
-     {
-      "type": "variable_declarator",
-      "start": 85,
-      "end": 103,
-      "children": [
-       {
-        "type": "identifier",
-        "start": 85,
-        "end": 90,
-        "field": "name",
-        "text": "arrow"
-       },
-       {
-        "type": "=",
-        "start": 91,
-        "end": 92,
-        "text": "="
-       },
-       {
-        "type": "arrow_function",
-        "start": 93,
-        "end": 103,
-        "field": "value",
-        "children": [
-         {
-          "type": "identifier",
-          "start": 93,
-          "end": 94,
-          "field": "parameter",
-          "text": "x"
-         },
-         {
-          "type": "=>",
-          "start": 95,
-          "end": 97,
-          "text": "=>"
-         },
-         {
-          "type": "binary_expression",
-          "start": 98,
-          "end": 103,
-          "field": "body",
-          "children": [
-           {
-            "type": "identifier",
-            "start": 98,
-            "end": 99,
-            "field": "left",
-            "text": "x"
-           },
-           {
-            "type": "+",
-            "start": 100,
-            "end": 101,
-            "field": "operator",
-            "text": "+"
-           },
-           {
-            "type": "number",
-            "start": 102,
-            "end": 103,
-            "field": "right",
-            "text": "1"
-           }
-          ]
-         }
-        ]
-       }
-      ]
-     },
-     {
-      "type": ";",
-      "start": 103,
-      "end": 104,
       "text": ";"
      }
     ]

@@ -5,6 +5,7 @@
     "comment",
     "string",
     "string.escape",
+    "regexp",
     "number",
     "constant",
     "keyword",
@@ -145,6 +146,7 @@
     "`": "string"
   },
   "context": [
+    { "parent": "regex", "scope": "regexp" },
     {
       "parent": "predefined_type",
       "scope": "type"
@@ -205,6 +207,13 @@
     },
     {
       "parent": "required_parameter",
+      "field": "pattern",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "required_parameter",
+      "field": "name",
       "type": "identifier",
       "scope": "parameter"
     },
@@ -215,11 +224,25 @@
     },
     {
       "parent": "optional_parameter",
+      "field": "pattern",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "optional_parameter",
+      "field": "name",
       "type": "identifier",
       "scope": "parameter"
     },
     {
       "parent": "rest_pattern",
+      "ancestor": "formal_parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "arrow_function",
+      "field": "parameter",
       "type": "identifier",
       "scope": "parameter"
     },

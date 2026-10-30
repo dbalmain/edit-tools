@@ -215,6 +215,12 @@
     },
     { "parent": "formal_parameters", "type": "identifier", "scope": "parameter" },
     {
+      "parent": "arrow_function",
+      "field": "parameter",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
       "parent": "rest_pattern",
       "ancestor": "formal_parameters",
       "type": "identifier",

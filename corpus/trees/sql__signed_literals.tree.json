@@ -1,11 +1,11 @@
 {
  "language": "sql",
  "source_file": "corpus/src/sql/signed_literals.sql",
- "source": "select -1, -.5, +2, DATE '2024-01-01', E'line\\n';\n",
+ "source": "select -1, -.5, +2, DATE '2024-01-01', E'line\\n';\nselect e'line\\n';\n",
  "root": {
   "type": "program",
   "start": 0,
-  "end": 50,
+  "end": 68,
   "children": [
    {
     "type": "statement",
@@ -160,6 +160,53 @@
     "type": ";",
     "start": 48,
     "end": 49,
+    "text": ";"
+   },
+   {
+    "type": "statement",
+    "start": 50,
+    "end": 66,
+    "children": [
+     {
+      "type": "select",
+      "start": 50,
+      "end": 66,
+      "children": [
+       {
+        "type": "keyword_select",
+        "start": 50,
+        "end": 56,
+        "text": "select"
+       },
+       {
+        "type": "select_expression",
+        "start": 57,
+        "end": 66,
+        "children": [
+         {
+          "type": "term",
+          "start": 57,
+          "end": 66,
+          "children": [
+           {
+            "type": "literal",
+            "start": 57,
+            "end": 66,
+            "field": "value",
+            "text": "e'line\\n'"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": ";",
+    "start": 66,
+    "end": 67,
     "text": ";"
    }
   ]

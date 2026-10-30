@@ -52,6 +52,7 @@
   "context": [
     { "ancestor": "comment", "scope": "comment" },
     { "parent": "directive", "scope": "comment" },
+    { "ancestor": "quote", "type": "symbol", "scope": "constant" },
     {
       "ancestor": "unquote",
       "type": "symbol",
@@ -72,7 +73,6 @@
       "type": "symbol",
       "scope": "variable"
     },
-    { "ancestor": "quote", "type": "symbol", "scope": "constant" },
     { "ancestor": "quasiquote", "type": "symbol", "scope": "constant" },
     { "ancestor": "syntax", "type": "symbol", "scope": "constant" },
     { "ancestor": "quasisyntax", "type": "symbol", "scope": "constant" }
