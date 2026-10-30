@@ -1,6 +1,10 @@
 {
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-ruby" },
+  "notes": [
+    "An identifier under array_pattern or as_pattern, and a splat name under array_pattern or find_pattern, is a local binding. Method splats stay parameter: their parent is splat_parameter with no pattern ancestor.",
+    "in { name: } binds name, but the grammar stores that shorthand as hash_key_symbol, the same node as the key in age: Integer => years. Both stay property."
+  ],
   "scopes": [
     "comment",
     "string",
@@ -153,6 +157,20 @@
       "scope": "parameter"
     },
     {
+      "ancestor": "array_pattern",
+      "parent": "splat_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "find_pattern",
+      "parent": "splat_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
       "parent": "splat_parameter",
       "field": "name",
       "type": "identifier",
@@ -188,13 +206,13 @@
     {
       "parent": "array_pattern",
       "type": "identifier",
-      "scope": "parameter"
+      "scope": "variable"
     },
     {
       "parent": "as_pattern",
       "field": "name",
       "type": "identifier",
-      "scope": "parameter"
+      "scope": "variable"
     }
   ]
 }
