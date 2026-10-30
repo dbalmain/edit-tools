@@ -1,6 +1,10 @@
 {
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-javascript" },
+  "notes": [
+    "A variable declarator's array or object pattern has field name. An identifier there, or a shorthand property pattern there, is a local even when the declaration sits inside a parameter default and formal_parameters is still an ancestor. Parameter patterns use field left, or no field.",
+    "A rest name's parent is rest_pattern with no field, in function f(...rest), function f([...rest]), and const [...rest] = xs. The row cannot see the grandparent, so a rest inside a default stays parameter. for (const [local] of xs) uses field left, the same as a defaulted parameter pattern, and const [a = b] is an assignment_pattern whose left identifier matches function f(a = b). Those stay parameter too."
+  ],
   "scopes": [
     "comment",
     "string",
@@ -225,6 +229,18 @@
       "ancestor": "formal_parameters",
       "type": "identifier",
       "scope": "parameter"
+    },
+    {
+      "parent": "array_pattern",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "parent": "object_pattern",
+      "parent_field": "name",
+      "type": "shorthand_property_identifier_pattern",
+      "scope": "variable"
     },
     {
       "parent": "array_pattern",
