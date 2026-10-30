@@ -44,6 +44,7 @@
     "keyword_default",
     "keyword_delete",
     "keyword_desc",
+    "keyword_distinct",
     "keyword_drop",
     "keyword_else",
     "keyword_end",
@@ -618,6 +619,20 @@
       [
         "child",
         "t:keyword_select"
+      ],
+      [
+        "opt",
+        "t:keyword_distinct",
+        [
+          "seq",
+          [
+            "sp"
+          ],
+          [
+            "child",
+            "t:keyword_distinct"
+          ]
+        ]
       ],
       [
         "indent",

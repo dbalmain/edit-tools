@@ -94,6 +94,16 @@ class ProbeExitTest(unittest.TestCase):
         self.assertNotIn("gate3 FAIL", output)
         self.assertNotIn("RUNTIME", output)
 
+    def test_select_distinct_stays_on_the_select_line(self):
+        # keyword_distinct sits between keyword_select and the list.
+        # Both runtimes used to refuse it. Case stays as written.
+        tree = probe.ROOT / "corpus" / "trees" / "sql__distinct.tree.json"
+        rust, js, rust_err, js_err = probe.format_tree(tree, probe.ROOT / "packages")
+        self.assertEqual(rust_err, "")
+        self.assertEqual(js_err, "")
+        self.assertEqual(rust, "select distinct x\nfrom t;\n")
+        self.assertEqual(js, rust)
+
 
 if __name__ == "__main__":
     unittest.main()
