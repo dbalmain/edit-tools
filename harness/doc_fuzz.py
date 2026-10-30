@@ -386,9 +386,12 @@ class Gen:
             "tab_indent",
             "tab_stop",
             "gap_owner",
+            "blank_owner",
             "whitespace_nodes",
             "source_partitions",
             "descend",
+            "optional_parens",
+            "precedence",
         ):
             if key in package:
                 ops.add("header:" + key)
@@ -1340,6 +1343,13 @@ def format_break(case: Case, rust: Run, js: Run, path: Path | None) -> str:
         f"  rust rc={rust.rc} {decode_out(rust.stdout)!r} {rust.stderr}",
         f"  js   rc={js.rc} {decode_out(js.stdout)!r} {js.stderr}",
     ]
+    if rust.stdout != js.stdout:
+        n = min(len(rust.stdout), len(js.stdout))
+        i = next((k for k in range(n) if rust.stdout[k] != js.stdout[k]), n)
+        lo = max(0, i - 12)
+        lines.append(
+            f"  byte {i}: {rust.stdout[lo : i + 24]!r} | {js.stdout[lo : i + 24]!r}"
+        )
     return "\n".join(lines)
 
 
