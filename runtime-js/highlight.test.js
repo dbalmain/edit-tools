@@ -229,6 +229,38 @@ test("a first-byte row and a plain row compete by listed order", () => {
   ]);
 });
 
+test("a zero-width leaf does not take the byte it sits on", () => {
+  // The empty leaf is at the 'b'. Reading source[start] would paint it as
+  // string and could disagree with the leaf that actually owns that byte.
+  const source = "ab";
+  const tree = {
+    language: "toy",
+    source,
+    root: {
+      type: "file",
+      start: 0,
+      end: 2,
+      children: [
+        { type: "tok", start: 0, end: 1, text: "a" },
+        { type: "tok", start: 1, end: 1 },
+        { type: "tok", start: 1, end: 2, text: "b" },
+      ],
+    },
+  };
+  const package_ = {
+    format: "et-highlight/2",
+    scopes: ["string", "variable", "error"],
+    context: [
+      { type: "tok", first: "b", scope: "string" },
+      { type: "tok", scope: "variable" },
+    ],
+  };
+  assert.deepEqual(assertIdentity(tree, { toy: package_ }), [
+    { start: 0, end: 1, scope: "variable" },
+    { start: 1, end: 2, scope: "string" },
+  ]);
+});
+
 test("a bare arrow parameter is not a body reference", () => {
   // corpus/trees cannot hold this: fmt refuses arrow_function when the
   // parameter is an identifier rather than formal_parameters.
