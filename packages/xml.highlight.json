@@ -10,7 +10,6 @@
     "operator",
     "property",
     "punctuation",
-    "tag",
     "type",
     "error"
   ],
@@ -52,7 +51,7 @@
     ","
   ],
   "leaf": {
-    "Name": "tag",
+    "Name": "type",
     "Comment": "comment",
     "CData": "string",
     "VersionNum": "number",

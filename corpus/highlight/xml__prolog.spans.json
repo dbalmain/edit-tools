@@ -137,7 +137,7 @@
   {
     "start": 140,
     "end": 144,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 145,
@@ -167,7 +167,7 @@
   {
     "start": 231,
     "end": 235,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 235,
@@ -182,7 +182,7 @@
   {
     "start": 240,
     "end": 242,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 242,
@@ -197,7 +197,7 @@
   {
     "start": 248,
     "end": 250,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 250,
@@ -212,7 +212,7 @@
   {
     "start": 255,
     "end": 259,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 259,
@@ -227,7 +227,7 @@
   {
     "start": 264,
     "end": 268,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 268,
@@ -242,7 +242,7 @@
   {
     "start": 272,
     "end": 276,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 276,

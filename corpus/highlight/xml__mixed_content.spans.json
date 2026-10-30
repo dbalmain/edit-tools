@@ -12,7 +12,7 @@
   {
     "start": 84,
     "end": 91,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 91,
@@ -27,7 +27,7 @@
   {
     "start": 96,
     "end": 97,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 97,
@@ -42,7 +42,7 @@
   {
     "start": 105,
     "end": 107,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 107,
@@ -57,7 +57,7 @@
   {
     "start": 115,
     "end": 117,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 117,
@@ -72,7 +72,7 @@
   {
     "start": 155,
     "end": 156,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 156,
@@ -87,7 +87,7 @@
   {
     "start": 161,
     "end": 162,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 162,
@@ -102,7 +102,7 @@
   {
     "start": 172,
     "end": 173,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 174,
@@ -132,7 +132,7 @@
   {
     "start": 212,
     "end": 213,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 213,
@@ -147,7 +147,7 @@
   {
     "start": 231,
     "end": 232,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 232,
@@ -167,7 +167,7 @@
   {
     "start": 302,
     "end": 303,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 303,
@@ -182,7 +182,7 @@
   {
     "start": 311,
     "end": 312,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 312,
@@ -197,7 +197,7 @@
   {
     "start": 319,
     "end": 320,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 320,
@@ -212,7 +212,7 @@
   {
     "start": 328,
     "end": 329,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 329,
@@ -227,7 +227,7 @@
   {
     "start": 334,
     "end": 335,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 335,
@@ -242,7 +242,7 @@
   {
     "start": 344,
     "end": 349,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 350,
@@ -287,7 +287,7 @@
   {
     "start": 389,
     "end": 390,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 390,
@@ -302,7 +302,7 @@
   {
     "start": 394,
     "end": 401,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 401,

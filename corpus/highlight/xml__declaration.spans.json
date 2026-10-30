@@ -92,7 +92,7 @@
   {
     "start": 275,
     "end": 279,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 280,
@@ -137,7 +137,7 @@
   {
     "start": 306,
     "end": 311,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 312,
@@ -182,7 +182,7 @@
   {
     "start": 362,
     "end": 366,
-    "scope": "tag"
+    "scope": "type"
   },
   {
     "start": 366,
