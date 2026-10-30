@@ -1,6 +1,9 @@
 {
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-typescript" },
+  "notes": [
+    "A rest name's parent is rest_pattern with no field, both in function f([...rest]) and in const [...rest] = xs inside a default. formal_parameters is an ancestor of both, and the row cannot see that the grandparent array pattern's field is pattern in one case and name in the other. The nested rest stays parameter. Dropping the row would unpaint a real rest parameter. An array element that is not a rest has no row, so function f([local]) leaves local variable."
+  ],
   "scopes": [
     "comment",
     "string",
