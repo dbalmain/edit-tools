@@ -1145,6 +1145,19 @@ Named, because a limit you can name is cheaper than one you cannot.
   budget is not this package's to spend.
 - **Viewport incrementality as a package feature.** The walker can be given a
   byte range later. The package does not change.
+- **Paint the payload of a signed or typed SQL literal.** `-1`, `-.5`, `+2`, and
+  `DATE '2024-01-01'` are `literal` nodes whose sign or type name is a child and
+  whose payload is a gap, not a node. `first` matches a childless leaf only,
+  which is why `E'…'` and `e'…'` can be `string` and these cannot. A
+  `background` entry is keyed by node type, so one `literal` background cannot
+  be `number` for the digits and `string` for the date. A context row can
+  recolour the sign or `DATE`. It cannot paint the gap.
+- **Suppress an interior background from a context row.** Scheme `#; "hello"` is
+  a `comment` whose `string` child has quote leaves and a gap `hello`. Context
+  runs at leaves, so `{ "ancestor": "comment" }` recolours `#;` and both quotes
+  and never sees the gap. `background["string"]` paints `hello`. No context key
+  can suppress that background. Dropping the string background would unpaint
+  every ordinary string.
 - **Match Helix, nvim, or GitHub.** See question 3.
 
 ## What to build first
@@ -1332,10 +1345,16 @@ recommendations above.
    `first` is a format `/2` key. A package that sets it says `et-highlight/2`,
    so a runtime that only loads `/1` refuses the package instead of dropping the
    key and broadening the row. Both versions refuse a context-row key they do
-   not name. A misspelt predicate matches more leaves, which is the opposite of
-   a no-op. No shipped `/1` package has an unknown row key, so that refusal does
-   not drop a package that loads today. Unknown package headers stay ignored:
-   `grammar` is reserved and unread.
+   not name, on `/1` as well as `/2`. That is a compatibility tightening. A `/1`
+   row with an annotation, an extension key, a misspelling, or `first` now
+   refuses, where an older loader ignored the unknown key. Rust also refuses
+   `"parent": null` and any other non-string predicate. It used to treat JSON
+   null as omitted. JS already rejected it. No shipped package at `39e3d55`,
+   `af81554`, or `cb9e9cf` contains an unknown row key or an explicit null
+   predicate, so none of those packages break. A package from outside that set
+   can. A misspelt predicate matches more leaves, which is the opposite of a
+   no-op. Unknown package headers stay ignored: `grammar` is reserved and
+   unread.
 
 8. **Walker budget ≤ 2 KB gzip is a target, not a measurement.** Package sizes
    were measured at 274 / 735 in the proposal and are 285 / 795 after the
