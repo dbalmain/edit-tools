@@ -57,3 +57,6 @@ node --test web/js/host.test.js
 ./harness/probe_injection_parity.py
 ./harness/probe_secondary_grammar.py
 ./harness/probe_prose.py
+# Doc-renderer differential fuzz. Fixed seed, well under 15s. Not parity_fuzz
+# (malformed ranges); this one generates well-typed rules over toy trees.
+./harness/doc_fuzz.py --fast
