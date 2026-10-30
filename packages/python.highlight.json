@@ -1,6 +1,9 @@
 {
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-python" },
+  "notes": [
+    "list_splat_pattern is the name in def f(*rest), in first, *rest = xs, and in for first, *rest in rows. The identifier's parent, field, and parent_field are the same in all three. parameter is kept so a real parameter splat stays a parameter. The assignment and the for-target are that same paint."
+  ],
   "scopes": [
     "comment",
     "string",
