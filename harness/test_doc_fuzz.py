@@ -127,6 +127,40 @@ class ExecutionFailureTests(IsolatedFixtures):
         self.assertIn("0 new BREAK", text)
         self.assertRegex(text, r"\(1 cases, 0 emitted,")
 
+    def test_a_nonpositive_case_budget_is_rejected(self) -> None:
+        # `--cases 0` used to generate nothing and exit 0.
+        for count in ("0", "-3"):
+            with self.subTest(count=count):
+                with self.assertRaises(SystemExit) as caught:
+                    self._run(["--cases", count, "--no-record"])
+                self.assertEqual(caught.exception.code, 2)
+
+    def test_a_small_run_that_only_refuses_fails(self) -> None:
+        # The refusal budget starts at 20 cases. Below that, two matching
+        # refusals were [PASS] at 100%.
+        refused = doc_fuzz.Run(rc=2, stdout=b"", stderr="nope", error="")
+
+        def fake_pair(tree: Path, width: int, packages: Path):
+            return refused, refused
+
+        doc_fuzz.invoke_pair = fake_pair
+        rc, text = self._run(["--cases", "2", "--seed", "1", "--no-record"])
+        self.assertEqual(rc, 1, text)
+        self.assertIn("[FAIL]", text)
+        self.assertRegex(text, r"\(2 cases, 0 emitted, 2 refuse = 100%")
+
+    def test_a_small_run_that_emits_still_passes(self) -> None:
+        ok = doc_fuzz.Run(rc=0, stdout=b"ok\n", stderr="", error="")
+
+        def fake_pair(tree: Path, width: int, packages: Path):
+            return ok, ok
+
+        doc_fuzz.invoke_pair = fake_pair
+        rc, text = self._run(["--cases", "1", "--seed", "1", "--no-record"])
+        self.assertEqual(rc, 0, text)
+        self.assertIn("[PASS]", text)
+        self.assertRegex(text, r"\(1 cases, 1 emitted,")
+
 
 class FixtureIdentityTests(IsolatedFixtures):
     """Finding 10: any BREAK used to satisfy a saved fixture."""

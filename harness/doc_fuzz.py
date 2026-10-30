@@ -27,8 +27,9 @@ reaches the same fingerprint. `--fast` stays green for those, and fails if a
 saved failure changed or a new fingerprint appears.
 
 Exit 0 when every break is already a fixture (or there are none). Exit 1 on a
-new break, a fixture whose failure changed, or an execution failure. Exit 2
-on a generator fault.
+new break, a fixture whose failure changed, an execution failure, or an
+ordinary run that emitted nothing. Exit 2 on a generator fault. `--cases`
+must be a positive count; `--fast` ignores that flag and keeps its own budget.
 """
 
 from __future__ import annotations
@@ -1473,6 +1474,8 @@ def main() -> int:
         count = args.cases
         seed = args.seed
         seconds = args.seconds
+        if count is not None and count <= 0:
+            parser.error("--cases must be a positive integer")
         if count is None and seconds is None:
             parser.error("pass --fast, --cases N, or --seconds S")
 
@@ -1587,6 +1590,10 @@ def main() -> int:
     if refuse_rate > REFUSE_BUDGET and ran >= 20:
         status = "FAULT"
     elif totals["EXEC"] or new_breaks or fixture_bad or unchecked:
+        status = "FAIL"
+    elif not args.fast and emitted == 0:
+        # A 200-case `--fast` refusal pile already trips REFUSE_BUDGET.
+        # An ordinary run below that floor used to pass at 100% refusals.
         status = "FAIL"
     elif known:
         status = "KNOWN"
