@@ -255,11 +255,6 @@
       "parent": "enum_body",
       "type": "property_identifier",
       "scope": "constant"
-    },
-    {
-      "ancestor": "enum_body",
-      "type": "identifier",
-      "scope": "constant"
     }
   ]
 }

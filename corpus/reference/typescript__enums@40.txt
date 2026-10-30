@@ -31,3 +31,10 @@ enum Computed {
 enum Singleton {
   Only,
 }
+
+// Member names are constants. Identifiers in the initializer are references.
+let seed = 1;
+enum Bound {
+  A = seed,
+  B = obj.value,
+}

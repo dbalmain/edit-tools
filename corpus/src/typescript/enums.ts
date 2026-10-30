@@ -12,3 +12,7 @@ const enum Flags { Read = 1, Write = 2, ReadWrite = Read | Write }
 enum Computed { Pair = 1 + 2 }
 
 enum Singleton { Only }
+
+// Member names are constants. Identifiers in the initializer are references.
+let seed = 1;
+enum Bound { A = seed, B = obj.value }

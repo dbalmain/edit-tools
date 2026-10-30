@@ -1,11 +1,11 @@
 {
  "language": "typescript",
  "source_file": "corpus/src/typescript/enums.ts",
- "source": "// Enums: numeric, string, const, and computed. prettier expands every enum,\n// even a one-member form that fits on a line.\nenum Color { Red, Green, Blue }\n\nenum Status { On = 1, // trailing on a member\n  Off = 0 }\n\nenum Direction { Up = \"up\", Down = \"down\", Left = \"left\", Right = \"right\" }\n\nconst enum Flags { Read = 1, Write = 2, ReadWrite = Read | Write }\n\nenum Computed { Pair = 1 + 2 }\n\nenum Singleton { Only }\n",
+ "source": "// Enums: numeric, string, const, and computed. prettier expands every enum,\n// even a one-member form that fits on a line.\nenum Color { Red, Green, Blue }\n\nenum Status { On = 1, // trailing on a member\n  Off = 0 }\n\nenum Direction { Up = \"up\", Down = \"down\", Left = \"left\", Right = \"right\" }\n\nconst enum Flags { Read = 1, Write = 2, ReadWrite = Read | Write }\n\nenum Computed { Pair = 1 + 2 }\n\nenum Singleton { Only }\n\n// Member names are constants. Identifiers in the initializer are references.\nlet seed = 1;\nenum Bound { A = seed, B = obj.value }\n",
  "root": {
   "type": "program",
   "start": 0,
-  "end": 417,
+  "end": 549,
   "children": [
    {
     "type": "comment",
@@ -731,6 +731,180 @@
         "type": "}",
         "start": 415,
         "end": 416,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "comment",
+    "start": 418,
+    "end": 495,
+    "text": "// Member names are constants. Identifiers in the initializer are references."
+   },
+   {
+    "type": "lexical_declaration",
+    "start": 496,
+    "end": 509,
+    "children": [
+     {
+      "type": "let",
+      "start": 496,
+      "end": 499,
+      "field": "kind",
+      "text": "let"
+     },
+     {
+      "type": "variable_declarator",
+      "start": 500,
+      "end": 508,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 500,
+        "end": 504,
+        "field": "name",
+        "text": "seed"
+       },
+       {
+        "type": "=",
+        "start": 505,
+        "end": 506,
+        "text": "="
+       },
+       {
+        "type": "number",
+        "start": 507,
+        "end": 508,
+        "field": "value",
+        "text": "1"
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 508,
+      "end": 509,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "enum_declaration",
+    "start": 510,
+    "end": 548,
+    "children": [
+     {
+      "type": "enum",
+      "start": 510,
+      "end": 514,
+      "text": "enum"
+     },
+     {
+      "type": "identifier",
+      "start": 515,
+      "end": 520,
+      "field": "name",
+      "text": "Bound"
+     },
+     {
+      "type": "enum_body",
+      "start": 521,
+      "end": 548,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 521,
+        "end": 522,
+        "text": "{"
+       },
+       {
+        "type": "enum_assignment",
+        "start": 523,
+        "end": 531,
+        "children": [
+         {
+          "type": "property_identifier",
+          "start": 523,
+          "end": 524,
+          "field": "name",
+          "text": "A"
+         },
+         {
+          "type": "=",
+          "start": 525,
+          "end": 526,
+          "text": "="
+         },
+         {
+          "type": "identifier",
+          "start": 527,
+          "end": 531,
+          "field": "value",
+          "text": "seed"
+         }
+        ]
+       },
+       {
+        "type": ",",
+        "start": 531,
+        "end": 532,
+        "text": ","
+       },
+       {
+        "type": "enum_assignment",
+        "start": 533,
+        "end": 546,
+        "children": [
+         {
+          "type": "property_identifier",
+          "start": 533,
+          "end": 534,
+          "field": "name",
+          "text": "B"
+         },
+         {
+          "type": "=",
+          "start": 535,
+          "end": 536,
+          "text": "="
+         },
+         {
+          "type": "member_expression",
+          "start": 537,
+          "end": 546,
+          "field": "value",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 537,
+            "end": 540,
+            "field": "object",
+            "text": "obj"
+           },
+           {
+            "type": ".",
+            "start": 540,
+            "end": 541,
+            "text": "."
+           },
+           {
+            "type": "property_identifier",
+            "start": 541,
+            "end": 546,
+            "field": "property",
+            "text": "value"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 547,
+        "end": 548,
         "text": "}"
        }
       ]
