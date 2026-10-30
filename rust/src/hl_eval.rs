@@ -581,7 +581,7 @@ mod tests {
         let source = "é1'x";
         assert_eq!(source.len(), 5);
         let specific_first = r#"{
-          "format":"et-highlight/1",
+          "format":"et-highlight/2",
           "scopes":["string","number","variable","error"],
           "context":[
             {"type":"tok","first":"'","scope":"string"},
@@ -602,7 +602,7 @@ mod tests {
         // The plain row is listed first, so it wins on the quote too.
         // `first` is not a more-specific priority.
         let plain_first = r#"{
-          "format":"et-highlight/1",
+          "format":"et-highlight/2",
           "scopes":["string","variable","error"],
           "context":[
             {"type":"tok","scope":"variable"},

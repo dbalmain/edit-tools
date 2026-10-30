@@ -17,8 +17,11 @@ class to be a subset of the default's: an override may reject more, never less.
 At a manifest-declared injection site, the host signature masks the opaque
 content node and records a recursive signature from the guest manifest and
 parser. The host's extras walk stops at that boundary, so comments are checked
-by the grammar that owns them. An unknown, unlabelled, or unparseable region is
-recorded as exact bytes: that is the conservative match for the verbatim path.
+by the grammar that owns them. An unknown, unlabelled, unparseable, or
+highlight-only region is recorded as exact bytes: that is the conservative
+match for the verbatim path.
+A highlight-only guest still parses — the highlighter needs the tree — but it
+has no `gate3` module, and the formatter emits the host's bytes unchanged.
 
 ## Why the generic default is not just "the named-node tree must match"
 
@@ -518,10 +521,16 @@ def _region_signature(
     aliases: dict[str, _mf.Manifest],
     parsers: dict,
 ) -> tuple:
+    guest = region.guest
+    # Before the parse. A clean highlight-only tree must not reach
+    # `_signature_from_root`: `gate3` is empty, and `_override` would look
+    # for `languages/_gate3.py`. Both `signature` and `generic_signature`
+    # come through here.
+    if guest is not None and guest.highlight_only:
+        return ("verbatim", region.source)
     root = injection.parse(region, parsers)
     if root is None:
         return ("verbatim", region.source)
-    guest = region.guest
     assert guest is not None
     guest_text = region.source.decode("utf-8")
     guest_signature = _signature_from_root(

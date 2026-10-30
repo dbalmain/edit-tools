@@ -4,8 +4,21 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use serde::Deserialize;
+use serde_json::Value;
 
-const FORMAT: &str = "et-highlight/1";
+const FORMAT_PREFIX: &str = "et-highlight/";
+const MIN_FORMAT_VERSION: u32 = 1;
+const MAX_FORMAT_VERSION: u32 = 2;
+/// `/1` row keys. `/2` adds `first`. A key outside the version's set is
+/// refused: dropping it would make the row match more leaves.
+const ROW_KEYS_V1: &[&str] = &[
+    "parent",
+    "field",
+    "parent_field",
+    "type",
+    "ancestor",
+    "scope",
+];
 
 #[derive(Debug)]
 pub struct LoadError(String);
@@ -20,34 +33,51 @@ impl std::error::Error for LoadError {}
 
 #[derive(Debug, Deserialize)]
 #[serde(try_from = "String")]
-struct PackageFormat;
+struct PackageFormat(u32);
+
+fn format_name(version: u32) -> String {
+    format!("{FORMAT_PREFIX}{version}")
+}
+
+fn expected_formats() -> String {
+    (MIN_FORMAT_VERSION..=MAX_FORMAT_VERSION)
+        .map(|version| format!("`{}`", format_name(version)))
+        .collect::<Vec<_>>()
+        .join(" or ")
+}
+
+fn unknown_format(found: &str) -> String {
+    format!(
+        "unknown package format `{found}`; expected {}",
+        expected_formats()
+    )
+}
 
 impl TryFrom<String> for PackageFormat {
     type Error = String;
 
     fn try_from(found: String) -> Result<Self, Self::Error> {
-        if found == FORMAT {
-            Ok(Self)
-        } else {
-            Err(format!(
-                "unknown package format `{found}`; expected `{FORMAT}`"
-            ))
+        let Some(rest) = found.strip_prefix(FORMAT_PREFIX) else {
+            return Err(unknown_format(&found));
+        };
+        let Ok(version) = rest.parse::<u32>() else {
+            return Err(unknown_format(&found));
+        };
+        // Canonical spelling only: `et-highlight/01` parses as 1 and must
+        // still refuse, or a `>= 2` check would accept it.
+        if format_name(version) != found
+            || !(MIN_FORMAT_VERSION..=MAX_FORMAT_VERSION).contains(&version)
+        {
+            return Err(unknown_format(&found));
         }
+        Ok(Self(version))
     }
 }
 
-#[derive(Debug, Deserialize)]
-struct RawContextRule {
-    parent: Option<String>,
-    field: Option<String>,
-    parent_field: Option<String>,
-    #[serde(rename = "type")]
-    kind: Option<String>,
-    ancestor: Option<String>,
-    /// Set of allowed first source bytes, written as one ASCII character each.
-    /// Empty and non-ASCII are refused in [`parse_first`].
-    first: Option<String>,
-    scope: String,
+impl PackageFormat {
+    fn allows_first(&self) -> bool {
+        self.0 >= 2
+    }
 }
 
 #[derive(Debug)]
@@ -74,7 +104,7 @@ pub struct Package {
 #[derive(Deserialize)]
 struct RawPackage {
     #[serde(rename = "format")]
-    _format: PackageFormat,
+    format: PackageFormat,
     scopes: HashSet<String>,
     #[serde(default)]
     keyword: Vec<String>,
@@ -87,7 +117,7 @@ struct RawPackage {
     #[serde(default)]
     background: HashMap<String, String>,
     #[serde(default)]
-    context: Vec<RawContextRule>,
+    context: Vec<Value>,
 }
 
 impl TryFrom<RawPackage> for Package {
@@ -107,33 +137,16 @@ impl TryFrom<RawPackage> for Package {
             }
         }
 
+        let context = parse_context(&raw.context, raw.format.allows_first())?;
+
         for scope in leaf
             .values()
             .chain(raw.background.values())
-            .chain(raw.context.iter().map(|rule| &rule.scope))
+            .chain(context.iter().map(|rule| &rule.scope))
         {
             if !raw.scopes.contains(scope) {
                 return Err(format!("emitted scope `{scope}` is not in `scopes`"));
             }
-        }
-
-        let mut context = Vec::with_capacity(raw.context.len());
-        for (index, rule) in raw.context.into_iter().enumerate() {
-            let first = match rule.first.as_deref() {
-                Some(raw) => Some(
-                    parse_first(raw).map_err(|error| format!("context row {index}: {error}"))?,
-                ),
-                None => None,
-            };
-            context.push(ContextRule {
-                parent: rule.parent,
-                field: rule.field,
-                parent_field: rule.parent_field,
-                kind: rule.kind,
-                ancestor: rule.ancestor,
-                first,
-                scope: rule.scope,
-            });
         }
 
         Ok(Self {
@@ -145,22 +158,96 @@ impl TryFrom<RawPackage> for Package {
     }
 }
 
-/// `raw` is the set, one ASCII character per allowed byte. A non-empty check
-/// is the whole bound: there is no length, prefix, or pattern to validate.
-fn parse_first(raw: &str) -> Result<Vec<u8>, String> {
+fn parse_context(rows: &[Value], allows_first: bool) -> Result<Vec<ContextRule>, String> {
+    rows.iter()
+        .enumerate()
+        .map(|(index, row)| parse_row(row, index, allows_first))
+        .collect()
+}
+
+fn parse_row(row: &Value, index: usize, allows_first: bool) -> Result<ContextRule, String> {
+    let Some(object) = row.as_object() else {
+        return Err(format!("context row {index} must be an object"));
+    };
+    let mut allowed: Vec<&str> = ROW_KEYS_V1.to_vec();
+    if allows_first {
+        allowed.push("first");
+    }
+    let mut unknown: Vec<&str> = object
+        .keys()
+        .map(String::as_str)
+        .filter(|key| !allowed.contains(key))
+        .collect();
+    unknown.sort_unstable();
+    if let Some(key) = unknown.first() {
+        return Err(format!("context row {index}: unknown key `{key}`"));
+    }
+
+    let scope = match object.get("scope") {
+        Some(Value::String(scope)) => scope.clone(),
+        _ => return Err(format!("scope for context row {index} must be a string")),
+    };
+    let string_key = |name: &str| -> Result<Option<String>, String> {
+        match object.get(name) {
+            None => Ok(None),
+            Some(Value::String(text)) => Ok(Some(text.clone())),
+            Some(_) => Err(format!("`{name}` in context row {index} must be a string")),
+        }
+    };
+
+    Ok(ContextRule {
+        parent: string_key("parent")?,
+        field: string_key("field")?,
+        parent_field: string_key("parent_field")?,
+        kind: string_key("type")?,
+        ancestor: string_key("ancestor")?,
+        first: match object.get("first") {
+            None => None,
+            Some(value) => Some(parse_first(value, index)?),
+        },
+        scope,
+    })
+}
+
+/// `value` is the set, one ASCII character per allowed byte. A non-empty
+/// check is the whole bound: there is no length, prefix, or pattern to
+/// validate. Null is a value, not an omission — `Option<String>` would
+/// drop it and the row would match every first byte.
+fn parse_first(value: &Value, index: usize) -> Result<Vec<u8>, String> {
+    let Some(raw) = value.as_str() else {
+        return Err(format!(
+            "context row {index}: `first` must be a string of ASCII bytes"
+        ));
+    };
     if raw.is_empty() {
-        return Err("`first` must be a non-empty set of ASCII bytes".to_owned());
+        return Err(format!(
+            "context row {index}: `first` must be a non-empty set of ASCII bytes"
+        ));
     }
     let mut bytes = Vec::with_capacity(raw.len());
     for ch in raw.chars() {
         if !ch.is_ascii() {
-            return Err("`first` must contain only ASCII bytes".to_owned());
+            return Err(format!(
+                "context row {index}: `first` must contain only ASCII bytes"
+            ));
         }
         let mut encoded = [0; 1];
         ch.encode_utf8(&mut encoded);
         bytes.push(encoded[0]);
     }
     Ok(bytes)
+}
+
+/// serde appends ` at line N column M` to every data error. The refusal
+/// text is the part both runtimes share; the location is this parser's.
+fn bare_load_error(error: serde_json::Error) -> String {
+    let text = error.to_string();
+    if error.is_data() {
+        if let Some((message, _)) = text.rsplit_once(" at line ") {
+            return message.to_owned();
+        }
+    }
+    text
 }
 
 fn validate_scope_prefixes(scopes: &HashSet<String>) -> Result<(), String> {
@@ -178,7 +265,7 @@ fn validate_scope_prefixes(scopes: &HashSet<String>) -> Result<(), String> {
 
 impl Package {
     pub fn load(raw: &str) -> Result<Self, LoadError> {
-        serde_json::from_str(raw).map_err(|error| LoadError(error.to_string()))
+        serde_json::from_str(raw).map_err(|error| LoadError(bare_load_error(error)))
     }
 
     pub(crate) fn empty() -> Self {
@@ -194,6 +281,9 @@ impl Package {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const FORMAT: &str = "et-highlight/1";
+    const FORMAT_V2: &str = "et-highlight/2";
 
     fn load(raw: serde_json::Value) -> Result<Package, LoadError> {
         Package::load(&raw.to_string())
@@ -218,13 +308,11 @@ mod tests {
 
     #[test]
     fn refuses_an_unknown_package_format() {
-        let error = Package::load(r#"{"format":"et-highlight/2","scopes":[]}"#)
+        let error = Package::load(r#"{"format":"et-highlight/3","scopes":[]}"#)
             .expect_err("future package must be refused");
-        assert!(
-            error
-                .to_string()
-                .contains("unknown package format `et-highlight/2`; expected `et-highlight/1`"),
-            "{error}"
+        assert_eq!(
+            error.to_string(),
+            "unknown package format `et-highlight/3`; expected `et-highlight/1` or `et-highlight/2`"
         );
     }
 
@@ -315,7 +403,7 @@ mod tests {
     #[test]
     fn loads_a_first_byte_set_as_ascii_bytes() {
         let package = load(serde_json::json!({
-            "format": FORMAT,
+            "format": FORMAT_V2,
             "scopes": ["string", "number"],
             "context": [
                 { "type": "literal", "first": "'", "scope": "string" },
@@ -331,47 +419,44 @@ mod tests {
     }
 
     #[test]
-    fn refuses_an_empty_or_non_ascii_first_byte_set() {
-        let cases = [
-            (
-                "",
-                "context row 0: `first` must be a non-empty set of ASCII bytes",
-            ),
-            ("é", "context row 1: `first` must contain only ASCII bytes"),
-            (
-                "aéb",
-                "context row 0: `first` must contain only ASCII bytes",
-            ),
-        ];
-        for (index, (first, needle)) in cases.iter().enumerate() {
-            let mut rows = vec![
-                serde_json::json!({ "type": "literal", "first": "'", "scope": "string" }),
-                serde_json::json!({ "type": "literal", "first": "1", "scope": "number" }),
-            ];
-            let row = if index == 1 { 1 } else { 0 };
-            rows[row]["first"] = serde_json::Value::String((*first).to_owned());
+    fn refuses_malformed_first_and_unknown_row_keys_from_the_shared_fixture() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../harness/fixtures/highlight/first-malformed.json"
+        ))
+        .expect("shared fixture parses");
+        let scopes = fixture["scopes"].clone();
+        for case in fixture["cases"].as_array().expect("cases") {
+            let at = case["row"].as_u64().expect("row") as usize;
+            let mut context = Vec::new();
+            for _ in 0..at {
+                context.push(fixture["valid_row"].clone());
+            }
+            let mut bad = serde_json::json!({ "type": "literal", "scope": "number" });
+            bad["first"] = case["first"].clone();
+            context.push(bad);
             let error = load(serde_json::json!({
-                "format": FORMAT,
-                "scopes": ["string", "number"],
-                "context": rows
+                "format": fixture["format"],
+                "scopes": scopes,
+                "context": context
             }))
-            .expect_err("bad first-byte set must be refused");
-            assert!(error.to_string().contains(needle), "{first:?}: {error}");
+            .expect_err("malformed first must be refused");
+            assert_eq!(
+                error.to_string(),
+                case["error"].as_str().expect("error text"),
+                "{case}"
+            );
         }
-    }
-
-    #[test]
-    fn refuses_a_first_byte_set_that_is_not_a_string() {
-        for first in [serde_json::json!(["'"]), serde_json::json!(39)] {
+        for case in fixture["unknown_keys"].as_array().expect("unknown keys") {
             let error = load(serde_json::json!({
-                "format": FORMAT,
-                "scopes": ["string"],
-                "context": [{ "type": "literal", "first": first, "scope": "string" }]
+                "format": case["format"],
+                "scopes": scopes,
+                "context": [case["row"].clone()]
             }))
-            .expect_err("non-string first-byte set must be refused");
-            assert!(
-                error.to_string().contains("expected a string"),
-                "{first}: {error}"
+            .expect_err("unknown row key must be refused");
+            assert_eq!(
+                error.to_string(),
+                case["error"].as_str().expect("error text"),
+                "{case}"
             );
         }
     }

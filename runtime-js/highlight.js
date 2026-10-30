@@ -1,8 +1,44 @@
 "use strict";
 
-const FORMAT = "et-highlight/1";
+const FORMAT_PREFIX = "et-highlight/";
+const MIN_FORMAT_VERSION = 1;
+const MAX_FORMAT_VERSION = 2;
 
 class Refusal extends Error {}
+
+function formatName(version) {
+  return `${FORMAT_PREFIX}${version}`;
+}
+
+function expectedFormats() {
+  const names = [];
+  for (let version = MIN_FORMAT_VERSION; version <= MAX_FORMAT_VERSION; version++) {
+    names.push(`\`${formatName(version)}\``);
+  }
+  return names.join(" or ");
+}
+
+function unknownFormat(found) {
+  return `unknown package format \`${found}\`; expected ${expectedFormats()}`;
+}
+
+// Canonical spelling only: `et-highlight/01` parses as 1 and must still
+// refuse, or a `>= 2` check would accept it.
+function parseFormat(format) {
+  if (typeof format !== "string" || !format.startsWith(FORMAT_PREFIX)) {
+    throw new Refusal(unknownFormat(format));
+  }
+  const version = Number(format.slice(FORMAT_PREFIX.length));
+  if (
+    !Number.isSafeInteger(version)
+    || formatName(version) !== format
+    || version < MIN_FORMAT_VERSION
+    || version > MAX_FORMAT_VERSION
+  ) {
+    throw new Refusal(unknownFormat(format));
+  }
+  return version;
+}
 
 function strings(value, name, required = false) {
   if (value === undefined && !required) return [];
@@ -16,9 +52,7 @@ function loadPackage(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Refusal("highlight package must be an object");
   }
-  if (raw.format !== FORMAT) {
-    throw new Refusal(`unknown package format ${JSON.stringify(raw.format)}; expected "${FORMAT}"`);
-  }
+  const version = parseFormat(raw.format);
 
   const scopes = new Set(strings(raw.scopes, "scopes", true));
   for (const scope of scopes) {
@@ -63,22 +97,29 @@ function loadPackage(raw) {
   if (raw.context !== undefined && !Array.isArray(raw.context)) {
     throw new Refusal("`context` must be a list");
   }
-  const keys = ["parent", "field", "parent_field", "type", "ancestor"];
+  // Both versions refuse a key they do not name. A dropped predicate matches
+  // more leaves, so the silence is the bug. `/1` has no `first`.
+  const keys = ["parent", "field", "parent_field", "type", "ancestor", "scope"];
+  if (version >= 2) keys.push("first");
+  const allowed = new Set(keys);
   const context = (raw.context || []).map((source, index) => {
     if (!source || typeof source !== "object" || Array.isArray(source)) {
       throw new Refusal(`context row ${index} must be an object`);
+    }
+    const unknown = Object.keys(source).filter((key) => !allowed.has(key)).sort();
+    if (unknown.length > 0) {
+      throw new Refusal(`context row ${index}: unknown key \`${unknown[0]}\``);
     }
     if (typeof source.scope !== "string") {
       throw new Refusal(`scope for context row ${index} must be a string`);
     }
     const rule = { scope: source.scope };
     for (const key of keys) {
-      if (source[key] !== undefined) {
-        if (typeof source[key] !== "string") {
-          throw new Refusal(`\`${key}\` in context row ${index} must be a string`);
-        }
-        rule[key] = source[key];
+      if (key === "scope" || key === "first" || source[key] === undefined) continue;
+      if (typeof source[key] !== "string") {
+        throw new Refusal(`\`${key}\` in context row ${index} must be a string`);
       }
+      rule[key] = source[key];
     }
     if (source.first !== undefined) rule.first = firstBytes(source.first, index);
     return rule;

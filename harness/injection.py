@@ -55,11 +55,18 @@ def region_for(
     guest = aliases.get(site.guest) if site.guest is not None else None
     if guest is None and words:
         guest = aliases.get(words[0])
+    # A highlight-only guest is parsed for the highlighter and kept as the
+    # host's bytes. Folding that into `format` is what makes `gen_trees`
+    # stamp `opaque`; the site itself stays `format = true` because the
+    # same fence still lays out every other guest.
+    format_region = site.format and not (
+        guest is not None and guest.highlight_only
+    )
     return Region(
         content,
         source[content.start_byte : content.end_byte],
         guest,
-        site.format,
+        format_region,
     )
 
 

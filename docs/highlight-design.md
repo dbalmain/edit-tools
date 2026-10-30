@@ -62,8 +62,10 @@ grows a scanner VM.
 - Locals / semantic colouring of "this is the same variable".
 - Builtin word lists (`print`, `len`, `self`) and identifier-text heuristics
   (`^[A-Z]`). Those are the first two temptations after this design ships; they
-  are not in it. A first-byte membership test, added 2026-10-31, is neither.
-  Decision 7 says what it is allowed to look at.
+  are not in it. A first-byte membership test, added 2026-10-31, is not a word
+  list and cannot name `print`. It can implement a first-character class. That
+  use is an authoring ban, not a loader check. Decision 7 says where a reviewer
+  looks.
 - Reopening roadmap point 3 (grammar/package coupling). A header field is
   reserved. The runtime ignores it in v1.
 
@@ -489,14 +491,14 @@ leaf context on the `"` tokens.
 Context matching runs **only at leaves**. Every named key is evaluated against
 the **leaf** and its **immediate parent**, except `ancestor` and `first`:
 
-| key            | CST fact                                                    |
-| -------------- | ----------------------------------------------------------- |
-| `parent`       | `parent.type`                                               |
-| `field`        | `node.field` (the leaf's field)                             |
-| `parent_field` | `parent.field`                                              |
-| `type`         | `node.type`                                                 |
+| key            | CST fact                                                                    |
+| -------------- | --------------------------------------------------------------------------- |
+| `parent`       | `parent.type`                                                               |
+| `field`        | `node.field` (the leaf's field)                                             |
+| `parent_field` | `parent.field`                                                              |
+| `type`         | `node.type`                                                                 |
 | `ancestor`     | some node on the inclusive path `parent…language-region-root` has that type |
-| `first`        | the source byte at `node.start`, and only when `start < end` (Decision 7)    |
+| `first`        | the source byte at `node.start`, and only when `start < end` (Decision 7)   |
 
 Omitted keys are wildcards. A rule matches when every key it names agrees.
 **First listed rule whose entire conjunction holds wins.** A hit paints this
@@ -511,17 +513,18 @@ Include `parent` on that path: `: int` in `python__defs.tree.json` (`int`
 fire.
 
 A `language` stamp starts a new language region, so it also starts a new
-`ancestor` chain. The boundary node is an ancestor of its descendants, but
-nodes above it are not. A language stamped directly on a leaf therefore gives
-that leaf an empty ancestor chain. This prevents an inner package from matching
-an outer grammar's coincidentally named type. The exact `parent` and
-`parent_field` keys remain structural facts and may inspect the boundary node's
-immediate outer parent; unlike `ancestor`, they do not search arbitrarily far
-through another grammar.
+`ancestor` chain. The boundary node is an ancestor of its descendants, but nodes
+above it are not. A language stamped directly on a leaf therefore gives that
+leaf an empty ancestor chain. This prevents an inner package from matching an
+outer grammar's coincidentally named type. The exact `parent` and `parent_field`
+keys remain structural facts and may inspect the boundary node's immediate outer
+parent; unlike `ancestor`, they do not search arbitrarily far through another
+grammar.
 
 ```
 load package
-  refuse if format != "et-highlight/1"
+  refuse unless format is et-highlight/1 or et-highlight/2
+  (`first` is a /2 key; both versions refuse an unknown context-row key)
   expand keyword, then operator, then punctuation into leaf
     (later list overwrites)
   refuse any leaf, background, or context scope not in scopes
@@ -561,8 +564,8 @@ package does not refuse the document.
 
 Both CLIs expose only that map:
 `hl-rust|hl-js <tree.json> [<language>=<package.highlight.json> ...]`. There is
-no positional root-package form. The root's `tree.language` and every node
-stamp use the same lookup, and an empty map is valid.
+no positional root-package form. The root's `tree.language` and every node stamp
+use the same lookup, and an empty map is valid.
 
 ### JSON, as a builder would write it
 
@@ -618,14 +621,14 @@ packages. The difference includes the quote context row added during PR 4.
 The two context rows are the leaf-only equivalent of
 `(pair key: (_) @string.special.key)`. In `json__basic.tree.json` a key is an
 interior `string` with `field: "key"`; its children are `"`, `string_content`,
-`"`. When the walk reaches those three leaves,
-`parent.type` is `"string"`, `parent.field` is `"key"`, `node.field` is unset.
-The rows match, and adjacent same-scope spans merge into one `property` span
-covering `"string"`, quotes included. This is preferable to punctuation-coloured
-quotes framing a property name, and it is how editors conventionally present a
-JSON key. The value `"value"` sits under a `string` whose field is `value`, so
-its quote and content leaves keep the `string` default and merge in the same
-way. No interior `string` node is painted and JSON needs no background entry.
+`"`. When the walk reaches those three leaves, `parent.type` is `"string"`,
+`parent.field` is `"key"`, `node.field` is unset. The rows match, and adjacent
+same-scope spans merge into one `property` span covering `"string"`, quotes
+included. This is preferable to punctuation-coloured quotes framing a property
+name, and it is how editors conventionally present a JSON key. The value
+`"value"` sits under a `string` whose field is `value`, so its quote and content
+leaves keep the `string` default and merge in the same way. No interior `string`
+node is painted and JSON needs no background entry.
 
 Expected spans for the first pair and its following comma (`"string": "value",`
 at `[4, 22)`):
@@ -863,13 +866,12 @@ flowchart TD
 ```
 
 A context row matches when every key it sets holds. `parent`, `field`,
-`parent_field`, `type`, and `ancestor` are structural. `first`, when
-present, is the leaf's first source byte: the UTF-8 byte at `node.start`,
-and only when `start < end`. An empty leaf does not read that byte, because
-the byte belongs to whatever follows. A row that omits `first` does not
-mean "no byte"; it means the row does not care which byte is there. Listed
-order is the only precedence. The bound on what `first` may contain is
-Decision 7.
+`parent_field`, `type`, and `ancestor` are structural. `first`, when present, is
+the leaf's first source byte: the UTF-8 byte at `node.start`, and only when
+`start < end`. An empty leaf does not read that byte, because the byte belongs
+to whatever follows. A row that omits `first` does not mean "no byte"; it means
+the row does not care which byte is there. Listed order is the only precedence.
+The bound on what `first` may contain is Decision 7.
 
 Output is a flat span stream, not tree-sitter's nested `HighlightStart` /
 `HighlightEnd` events:
@@ -1065,13 +1067,13 @@ Proposed highlighter budget, same units:
 
 At proposal time, the package half of that budget was a measurement and the
 walker half was not. I would not invent a gzip number for code that did not yet
-exist. `@lezer/highlight` is
-8,122 gzip and includes a closed tag ontology plus `styleTags` path matching; we
-are not building that. The formatter JS runtime is 8,312 gzip for printer +
-evaluator + macros + comment attachment + `fits`. A highlight walker is a
-preorder walk, a hash lookup, and a span emit. The smallest experiment that
-turns the 2 KB walker budget into a measurement is PR 2 + PR 3 below: write the
-JS walker, `gzip.compress` it, and keep or raise the number.
+exist. `@lezer/highlight` is 8,122 gzip and includes a closed tag ontology plus
+`styleTags` path matching; we are not building that. The formatter JS runtime is
+8,312 gzip for printer + evaluator + macros + comment attachment + `fits`. A
+highlight walker is a preorder walk, a hash lookup, and a span emit. The
+smallest experiment that turns the 2 KB walker budget into a measurement is PR
+2 + PR 3 below: write the JS walker, `gzip.compress` it, and keep or raise the
+number.
 
 Against Lezer as a _language download_ (grammar + highlight), we are not yet in
 the same product: we have no parser package. Comparing highlight-data to
@@ -1083,7 +1085,8 @@ packages they sit next to.
 Copy these. They are why the formatter worked.
 
 1. **Data-only packages, refused at load if `format` is wrong.**
-   `et-highlight/1`, same sentence as `et-doc-rules/1`.
+   `et-highlight/1` and `et-highlight/2`, same sentence as `et-doc-rules/1`
+   through `/4`. `/2` is the version that adds `first`.
 2. **Hash lookup, no query engine.** The formatter's bet was that dispatch on
    type is enough _for layout_. It mostly was: 77 rules, one `when` opcode, two
    use sites (`tuple` and `tuple_pattern` both
@@ -1094,10 +1097,10 @@ Copy these. They are why the formatter worked.
    `verbatim`, `blank` rather than growing `when`. The highlight equivalent is
    the context row. The moment someone asks for `#match?` in the package
    language, say no unless a language round produces a majority-case construct
-   that parent/field cannot name. `first` (Decision 7) is the one text test
-   that is still a policy: one source byte against a set the loader bounds.
-   It has no second byte, so it cannot become the word table this paragraph
-   used to leave open.
+   that parent/field cannot name. `first` (Decision 7) is the one text test that
+   is still a policy: one source byte against a set the loader bounds. It has no
+   second byte, so it cannot become the word table this paragraph used to leave
+   open.
 4. **Two runtimes, identical output.** The output type changes (spans, not
    text). The bar does not.
 5. **A written "cannot do" list.** Below.
@@ -1125,11 +1128,13 @@ Named, because a limit you can name is cheaper than one you cannot.
 - **Paint `print` differently from `compute`.** No word table in v1. Both are
   `call`/`function`/`identifier` → `function`.
 - **Paint `self` / `cls` as builtin.** Same.
-- **Paint `Foo()` as a constructor because it is PascalCase.** No `#match?`.
-  `Foo` as a callee is a `function`; `Foo` as a class name is a `type`; `Foo` as
-  a value is a `variable`. The first-byte test in Decision 7 does not change
-  this. It can tell `'x'` from `1` when a grammar gave them one childless
-  node type. It cannot tell `Foo` from `foo`.
+- **Paint `Foo()` as a constructor because it is PascalCase.** No `#match?`, and
+  no whole-word test. `Foo` as a callee is a `function`; `Foo` as a class name
+  is a `type`; `Foo` as a value is a `variable`. The first-byte test in Decision
+  7 does not change that _role_ split: it can tell `'x'` from `1` when a grammar
+  gave them one childless node type, and it can also tell `Foo` from `foo`. The
+  second of those is banned at review, not by the loader. Decision 7 says where
+  the reviewer looks.
 - **Paint two mentions of the same local the same colour.** No `locals.scm`. I
   would not add one until a language arrives whose highlighting is considered
   wrong without it, and I do not expect that from the roster.
@@ -1261,30 +1266,60 @@ recommendations above.
    `error`; zero-width is a no-op. After the walk: sort, then merge.
 5. **A different walker from the formatter.** No cursor, no consumption, no
    comment pass. Context matches only at leaves, against the leaf and its
-   immediate parent (`ancestor` is existence on
-   `parent…language-region-root`). The output invariant is a merged, ordered,
-   non-overlapping span list.
+   immediate parent (`ancestor` is existence on `parent…language-region-root`).
+   The output invariant is a merged, ordered, non-overlapping span list.
 6. **Injection uses the same `language` field and the opposite missing-package
    policy.** Missing highlight package: walk children with empty tables so a
    nested stamp can still switch. Formatter generation stays strict; highlight
    dirty trees, when they exist, live under `corpus/trees-dirty/`.
-7. **No `#match?`, no word lists, no locals.** The one text test allowed, as
-   of 2026-10-31, is a first-byte membership check. A context row may carry
+7. **No `#match?`, no word lists, no locals.** The one text test allowed, as of
+   2026-10-31, is a first-byte membership check. A context row may carry
    `first`: a non-empty JSON string, each character one ASCII byte. The row
    matches a childless leaf only when `start < end` and the source byte at
    `start` is one of those bytes. Both runtimes index UTF-8 bytes, the same
    index the span stream already uses, not UTF-16 code units and not Unicode
    scalar values. The loader refuses an empty string and any non-ASCII
-   character, so the set cannot hold a word, a prefix, a length, or a regex.
-   It is one byte compared with a small set. That is why the line holds. The
-   predicate this decision refuses is a pattern over text, which is where a
-   word list grows. A first byte has nowhere to put a second byte.
-   tree-sitter-sql 0.3.11 is why it exists: `'x'`, `1`, `.5`, and `"Order"`
-   are the same childless `literal`, and parent plus field cannot split
-   them. `#match?`, word lists, and locals stay out. `first` is one more
-   conjunct on the existing row, not a priority class. The first listed row
-   whose whole conjunction holds still wins, so a row that omits `first`
-   matches any first byte and beats a later row that names one.
+   character, so the set cannot hold a word, a prefix, a length, or a regex. It
+   is one byte compared with a small set. That is why the line holds. The
+   predicate this decision refuses is a pattern over text, which is where a word
+   list grows. A first byte has nowhere to put a second byte. tree-sitter-sql
+   0.3.11 is why it exists: `'x'`, `1`, `.5`, and `"Order"` are the same
+   childless `literal`, and parent plus field cannot split them. `#match?`, word
+   lists, and locals stay out. `first` is one more conjunct on the existing row,
+   not a priority class. The first listed row whose whole conjunction holds
+   still wins, so a row that omits `first` matches any first byte and beats a
+   later row that names one.
+
+   The bound stops a row from naming a word. It does not stop a first-character
+   class. This row is a legal `/2` package and paints `Foo` as `type` while
+   `foo` stays a `variable`:
+
+   ```json
+   {
+     "type": "identifier",
+     "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+     "scope": "type"
+   }
+   ```
+
+   That is the `^[A-Z]` heuristic. The loader accepts it. The ban is an
+   authoring rule, enforced when a highlight golden is reviewed. Before
+   `./harness/score_highlight.py . --approve <id>` (the ledger is
+   `harness/reviews/highlight/<language>.jsonl`; the procedure is
+   `harness/reviews/README.md`), the reviewer reads every `first` value in
+   `packages/<language>.highlight.json`. A set that partitions identifiers by
+   case is a refusal, the same way a word list would be. The SQL rows (`'`, `"`,
+   `0123456789.`) are the allowed use: one childless node type, split by the
+   byte the grammar already wrote.
+
+   `first` is a format `/2` key. A package that sets it says `et-highlight/2`,
+   so a runtime that only loads `/1` refuses the package instead of dropping the
+   key and broadening the row. Both versions refuse a context-row key they do
+   not name. A misspelt predicate matches more leaves, which is the opposite of
+   a no-op. No shipped `/1` package has an unknown row key, so that refusal does
+   not drop a package that loads today. Unknown package headers stay ignored:
+   `grammar` is reserved and unread.
+
 8. **Walker budget ≤ 2 KB gzip is a target, not a measurement.** Package sizes
    were measured at 274 / 735 in the proposal and are 285 / 795 after the
    follow-up. The walker target remains; this follow-up did not remeasure it.
@@ -1296,13 +1331,13 @@ recommendations above.
    total degradation path instead of an unknown-tag cliff. Added 2026-08-16,
    after Dave closed the open questions.
 10. **Interior backgrounds are opt-in, never inferred from `leaf`.** A leaf
-    declaration applies only to childless nodes. A background declaration
-    paints the node extent minus direct-child ranges; `ERROR` is the sole
-    built-in background. Python's named `lambda` node shares a type with its
-    keyword token, so inference painted inter-child spaces as `keyword` and
-    could merge that mistake into a legitimate span. Separate tables make the
-    package author state the wrapping relationship explicitly. Added
-    2026-08-16 after the PR 4 golden review.
+    declaration applies only to childless nodes. A background declaration paints
+    the node extent minus direct-child ranges; `ERROR` is the sole built-in
+    background. Python's named `lambda` node shares a type with its keyword
+    token, so inference painted inter-child spaces as `keyword` and could merge
+    that mistake into a legitimate span. Separate tables make the package author
+    state the wrapping relationship explicitly. Added 2026-08-16 after the PR 4
+    golden review.
 11. **`ancestor` stops at a language boundary.** A stamp starts a new region;
     the stamped node belongs to that region and is visible to its descendants,
     while nodes above it are not. Package node-type vocabulary belongs to one
@@ -1461,9 +1496,9 @@ package key.
 
 ## Original done-note (2026-08-15)
 
-This is retained as the proposal's conclusion, including what was unknown
-before implementation; the dated follow-up and Key Decision 10 above record
-what changed afterward.
+This is retained as the proposal's conclusion, including what was unknown before
+implementation; the dated follow-up and Key Decision 10 above record what
+changed afterward.
 
 I would ship two packages, write `et-highlight/1` as a leaf table plus an
 ordered context list, test it with rust/js identity and goldens, and give the

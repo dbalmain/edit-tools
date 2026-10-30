@@ -96,6 +96,37 @@ def pin_ctype() -> None:
     )
 
 
+def _stamp_guest(embedded: dict, guest: mf.Manifest, region: injection.Region) -> None:
+    """Mark a spliced root. `opaque` means the formatter emits the source slice."""
+    embedded["language"] = guest.name
+    if not region.format:
+        embedded["opaque"] = True
+
+
+def _host_content(
+    embedded: dict,
+    region: injection.Region,
+    base: int,
+    field: str | None,
+) -> dict:
+    """The host's content node, with the opaque guest nested under it.
+
+    The wrapper carries no `language`, so the host rule still runs and a
+    `verbatim` content rule slices this range. The guest keeps the host field
+    the splice used to put on the replacement root; the wrapper keeps it too,
+    because that is the slot the host rule selects.
+    """
+    host = {
+        "type": region.content.type,
+        "start": base + region.content.start_byte,
+        "end": base + region.content.end_byte,
+        "children": [embedded],
+    }
+    if field is not None:
+        host["field"] = field
+    return host
+
+
 def convert(
     node,
     source: bytes,
@@ -137,9 +168,7 @@ def convert(
             aliases=aliases,
             parsers=parsers,
         )
-        embedded["language"] = guest.name
-        if not region.format:
-            embedded["opaque"] = True
+        _stamp_guest(embedded, guest, region)
         return embedded
 
     out: dict = {"type": node.type, "start": start, "end": end}
@@ -163,10 +192,21 @@ def convert(
                     aliases=aliases,
                     parsers=parsers,
                 )
-                embedded["language"] = guest.name
+                _stamp_guest(embedded, guest, region)
+                # The host rule branches on the content node's type. Markdown
+                # keeps a fence's gaps only while it can see
+                # `code_fence_content`; the other branch writes `hard` after
+                # the body. An opaque body already ends in a newline, so that
+                # break is a blank line and gate 3 sees different bytes. Nest
+                # the guest and leave the host node in place. A site whose
+                # content is the node itself (an `html_block`) took the branch
+                # above and still replaces that node.
                 if not region.format:
-                    embedded["opaque"] = True
-                children.append(embedded)
+                    children.append(
+                        _host_content(embedded, region, base, child_field)
+                    )
+                else:
+                    children.append(embedded)
             else:
                 children.append(
                     convert(

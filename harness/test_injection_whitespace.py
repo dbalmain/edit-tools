@@ -24,7 +24,7 @@ import manifest
 
 HARNESS = Path(__file__).resolve().parent
 
-JSON_ALIAS = SimpleNamespace(name="json")
+JSON_ALIAS = SimpleNamespace(name="json", highlight_only=False)
 HOST = SimpleNamespace(
     injections=[
         manifest.Injection(node="fence", info="info", content=None, guest=None)

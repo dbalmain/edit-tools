@@ -198,11 +198,11 @@ through the same place.
   there is ground truth to measure against — but prettier's markdown defaults
   matter enormously here, and one of them is load-bearing (below).
 - **Host line prefixes inside a guest region.** A fenced block inside a Markdown
-  block quote includes `block_continuation` children (`> `) inside the content
+  block quote includes `block_continuation` children (`>`) inside the content
   span. Removing those bytes lets JSON parse, but it makes guest-to-host offsets
   piecewise: the injection probe measures 21 of 23 leaves misread by the current
   additive base. A retained-run offset map would repair the frozen leaf ranges,
-  but not formatting. The spliced guest replaces the content node, so the `> `
+  but not formatting. The spliced guest replaces the content node, so the `>`
   nodes disappear, and the JSON package emits newlines without giving the host
   package a seam at which to restore them. Supporting this shape therefore also
   needs a prefix-aware Doc/runtime mechanism or a host-owned wrapper that can
@@ -216,14 +216,14 @@ to the Doc IR. The original conclusion here was conditional: retain Prettier's
 `proseWrap=preserve` default and markdown can ship without prose filling.
 **Superseded by the roadmap-step-2 measurement, 2026-09-09:** `fill` now exists
 (JSON and CSS use it), and switching the pinned Prettier 3.9.6 reference to
-`--prose-wrap always` drops unchanged-corpus agreement **27/32 -> 8/32**.
-At width 80 the change is 13/16 -> 7/16; at 40 it is 14/16 -> 1/16. The
-reference changes on 7/20 files at 80 and 16/20 at 40. Reflow is worth a real
-follow-up; retaining `preserve` is no longer evidence that prose needs no work.
+`--prose-wrap always` drops unchanged-corpus agreement **27/32 -> 8/32**. At
+width 80 the change is 13/16 -> 7/16; at 40 it is 14/16 -> 1/16. The reference
+changes on 7/20 files at 80 and 16/20 at 40. Reflow is worth a real follow-up;
+retaining `preserve` is no longer evidence that prose needs no work.
 
-The live pin nevertheless remains `preserve` for now: the measurement rejects
-20 reference outputs at gate 3, so changing only the flag cannot be a green
-commit. The `always` measurements are retained in the
+The live pin nevertheless remains `preserve` for now: the measurement rejects 20
+reference outputs at gate 3, so changing only the flag cannot be a green commit.
+The `always` measurements are retained in the
 [measurement and design report](../corpus/reports/markdown/prose-wrap.md).
 
 The runtime cannot express this from the current tree. The block grammar leaves
@@ -353,10 +353,10 @@ it from a diff.
 
 ## Structure without layout
 
-Everything above assumes a spliced region is a region the formatter will lay
-out again. Markdown's raw HTML blocks are the case where that assumption breaks,
-and the capability they needed is worth stating separately: **an injection site
-may hand the guest parse to readers and keep the bytes for the host.**
+Everything above assumes a spliced region is a region the formatter will lay out
+again. Markdown's raw HTML blocks are the case where that assumption breaks, and
+the capability they needed is worth stating separately: **an injection site may
+hand the guest parse to readers and keep the bytes for the host.**
 
 An injection site declares `format = false`. `gen_trees.py` then stamps `opaque`
 beside `language`, and both runtimes emit the region's source slice instead of
@@ -367,6 +367,19 @@ real HTML structure where the block grammar offered only stray anonymous tokens
 (a comment arrived as `-`, `-`, `-`, `.`, `-->`), and the formatter does not
 touch a byte. An opaque region's package is never loaded, so a host does not
 depend on shipping one.
+
+A highlight-only guest gets the same stamp even when the site's `format` is
+true. Markdown fences format their guests; SQL has no formatter package. The
+splice still stamps `language` on the guest root, so the highlighter paints that
+tree, and it stamps `opaque`, so both formatters emit the region's source bytes.
+When the site's content is a child, that child stays and the guest root is
+nested under it. Replacing the child would hide its type from the host rule:
+markdown keeps a fence's original gaps only while it can see
+`code_fence_content`, and the other branch writes a break after the body. A body
+that already ends in a newline then gains a blank line. A site whose content is
+the node itself (`html_block`) still replaces that node. Gate 3 records the
+content bytes as verbatim in `signature` and in `generic_signature`, before the
+guest is parsed. Signing the guest would look up an empty `gate3` name.
 
 ### Why markdown's html blocks ship opaque
 
@@ -385,10 +398,10 @@ Two further things must be answered before `format = false` can become
   `<div    class="x"   id="y">` and `<table><tr><td>a</td>…` pass through
   prettier@3.9.6 untouched at width 80. Laying them out could only lose
   agreement against the pinned reference.
-- **The ERROR guard does not catch fragment splitting.** Under
-  tree-sitter-html 0.23.2 an unbalanced open tag parses as a *complete* element
-  whenever it carries an attribute: `<div class="x">` is clean and `<div id=a>`,
-  bare `<div>`, `<p>` and `</div>` are all ERRORs. So the `<div>`/blank/`</div>`
+- **The ERROR guard does not catch fragment splitting.** Under tree-sitter-html
+  0.23.2 an unbalanced open tag parses as a _complete_ element whenever it
+  carries an attribute: `<div class="x">` is clean and `<div id=a>`, bare
+  `<div>`, `<p>` and `</div>` are all ERRORs. So the `<div>`/blank/`</div>`
   wrapper idiom splices its opener as an element that is not one, and refuses
   its closer, with nothing noticing the two belong together.
   `corpus/src/markdown/html_blocks.md` writes both halves down.
@@ -396,29 +409,29 @@ Two further things must be answered before `format = false` can become
 ### What whole-node injection costs a host
 
 A site with no `content` replaces the host node with the guest root, and the
-host's own separator policy then sees a *guest* node type. Markdown must name
+host's own separator policy then sees a _guest_ node type. Markdown must name
 `document` in `blank_owner` beside `html_block`, because a spliced region
 inherits the swallowed trailing blank the host node had; without both names the
 formatter added a blank line after every html block. A site that splices a
-*child* — a fence's `code_fence_content` — leaves the block-level type alone and
+_child_ — a fence's `code_fence_content` — leaves the block-level type alone and
 needs none of this.
 
 Gate 3 has a matching sharp edge. `_extras` bails out on a whole-node region
 (`region.content == node`), so such a site contributes no comments of its own;
-markdown's html comments stay visible only because `html_block` is *also* in
-`comment_kinds`, which is tested first. `harness/test_gate3.py` pins both halves.
-Removing the declaration is loud rather than silent — markdown's dropped-comment
-count falls 40 → 0 and `check_gate3.py` prints "arm inert" — but the ordering is
-load-bearing and was not written down before.
+markdown's html comments stay visible only because `html_block` is _also_ in
+`comment_kinds`, which is tested first. `harness/test_gate3.py` pins both
+halves. Removing the declaration is loud rather than silent — markdown's
+dropped-comment count falls 40 → 0 and `check_gate3.py` prints "arm inert" — but
+the ordering is load-bearing and was not written down before.
 
 ### The package defect this surfaced, which is not about HTML
 
 `html_blocks.md` was the corpus's first non-comment html block, and it exposed a
-Markdown separator bug. The document rule's `hard_blocks` definition used a
-bare `hard` between top-level sections. Unlike `blank`, `hard` is unconditional
-and does not consult `blank_owner`, so it duplicated a blank line already held
-by the preceding section's last node. An `html_block` gained the duplicate once;
-an `indented_code_block` swallowed it into its next parsed extent and therefore
+Markdown separator bug. The document rule's `hard_blocks` definition used a bare
+`hard` between top-level sections. Unlike `blank`, `hard` is unconditional and
+does not consult `blank_owner`, so it duplicated a blank line already held by
+the preceding section's last node. An `html_block` gained the duplicate once; an
+`indented_code_block` swallowed it into its next parsed extent and therefore
 grew by one byte on every pass. The exact reproducer is now its own corpus file,
 `indented_code_heading.md`.
 

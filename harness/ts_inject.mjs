@@ -93,6 +93,23 @@ function regionFor(node, sites, aliases, source) {
   return { node, content, guest, format: site.format };
 }
 
+/**
+ * Keep the host content node and nest the guest under it.
+ *
+ * `language` and `opaque` stay on the guest. The wrapper has neither, so the
+ * host rule still sees `code_fence_content` and slices the original range.
+ */
+function hostContent(content, guest) {
+  const host = {
+    type: content.type,
+    start: content.start,
+    end: content.end,
+    children: [guest],
+  };
+  if (content.field != null) host.field = content.field;
+  return host;
+}
+
 /** Shift every offset by `by`, and put `field` back where the host had it. */
 function rebase(node, by, field) {
   const out = { type: node.type, start: node.start + by, end: node.end + by };
@@ -167,7 +184,16 @@ export function inject(doc, source, config, blobs) {
       if (!isClean(guestRoot)) continue;
       const spliced = rebase(guestRoot, region.content.start, region.content.field);
       spliced.language = region.guest;
-      if (region.format === false) spliced.opaque = true;
+      // `format: false` is the site. `highlight_only` is the guest: a fence
+      // still formats JSON, and the same fence keeps a SQL body's bytes.
+      // The language stamp stays on the guest root, which is what the
+      // highlighter switches on. The host content node stays too when it is a
+      // child: markdown preserves fence gaps only while it can see
+      // `code_fence_content`, and the other branch writes a break after a
+      // body that already ends in a newline.
+      const highlightOnly = config.highlight_only ?? [];
+      const keepBytes = region.format === false || highlightOnly.includes(region.guest);
+      if (keepBytes) spliced.opaque = true;
       if (region.content === node) {
         // The node is its own content: replace it in place, keeping identity so
         // the parent's children array does not have to be rewritten.
@@ -175,7 +201,8 @@ export function inject(doc, source, config, blobs) {
         Object.assign(node, spliced);
       } else {
         const kids = node.children;
-        kids[kids.indexOf(region.content)] = spliced;
+        const at = kids.indexOf(region.content);
+        kids[at] = keepBytes ? hostContent(region.content, spliced) : spliced;
       }
       walk(spliced, region.guest);
     }

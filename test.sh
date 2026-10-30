@@ -53,6 +53,7 @@ node --test web/js/host.test.js
 ./harness/score_highlight.py .
 ./harness/probe_tree_interface.py
 ./harness/probe_injection.py
+./harness/probe_highlight_only_guest.py
 ./harness/probe_injection_parity.py
 ./harness/probe_secondary_grammar.py
 ./harness/probe_prose.py

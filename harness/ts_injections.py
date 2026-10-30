@@ -51,7 +51,18 @@ def config(manifests: dict[str, mf.Manifest], blob_dir: Path) -> dict:
         for name in sorted(wanted)
         if (blob_dir / f"{name}.blob.json").is_file()
     }
-    return {"aliases": aliases, "sites": sites, "blobs": blobs}
+    # Guests the formatter must not lay out. `ts_inject.mjs` still splices
+    # their parse (so highlighting works) and stamps `opaque`. The site's
+    # own `format` flag stays as declared: one info site serves every alias.
+    highlight_only = sorted(
+        name for name, manifest in manifests.items() if manifest.highlight_only
+    )
+    return {
+        "aliases": aliases,
+        "sites": sites,
+        "blobs": blobs,
+        "highlight_only": highlight_only,
+    }
 
 
 def main() -> int:

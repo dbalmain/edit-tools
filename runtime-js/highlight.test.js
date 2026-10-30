@@ -109,8 +109,9 @@ test("package loading expands sugar and refuses invalid scope vocabularies", () 
   assert.equal(expanded.leaf.shared, "punctuation");
   assert.equal(expanded.background.wrapper, "base");
   assert.throws(
-    () => loadPackage({ format: "et-highlight/2", scopes: [] }),
-    (error) => error instanceof Refusal && /expected "et-highlight\/1"/.test(error.message),
+    () => loadPackage({ format: "et-highlight/3", scopes: [] }),
+    (error) => error instanceof Refusal
+      && error.message === "unknown package format `et-highlight/3`; expected `et-highlight/1` or `et-highlight/2`",
   );
   assert.throws(
     () => loadPackage({ format: "et-highlight/1", scopes: ["string.escape"] }),
@@ -132,7 +133,7 @@ test("package loading expands sugar and refuses invalid scope vocabularies", () 
 
 test("a first-byte set loads as ASCII bytes and refuses anything else", () => {
   const loaded = loadPackage({
-    format: "et-highlight/1",
+    format: "et-highlight/2",
     scopes: ["string", "number"],
     context: [
       { type: "literal", first: "'", scope: "string" },
@@ -144,42 +145,30 @@ test("a first-byte set loads as ASCII bytes and refuses anything else", () => {
     loaded.context[1].first,
     [..."0123456789."].map((char) => char.charCodeAt(0)),
   );
-  assert.throws(
-    () => loadPackage({
-      format: "et-highlight/1",
-      scopes: ["string"],
-      context: [{ type: "literal", first: "", scope: "string" }],
-    }),
-    /context row 0: `first` must be a non-empty set of ASCII bytes/,
-  );
-  assert.throws(
-    () => loadPackage({
-      format: "et-highlight/1",
-      scopes: ["string", "number"],
-      context: [
-        { type: "literal", first: "'", scope: "string" },
-        { type: "literal", first: "é", scope: "number" },
-      ],
-    }),
-    /context row 1: `first` must contain only ASCII bytes/,
-  );
-  assert.throws(
-    () => loadPackage({
-      format: "et-highlight/1",
-      scopes: ["string"],
-      context: [{ type: "literal", first: "aéb", scope: "string" }],
-    }),
-    /context row 0: `first` must contain only ASCII bytes/,
-  );
-  for (const first of [["'"], 39]) {
+
+  const fixture = JSON.parse(fs.readFileSync(
+    path.join(root, "harness/fixtures/highlight/first-malformed.json"),
+    "utf8",
+  ));
+  for (const entry of fixture.cases) {
+    const context = [];
+    for (let i = 0; i < entry.row; i++) context.push(structuredClone(fixture.valid_row));
+    context.push({ type: "literal", scope: "number", first: entry.first });
+    assert.throws(
+      () => loadPackage({ format: fixture.format, scopes: fixture.scopes, context }),
+      (error) => error instanceof Refusal && error.message === entry.error,
+      JSON.stringify(entry.first),
+    );
+  }
+  for (const entry of fixture.unknown_keys) {
     assert.throws(
       () => loadPackage({
-        format: "et-highlight/1",
-        scopes: ["string"],
-        context: [{ type: "literal", first, scope: "string" }],
+        format: entry.format,
+        scopes: fixture.scopes,
+        context: [entry.row],
       }),
-      /context row 0: `first` must be a string of ASCII bytes/,
-      `${JSON.stringify(first)}`,
+      (error) => error instanceof Refusal && error.message === entry.error,
+      JSON.stringify(entry.row),
     );
   }
 });
@@ -200,7 +189,7 @@ test("a first-byte row and a plain row compete by listed order", () => {
     root: { type: "file", start: 0, end: 5, children: leaves },
   };
   const specificFirst = {
-    format: "et-highlight/1",
+    format: "et-highlight/2",
     scopes: ["string", "number", "variable", "error"],
     context: [
       { type: "tok", first: "'", scope: "string" },
@@ -217,7 +206,7 @@ test("a first-byte row and a plain row compete by listed order", () => {
 
   // The plain row is listed first, so it wins on the quote too. `first` is not more specific.
   const plainFirst = {
-    format: "et-highlight/1",
+    format: "et-highlight/2",
     scopes: ["string", "variable", "error"],
     context: [
       { type: "tok", scope: "variable" },
