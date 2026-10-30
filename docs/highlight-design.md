@@ -1337,8 +1337,10 @@ recommendations above.
    `display: -ms-grid` does not reach the row. As a declaration value its parent
    is `declaration`; inside `@supports (display: -ms-grid)` its parent is
    `feature_query`. Both stay `keyword`, the leaf default. A vendor-prefixed
-   argument that did sit under `arguments` would paint `variable`. The corpus
-   does not contain one. The set is a single byte, so the row also cannot
+   argument that does sit under `arguments` paints `variable`. The ordinary
+   case is a fallback: `-ms-grid` in `var(--layout, -ms-grid)` and
+   `-apple-system` in `var(--font, -apple-system)` are both `variable` in both
+   walkers. That is the accepted cost of a one-byte set. The set is a single byte, so the row also cannot
    require the second hyphen of `--`. The package's `notes` header records the
    same limit. Unknown headers stay unread, as `grammar` does.
 

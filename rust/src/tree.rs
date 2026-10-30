@@ -52,8 +52,9 @@ impl TreeDoc {
         fn collect<'a>(node: &'a Node, languages: &mut BTreeSet<&'a str>) {
             // An opaque region is emitted from source. Its own package, and
             // any package a descendant names, is not loaded: a host must not
-            // depend on shipping one.
-            if node.opaque {
+            // depend on shipping one. Only a stamped node is a region, as in
+            // evaluation.
+            if node.opaque && node.language.is_some() {
                 return;
             }
             if let Some(language) = node.language.as_deref() {

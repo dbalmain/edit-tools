@@ -191,8 +191,8 @@ export function treeLanguages(tree) {
   const visit = (node) => {
     // An opaque region is emitted from source. Its package, and any package
     // a descendant names, is not fetched. fmt-js and the Rust loader share
-    // this boundary.
-    if (node.opaque === true) return;
+    // this boundary. Only a stamped node is a region, as in evaluation.
+    if (node.opaque === true && node.language !== undefined) return;
     if (node.language !== undefined) out.add(node.language);
     for (const child of node.children ?? []) visit(child);
   };

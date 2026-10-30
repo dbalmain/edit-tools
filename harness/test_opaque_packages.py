@@ -54,8 +54,71 @@ TREE = {
     },
 }
 
+# `[1]` again, but `opaque` sits on the array with no `language` stamp. The
+# evaluator only treats a stamped opaque node as a region, so it formats the
+# array and the `python`-stamped number inside it. Discovery must collect it.
+UNSTAMPED = {
+    "language": "json",
+    "source": "[1]",
+    "root": {
+        "type": "document",
+        "start": 0,
+        "end": 3,
+        "children": [
+            {
+                "type": "array",
+                "opaque": True,
+                "start": 0,
+                "end": 3,
+                "children": [
+                    {"type": "[", "start": 0, "end": 1, "text": "["},
+                    {
+                        "type": "number",
+                        "language": "python",
+                        "start": 1,
+                        "end": 2,
+                        "text": "1",
+                    },
+                    {"type": "]", "start": 2, "end": 3, "text": "]"},
+                ],
+            }
+        ],
+    },
+}
+
+
+def run_both(tree_json, languages):
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        packages = directory / "packages"
+        packages.mkdir()
+        for language in languages:
+            (packages / f"{language}.json").write_text(
+                (ROOT / "packages" / f"{language}.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+        tree = directory / "array.tree.json"
+        tree.write_text(json.dumps(tree_json), encoding="utf-8")
+        env = {**os.environ, "FMT_PACKAGES": str(packages)}
+        return {
+            name: subprocess.run(
+                [str(ROOT / name), str(tree), "80"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            for name in ("fmt-rust", "fmt-js")
+        }
+
 
 class OpaquePackageDiscoveryTest(unittest.TestCase):
+    def test_an_unstamped_opaque_node_is_not_a_boundary(self):
+        for name, result in run_both(UNSTAMPED, ("json", "python")).items():
+            with self.subTest(cli=name):
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, "[1]\n")
+
     def test_both_clis_ignore_a_language_nested_under_opaque(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

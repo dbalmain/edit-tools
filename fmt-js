@@ -9,8 +9,8 @@ function treeLanguages(tree) {
   const visit = (node) => {
     // An opaque region is emitted from source. Its own package, and any
     // package a descendant names, is not loaded: a host must not depend
-    // on shipping one.
-    if (node.opaque === true) return;
+    // on shipping one. Only a stamped node is a region, as in evaluation.
+    if (node.opaque === true && node.language !== undefined) return;
     if (node.language !== undefined) languages.add(node.language);
     for (const child of node.children ?? []) visit(child);
   };
