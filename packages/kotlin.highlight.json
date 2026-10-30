@@ -1,6 +1,10 @@
 {
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-kotlin" },
+  "notes": [
+    "class_parameter holds the binding and a bare-identifier default as two childless identifier children, neither with a field. fun f(x: Int = fallback) keeps the default outside parameter, so that name stays parameter. A class-parameter row cannot tell x from fallback, so both stay variable, the leaf.",
+    "true, false, and null are identifier nodes, the same node as a variable. The leaf paints them variable. collections.kt, functions.kt, and normalisation.kt freeze that."
+  ],
   "scopes": [
     "comment",
     "string",
@@ -174,11 +178,6 @@
     },
     {
       "parent": "parameter",
-      "type": "identifier",
-      "scope": "parameter"
-    },
-    {
-      "parent": "class_parameter",
       "type": "identifier",
       "scope": "parameter"
     },

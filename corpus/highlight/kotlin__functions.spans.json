@@ -877,7 +877,7 @@
   {
     "start": 718,
     "end": 719,
-    "scope": "parameter"
+    "scope": "variable"
   },
   {
     "start": 719,
@@ -902,7 +902,7 @@
   {
     "start": 730,
     "end": 731,
-    "scope": "parameter"
+    "scope": "variable"
   },
   {
     "start": 731,

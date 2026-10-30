@@ -1,11 +1,11 @@
 {
  "language": "kotlin",
  "source_file": "corpus/src/kotlin/classes.kt",
- "source": "// data, sealed, enum, object, companion: Kotlin's type-declaration surface.\n\ndata class User(val id: Int, val name: String, val email: String) // primary constructor\n\nsealed class Result {\n    data class Ok(val value: String) : Result()\n    data class Err(val cause: String) : Result()\n    object Empty : Result()\n}\n\nenum class Color {\n    RED,\n    GREEN,\n    BLUE, // trailing member\n}\n\nobject Registry {\n    const val version: Int = 1\n\n    companion object {\n        fun create(): Registry = Registry // companion factory\n    }\n}\n\nclass Counter(private var n: Int = 0) {\n    fun inc(): Int {\n        n += 1\n        return n\n    }\n}\n",
+ "source": "// data, sealed, enum, object, companion: Kotlin's type-declaration surface.\n\ndata class User(val id: Int, val name: String, val email: String) // primary constructor\n\nsealed class Result {\n    data class Ok(val value: String) : Result()\n    data class Err(val cause: String) : Result()\n    object Empty : Result()\n}\n\nenum class Color {\n    RED,\n    GREEN,\n    BLUE, // trailing member\n}\n\nobject Registry {\n    const val version: Int = 1\n\n    companion object {\n        fun create(): Registry = Registry // companion factory\n    }\n}\n\nclass C(val x: Int = fallback)\n\nclass Counter(private var n: Int = 0) {\n    fun inc(): Int {\n        n += 1\n        return n\n    }\n}\n",
  "root": {
   "type": "source_file",
   "start": 0,
-  "end": 635,
+  "end": 667,
   "children": [
    {
     "type": "line_comment",
@@ -1037,7 +1037,7 @@
    {
     "type": "class_declaration",
     "start": 534,
-    "end": 634,
+    "end": 564,
     "children": [
      {
       "type": "class",
@@ -1048,45 +1048,141 @@
      {
       "type": "identifier",
       "start": 540,
-      "end": 547,
+      "end": 541,
+      "field": "name",
+      "text": "C"
+     },
+     {
+      "type": "primary_constructor",
+      "start": 541,
+      "end": 564,
+      "children": [
+       {
+        "type": "class_parameters",
+        "start": 541,
+        "end": 564,
+        "children": [
+         {
+          "type": "(",
+          "start": 541,
+          "end": 542,
+          "text": "("
+         },
+         {
+          "type": "class_parameter",
+          "start": 542,
+          "end": 563,
+          "children": [
+           {
+            "type": "val",
+            "start": 542,
+            "end": 545,
+            "text": "val"
+           },
+           {
+            "type": "identifier",
+            "start": 546,
+            "end": 547,
+            "text": "x"
+           },
+           {
+            "type": ":",
+            "start": 547,
+            "end": 548,
+            "text": ":"
+           },
+           {
+            "type": "user_type",
+            "start": 549,
+            "end": 552,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 549,
+              "end": 552,
+              "text": "Int"
+             }
+            ]
+           },
+           {
+            "type": "=",
+            "start": 553,
+            "end": 554,
+            "text": "="
+           },
+           {
+            "type": "identifier",
+            "start": 555,
+            "end": 563,
+            "text": "fallback"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 563,
+          "end": 564,
+          "text": ")"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "class_declaration",
+    "start": 566,
+    "end": 666,
+    "children": [
+     {
+      "type": "class",
+      "start": 566,
+      "end": 571,
+      "text": "class"
+     },
+     {
+      "type": "identifier",
+      "start": 572,
+      "end": 579,
       "field": "name",
       "text": "Counter"
      },
      {
       "type": "primary_constructor",
-      "start": 547,
-      "end": 571,
+      "start": 579,
+      "end": 603,
       "children": [
        {
         "type": "class_parameters",
-        "start": 547,
-        "end": 571,
+        "start": 579,
+        "end": 603,
         "children": [
          {
           "type": "(",
-          "start": 547,
-          "end": 548,
+          "start": 579,
+          "end": 580,
           "text": "("
          },
          {
           "type": "class_parameter",
-          "start": 548,
-          "end": 570,
+          "start": 580,
+          "end": 602,
           "children": [
            {
             "type": "modifiers",
-            "start": 548,
-            "end": 555,
+            "start": 580,
+            "end": 587,
             "children": [
              {
               "type": "visibility_modifier",
-              "start": 548,
-              "end": 555,
+              "start": 580,
+              "end": 587,
               "children": [
                {
                 "type": "private",
-                "start": 548,
-                "end": 555,
+                "start": 580,
+                "end": 587,
                 "text": "private"
                }
               ]
@@ -1095,53 +1191,53 @@
            },
            {
             "type": "var",
-            "start": 556,
-            "end": 559,
+            "start": 588,
+            "end": 591,
             "text": "var"
            },
            {
             "type": "identifier",
-            "start": 560,
-            "end": 561,
+            "start": 592,
+            "end": 593,
             "text": "n"
            },
            {
             "type": ":",
-            "start": 561,
-            "end": 562,
+            "start": 593,
+            "end": 594,
             "text": ":"
            },
            {
             "type": "user_type",
-            "start": 563,
-            "end": 566,
+            "start": 595,
+            "end": 598,
             "children": [
              {
               "type": "identifier",
-              "start": 563,
-              "end": 566,
+              "start": 595,
+              "end": 598,
               "text": "Int"
              }
             ]
            },
            {
             "type": "=",
-            "start": 567,
-            "end": 568,
+            "start": 599,
+            "end": 600,
             "text": "="
            },
            {
             "type": "number_literal",
-            "start": 569,
-            "end": 570,
+            "start": 601,
+            "end": 602,
             "text": "0"
            }
           ]
          },
          {
           "type": ")",
-          "start": 570,
-          "end": 571,
+          "start": 602,
+          "end": 603,
           "text": ")"
          }
         ]
@@ -1150,110 +1246,110 @@
      },
      {
       "type": "class_body",
-      "start": 572,
-      "end": 634,
+      "start": 604,
+      "end": 666,
       "children": [
        {
         "type": "{",
-        "start": 572,
-        "end": 573,
+        "start": 604,
+        "end": 605,
         "text": "{"
        },
        {
         "type": "function_declaration",
-        "start": 578,
-        "end": 632,
+        "start": 610,
+        "end": 664,
         "children": [
          {
           "type": "fun",
-          "start": 578,
-          "end": 581,
+          "start": 610,
+          "end": 613,
           "text": "fun"
          },
          {
           "type": "identifier",
-          "start": 582,
-          "end": 585,
+          "start": 614,
+          "end": 617,
           "field": "name",
           "text": "inc"
          },
          {
           "type": "function_value_parameters",
-          "start": 585,
-          "end": 587,
+          "start": 617,
+          "end": 619,
           "children": [
            {
             "type": "(",
-            "start": 585,
-            "end": 586,
+            "start": 617,
+            "end": 618,
             "text": "("
            },
            {
             "type": ")",
-            "start": 586,
-            "end": 587,
+            "start": 618,
+            "end": 619,
             "text": ")"
            }
           ]
          },
          {
           "type": ":",
-          "start": 587,
-          "end": 588,
+          "start": 619,
+          "end": 620,
           "text": ":"
          },
          {
           "type": "user_type",
-          "start": 589,
-          "end": 592,
+          "start": 621,
+          "end": 624,
           "children": [
            {
             "type": "identifier",
-            "start": 589,
-            "end": 592,
+            "start": 621,
+            "end": 624,
             "text": "Int"
            }
           ]
          },
          {
           "type": "function_body",
-          "start": 593,
-          "end": 632,
+          "start": 625,
+          "end": 664,
           "children": [
            {
             "type": "block",
-            "start": 593,
-            "end": 632,
+            "start": 625,
+            "end": 664,
             "children": [
              {
               "type": "{",
-              "start": 593,
-              "end": 594,
+              "start": 625,
+              "end": 626,
               "text": "{"
              },
              {
               "type": "assignment",
-              "start": 603,
-              "end": 609,
+              "start": 635,
+              "end": 641,
               "children": [
                {
                 "type": "identifier",
-                "start": 603,
-                "end": 604,
+                "start": 635,
+                "end": 636,
                 "field": "left",
                 "text": "n"
                },
                {
                 "type": "+=",
-                "start": 605,
-                "end": 607,
+                "start": 637,
+                "end": 639,
                 "field": "operator",
                 "text": "+="
                },
                {
                 "type": "number_literal",
-                "start": 608,
-                "end": 609,
+                "start": 640,
+                "end": 641,
                 "field": "right",
                 "text": "1"
                }
@@ -1261,27 +1357,27 @@
              },
              {
               "type": "return_expression",
-              "start": 618,
-              "end": 626,
+              "start": 650,
+              "end": 658,
               "children": [
                {
                 "type": "return",
-                "start": 618,
-                "end": 624,
+                "start": 650,
+                "end": 656,
                 "text": "return"
                },
                {
                 "type": "identifier",
-                "start": 625,
-                "end": 626,
+                "start": 657,
+                "end": 658,
                 "text": "n"
                }
               ]
              },
              {
               "type": "}",
-              "start": 631,
-              "end": 632,
+              "start": 663,
+              "end": 664,
               "text": "}"
              }
             ]
@@ -1292,8 +1388,8 @@
        },
        {
         "type": "}",
-        "start": 633,
-        "end": 634,
+        "start": 665,
+        "end": 666,
         "text": "}"
        }
       ]

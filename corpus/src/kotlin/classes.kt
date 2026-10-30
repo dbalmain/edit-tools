@@ -22,6 +22,8 @@ object Registry {
     }
 }
 
+class C(val x: Int = fallback)
+
 class Counter(private var n: Int = 0) {
     fun inc(): Int {
         n += 1

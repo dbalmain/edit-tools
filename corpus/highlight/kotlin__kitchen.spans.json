@@ -62,7 +62,7 @@
   {
     "start": 116,
     "end": 118,
-    "scope": "parameter"
+    "scope": "variable"
   },
   {
     "start": 118,
@@ -87,7 +87,7 @@
   {
     "start": 129,
     "end": 133,
-    "scope": "parameter"
+    "scope": "variable"
   },
   {
     "start": 133,
@@ -112,7 +112,7 @@
   {
     "start": 147,
     "end": 151,
-    "scope": "parameter"
+    "scope": "variable"
   },
   {
     "start": 151,
