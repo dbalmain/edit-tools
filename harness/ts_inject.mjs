@@ -79,8 +79,11 @@ function regionFor(node, sites, aliases, source) {
   if (!site) return null;
   const content = site.content === null ? node : childOfType(node, site.content);
   if (content === null) return null;
-  // Already spliced: `language` is stamped by this pass and nothing else.
+  // Already spliced. `language` is stamped on the guest. A highlight-only
+  // guest is wrapped in a host content node that has no `language` of its
+  // own, so the marker is that direct child. A second pass must not reparse it.
   if (content.language !== undefined) return null;
+  if ((content.children ?? []).some((child) => child.language !== undefined)) return null;
   let guest = site.guest === null ? null : aliases[site.guest] ?? null;
   if (guest === null && site.info !== null) {
     const info = childOfType(node, site.info);
@@ -156,8 +159,9 @@ export function pendingGuests(doc, source, config, blobs) {
 /**
  * Splice every routable region whose guest table is loaded.
  *
- * Idempotent: a region whose content already carries `language` is skipped, so
- * calling this again after loading more tables only fills in what was missing.
+ * Idempotent: a region whose content already carries `language`, or wraps a
+ * guest that does, is skipped. Calling this again after loading more tables
+ * only fills in what was missing.
  * Mutates in place, which is safe because the document was built by this
  * process and nothing else holds a reference into it.
  */
