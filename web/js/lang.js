@@ -189,6 +189,10 @@ export async function formatText(text, name, width, options) {
 export function treeLanguages(tree) {
   const out = new Set([tree.language]);
   const visit = (node) => {
+    // An opaque region is emitted from source. Its package, and any package
+    // a descendant names, is not fetched. fmt-js and the Rust loader share
+    // this boundary.
+    if (node.opaque === true) return;
     if (node.language !== undefined) out.add(node.language);
     for (const child of node.children ?? []) visit(child);
   };

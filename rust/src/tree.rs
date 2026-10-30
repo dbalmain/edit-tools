@@ -50,12 +50,14 @@ impl TreeDoc {
 
     pub fn languages(&self) -> BTreeSet<&str> {
         fn collect<'a>(node: &'a Node, languages: &mut BTreeSet<&'a str>) {
+            // An opaque region is emitted from source. Its own package, and
+            // any package a descendant names, is not loaded: a host must not
+            // depend on shipping one.
+            if node.opaque {
+                return;
+            }
             if let Some(language) = node.language.as_deref() {
-                // An opaque region is emitted from source, so its package is
-                // never loaded: a host must not depend on shipping one.
-                if !node.opaque {
-                    languages.insert(language);
-                }
+                languages.insert(language);
             }
             for child in &node.children {
                 collect(child, languages);
@@ -115,6 +117,8 @@ impl Node {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use serde_json::{json, Value};
 
     use super::TreeDoc;
@@ -177,6 +181,55 @@ mod tests {
 
         let missing = json!({ "type": "marker", "end": 2 });
         assert_invalid_offset(missing, &["missing field `start`"]);
+    }
+
+    #[test]
+    fn an_opaque_region_hides_its_language_and_its_descendants() {
+        // A formatted guest is still collected. An opaque guest is a boundary:
+        // the nested `unshipped` stamp must not be requested.
+        let raw = json!({
+            "language": "json",
+            "source": "[1]",
+            "root": {
+                "type": "document",
+                "start": 0,
+                "end": 3,
+                "children": [
+                    {
+                        "type": "array",
+                        "start": 0,
+                        "end": 3,
+                        "children": [
+                            {"type": "[", "start": 0, "end": 1, "text": "["},
+                            {
+                                "type": "number",
+                                "language": "rust",
+                                "start": 1,
+                                "end": 2,
+                                "text": "1"
+                            },
+                            {"type": "]", "start": 2, "end": 3, "text": "]"}
+                        ]
+                    },
+                    {
+                        "type": "number",
+                        "language": "sql",
+                        "opaque": true,
+                        "start": 1,
+                        "end": 2,
+                        "children": [{
+                            "type": "literal",
+                            "language": "unshipped",
+                            "start": 1,
+                            "end": 2,
+                            "text": "1"
+                        }]
+                    }
+                ]
+            }
+        });
+        let tree = TreeDoc::load(&raw.to_string()).expect("tree loads");
+        assert_eq!(tree.languages(), BTreeSet::from(["json", "rust"]));
     }
 
     #[test]

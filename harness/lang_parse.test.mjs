@@ -27,7 +27,24 @@ const STUBS = {
       const text = new TextDecoder().decode(source);
       const end = source.length;
       const root = { type: "document", start: 0, end, children: [] };
-      if (text.trimStart().startsWith("\`\`\`")) {
+      if (text.includes("<div")) {
+        // The post-injection shape of an HTML block: opaque, with a nested
+        // language stamp the formatter must not go looking for a package for.
+        root.children.push({
+          type: "html_block",
+          start: 0,
+          end,
+          language: "html",
+          opaque: true,
+          children: [{
+            type: "element",
+            start: 0,
+            end,
+            language: "unshipped",
+            text,
+          }],
+        });
+      } else if (text.trimStart().startsWith("\`\`\`")) {
         root.children.push({
           type: "fenced_code_block",
           start: 0,
@@ -227,6 +244,19 @@ test("formatting follows the package opt-in and projects a secondary-backed view
   assert.equal(askedFor("markdown.json"), true);
   assert.equal(askedFor("secondaries.json"), true);
   assert.equal(askedFor("markdown_inline.blob.json"), true);
+});
+
+test("an opaque html block does not fetch its package or a nested one", async () => {
+  prepare();
+  const output = JSON.parse(
+    await lang.formatText('<div class="x">hello</div>\n', "markdown", 80),
+  );
+  // No `inline` node, so the projection stub does not see a secondary tree.
+  // The claim is the fetches: html.json 404s when discovery crosses opaque.
+  assert.deepEqual(output, { projected: true, secondary: false });
+  assert.equal(askedFor("markdown.json"), true);
+  assert.equal(askedFor("html.json"), false);
+  assert.equal(askedFor("unshipped.json"), false);
 });
 
 test("formatting without a package opt-in keeps the syntax view", async () => {
