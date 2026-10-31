@@ -543,6 +543,34 @@ test("a starred name is a parameter only under a parameter list", () => {
   assertPartition(tree, loadPackage(rawPackage), spans);
 });
 
+test("a column qualifier inside a call is a type and the callee stays a function", () => {
+  // sum(t.x) puts t under field. select t.sum(y) stores t as object_reference
+  // field schema, not under a field node, so sum is still the callee.
+  const rawPackage = JSON.parse(
+    fs.readFileSync(path.join(root, "packages", "sql.highlight.json"), "utf8"),
+  );
+  const tree = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "fixtures", "sql-qualifier.tree.json"), "utf8"),
+  );
+  const spans = assertIdentity(tree, { sql: rawPackage });
+  const scope = (text, after = 0) => {
+    const start = byteOffset(tree.source, text, after);
+    return spanScope(spans, start, start + Buffer.byteLength(text));
+  };
+  const sum = byteOffset(tree.source, "sum");
+  assert.equal(spanScope(spans, sum, sum + 3), "function");
+  const qualified = byteOffset(tree.source, "t.x");
+  assert.equal(spanScope(spans, qualified, qualified + 1), "type");
+  assert.equal(spanScope(spans, qualified + 2, qualified + 3), "property");
+  const fromT = byteOffset(tree.source, "from t");
+  assert.equal(spanScope(spans, fromT + 5, fromT + 6), "type");
+  const method = byteOffset(tree.source, "t.sum");
+  assert.equal(spanScope(spans, method, method + 1), "type");
+  assert.equal(spanScope(spans, method + 2, method + 5), "function");
+  assert.equal(scope("y"), "property");
+  assertPartition(tree, loadPackage(rawPackage), spans);
+});
+
 test("nested switches reset ancestor context at each language boundary", () => {
   const tree = readInjectedTree("python__injected_json.tree.json");
   const rawPackages = { json: jsonPackage, python: pythonPackage };
