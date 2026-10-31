@@ -2,7 +2,7 @@
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-python" },
   "notes": [
-    "list_splat_pattern and dictionary_splat_pattern paint parameter only with an ancestor of parameters or lambda_parameters. first, *rest = xs and for first, *rest in rows have neither, so rest is variable. A star in a default value is list_splat, not list_splat_pattern, so def f(a=(first, *rest)) and lambda a=(first, *rest) leave rest variable even though parameters is an ancestor. lambda *rest inside a default stays parameter: its parent is list_splat_pattern under lambda_parameters."
+    "list_splat_pattern and dictionary_splat_pattern paint parameter only with an ancestor of parameters or lambda_parameters. first, *rest = xs and for first, *rest in rows have neither, so rest is variable. A star in a default value is list_splat, not list_splat_pattern, so def f(a=(first, *rest)) and lambda a=(first, *rest) leave rest variable even though parameters is an ancestor. lambda *rest inside a default stays parameter: its parent is list_splat_pattern under lambda_parameters. Limitation: a comprehension target inside a default, def f(a=[rest for first, *rest in rows]), is list_splat_pattern with parameters as an ancestor, so its rest still paints parameter."
   ],
   "scopes": [
     "comment",
