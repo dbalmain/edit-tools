@@ -2,7 +2,7 @@
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-haskell" },
   "notes": [
-    "A variable under patterns is a binding, except where the parent carries field expression: that is the view-pattern expression (lookup key -> Just x), and a tuple, list, or parenthesized apply nested there keeps that field. The pattern side carries field pattern, so Just x stays parameter. A record-update value whose own field is expression (r {name = key}) is the same kind of use. The field label has no field of its own and still follows the patterns row. A lambda parameter inside the view expression has parent_field patterns and stays parameter."
+    "A variable under patterns is a binding, except where the parent carries field expression: that is the view-pattern expression (lookup key -> Just x), and a tuple, list, or parenthesized apply nested there keeps that field. The pattern side carries field pattern, so Just x stays parameter. lookup key table is left-nested, so key's parent apply has field function, not expression. That is the same parent_field as the first binder of Foo x y, including on the pattern side of a view pattern (lookup key table -> Foo x y). A row for parent_field function would paint that binder variable, so key stays parameter. table stays variable. A record-update value whose own field is expression (r {name = key}) is the same kind of use. The field label has no field of its own and still follows the patterns row. A lambda parameter inside the view expression has parent_field patterns and stays parameter."
   ],
   "scopes": [
     "comment",
