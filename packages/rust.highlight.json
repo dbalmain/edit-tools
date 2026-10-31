@@ -2,7 +2,7 @@
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-rust" },
   "notes": [
-    "A tuple or or-pattern identifier under a let_declaration is a statement binding, even when that let sits in a const block inside a parameter type (fn f(_: [u8; { let (n, _) = (1, 2); n }])). fn f((n, _): (i32, i32)) has no let_declaration ancestor, so n stays parameter. if-let and for patterns are not let_declaration; a binding there inside a parameter type stays parameter."
+    "A tuple or or-pattern under let_declaration is also a real parameter nested in that initializer: let v = { fn f((x, _): (i32, i32)) {} 0 }. Both identifiers have parent tuple_pattern, parent_field pattern, and ancestors let_declaration and parameter. ancestor cannot tell which parameter is closer, so there is no let exception. fn f(_: [u8; { let (n, _) = (1, 2); n }]) paints the binding n parameter. A bare let name has parent let_declaration, not tuple_pattern, and stays variable. if-let and for patterns inside a parameter type are the same limitation."
   ],
   "scopes": [
     "comment",
@@ -192,18 +192,6 @@
     },
     { "parent": "self_parameter", "type": "self", "scope": "parameter" },
     { "parent": "closure_parameters", "type": "identifier", "scope": "parameter" },
-    {
-      "parent": "tuple_pattern",
-      "ancestor": "let_declaration",
-      "type": "identifier",
-      "scope": "variable"
-    },
-    {
-      "parent": "or_pattern",
-      "ancestor": "let_declaration",
-      "type": "identifier",
-      "scope": "variable"
-    },
     {
       "parent": "tuple_pattern",
       "ancestor": "parameter",

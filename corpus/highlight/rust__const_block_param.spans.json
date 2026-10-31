@@ -47,7 +47,7 @@
   {
     "start": 20,
     "end": 21,
-    "scope": "variable"
+    "scope": "parameter"
   },
   {
     "start": 21,
