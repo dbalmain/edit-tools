@@ -510,6 +510,39 @@ test("a missing root package stays empty while nested known languages resume pai
   assertMapPartition(tree, loadPackages(rawPackages), spans);
 });
 
+test("a starred name is a parameter only under a parameter list", () => {
+  // Assignment and loop targets share list_splat_pattern with def f(*frest)
+  // and lambda *lrest. The parameter rows require parameters or
+  // lambda_parameters. A star in a default is list_splat, a reference.
+  const rawPackage = JSON.parse(
+    fs.readFileSync(path.join(root, "packages", "python.highlight.json"), "utf8"),
+  );
+  const tree = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "fixtures", "python-star-targets.tree.json"), "utf8"),
+  );
+  const spans = assertIdentity(tree, { python: rawPackage });
+  const scope = (text, after = 0) => {
+    const start = byteOffset(tree.source, text, after);
+    return spanScope(spans, start, start + Buffer.byteLength(text));
+  };
+  assert.equal(scope("frest"), "parameter");
+  assert.equal(scope("assigned"), "variable");
+  assert.equal(scope("looped"), "variable");
+  assert.equal(scope("starred"), "variable");
+  const lrest = byteOffset(tree.source, "lrest");
+  assert.equal(spanScope(spans, lrest, lrest + 5), "parameter");
+  assert.equal(scope("lrest", lrest + 5), "variable");
+  assert.equal(scope("lstar"), "variable");
+  const inner = byteOffset(tree.source, "inner");
+  assert.equal(spanScope(spans, inner, inner + 5), "parameter");
+  assert.equal(scope("inner", inner + 5), "variable");
+  assert.equal(scope("dkwargs"), "parameter");
+  const lkwargs = byteOffset(tree.source, "lkwargs");
+  assert.equal(spanScope(spans, lkwargs, lkwargs + 7), "parameter");
+  assert.equal(scope("lkwargs", lkwargs + 7), "variable");
+  assertPartition(tree, loadPackage(rawPackage), spans);
+});
+
 test("nested switches reset ancestor context at each language boundary", () => {
   const tree = readInjectedTree("python__injected_json.tree.json");
   const rawPackages = { json: jsonPackage, python: pythonPackage };

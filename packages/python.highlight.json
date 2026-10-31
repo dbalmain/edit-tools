@@ -2,7 +2,7 @@
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-python" },
   "notes": [
-    "list_splat_pattern is the name in def f(*rest), in first, *rest = xs, and in for first, *rest in rows. The identifier's parent, field, and parent_field are the same in all three. parameter is kept so a real parameter splat stays a parameter. The assignment and the for-target are that same paint."
+    "list_splat_pattern and dictionary_splat_pattern paint parameter only with an ancestor of parameters or lambda_parameters. first, *rest = xs and for first, *rest in rows have neither, so rest is variable. A star in a default value is list_splat, not list_splat_pattern, so def f(a=(first, *rest)) and lambda a=(first, *rest) leave rest variable even though parameters is an ancestor. lambda *rest inside a default stays parameter: its parent is list_splat_pattern under lambda_parameters."
   ],
   "scopes": [
     "comment",
@@ -155,11 +155,25 @@
     },
     {
       "parent": "list_splat_pattern",
+      "ancestor": "parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "list_splat_pattern",
+      "ancestor": "lambda_parameters",
       "type": "identifier",
       "scope": "parameter"
     },
     {
       "parent": "dictionary_splat_pattern",
+      "ancestor": "parameters",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "dictionary_splat_pattern",
+      "ancestor": "lambda_parameters",
       "type": "identifier",
       "scope": "parameter"
     },
