@@ -1,10 +1,10 @@
 {
  "language": "rust",
- "source": "fn f(_: [u8; { let (nbind, _) = (1, 2); nbind }]) {}\nfn main() { let v = { fn g((xparam, _): (i32, i32)) {} 0 }; }\nfn h(x: [u8; { if let (ifbind, _) = (1, 2) { ifbind } else { 0 } }]) {}\n",
+ "source": "fn f(_: [u8; { let (nbind, _) = (1, 2); nbind }]) {}\nfn main() { let v = { fn g((xparam, _): (i32, i32)) {} 0 }; }\nfn h(x: [u8; { if let (ifbind, _) = (1, 2) { ifbind } else { 0 } }]) {}\nfn k(x: [u8; { for (forbind, _) in [(1, 2)] { } 0 }]) {}\n",
  "root": {
   "type": "source_file",
   "start": 0,
-  "end": 187,
+  "end": 244,
   "children": [
    {
     "type": "function_item",
@@ -821,6 +821,286 @@
         "type": "}",
         "start": 185,
         "end": 186,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_item",
+    "start": 187,
+    "end": 243,
+    "children": [
+     {
+      "type": "fn",
+      "start": 187,
+      "end": 189,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 190,
+      "end": 191,
+      "field": "name",
+      "text": "k"
+     },
+     {
+      "type": "parameters",
+      "start": 191,
+      "end": 240,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 191,
+        "end": 192,
+        "text": "("
+       },
+       {
+        "type": "parameter",
+        "start": 192,
+        "end": 239,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 192,
+          "end": 193,
+          "field": "pattern",
+          "text": "x"
+         },
+         {
+          "type": ":",
+          "start": 193,
+          "end": 194,
+          "text": ":"
+         },
+         {
+          "type": "array_type",
+          "start": 195,
+          "end": 239,
+          "field": "type",
+          "children": [
+           {
+            "type": "[",
+            "start": 195,
+            "end": 196,
+            "text": "["
+           },
+           {
+            "type": "primitive_type",
+            "start": 196,
+            "end": 198,
+            "field": "element",
+            "text": "u8"
+           },
+           {
+            "type": ";",
+            "start": 198,
+            "end": 199,
+            "text": ";"
+           },
+           {
+            "type": "block",
+            "start": 200,
+            "end": 238,
+            "field": "length",
+            "children": [
+             {
+              "type": "{",
+              "start": 200,
+              "end": 201,
+              "text": "{"
+             },
+             {
+              "type": "expression_statement",
+              "start": 202,
+              "end": 234,
+              "children": [
+               {
+                "type": "for_expression",
+                "start": 202,
+                "end": 234,
+                "children": [
+                 {
+                  "type": "for",
+                  "start": 202,
+                  "end": 205,
+                  "text": "for"
+                 },
+                 {
+                  "type": "tuple_pattern",
+                  "start": 206,
+                  "end": 218,
+                  "field": "pattern",
+                  "children": [
+                   {
+                    "type": "(",
+                    "start": 206,
+                    "end": 207,
+                    "text": "("
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 207,
+                    "end": 214,
+                    "text": "forbind"
+                   },
+                   {
+                    "type": ",",
+                    "start": 214,
+                    "end": 215,
+                    "text": ","
+                   },
+                   {
+                    "type": "_",
+                    "start": 216,
+                    "end": 217,
+                    "text": "_"
+                   },
+                   {
+                    "type": ")",
+                    "start": 217,
+                    "end": 218,
+                    "text": ")"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "in",
+                  "start": 219,
+                  "end": 221,
+                  "text": "in"
+                 },
+                 {
+                  "type": "array_expression",
+                  "start": 222,
+                  "end": 230,
+                  "field": "value",
+                  "children": [
+                   {
+                    "type": "[",
+                    "start": 222,
+                    "end": 223,
+                    "text": "["
+                   },
+                   {
+                    "type": "tuple_expression",
+                    "start": 223,
+                    "end": 229,
+                    "children": [
+                     {
+                      "type": "(",
+                      "start": 223,
+                      "end": 224,
+                      "text": "("
+                     },
+                     {
+                      "type": "integer_literal",
+                      "start": 224,
+                      "end": 225,
+                      "text": "1"
+                     },
+                     {
+                      "type": ",",
+                      "start": 225,
+                      "end": 226,
+                      "text": ","
+                     },
+                     {
+                      "type": "integer_literal",
+                      "start": 227,
+                      "end": 228,
+                      "text": "2"
+                     },
+                     {
+                      "type": ")",
+                      "start": 228,
+                      "end": 229,
+                      "text": ")"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "]",
+                    "start": 229,
+                    "end": 230,
+                    "text": "]"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "block",
+                  "start": 231,
+                  "end": 234,
+                  "field": "body",
+                  "children": [
+                   {
+                    "type": "{",
+                    "start": 231,
+                    "end": 232,
+                    "text": "{"
+                   },
+                   {
+                    "type": "}",
+                    "start": 233,
+                    "end": 234,
+                    "text": "}"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "integer_literal",
+              "start": 235,
+              "end": 236,
+              "text": "0"
+             },
+             {
+              "type": "}",
+              "start": 237,
+              "end": 238,
+              "text": "}"
+             }
+            ]
+           },
+           {
+            "type": "]",
+            "start": 238,
+            "end": 239,
+            "text": "]"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 239,
+        "end": 240,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 241,
+      "end": 243,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 241,
+        "end": 242,
+        "text": "{"
+       },
+       {
+        "type": "}",
+        "start": 242,
+        "end": 243,
         "text": "}"
        }
       ]

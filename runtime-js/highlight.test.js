@@ -586,6 +586,7 @@ test("recorded highlight limitations keep their current paint", () => {
         ["v", 0, "variable"],
         ["ifbind", 0, "parameter"],
         ["ifbind", 1, "variable"],
+        ["forbind", 0, "parameter"],
       ],
     },
     {
