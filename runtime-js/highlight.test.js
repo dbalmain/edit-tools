@@ -584,6 +584,8 @@ test("recorded highlight limitations keep their current paint", () => {
         ["nbind", 1, "variable"],
         ["xparam", 0, "parameter"],
         ["v", 0, "variable"],
+        ["ifbind", 0, "parameter"],
+        ["ifbind", 1, "variable"],
       ],
     },
     {
@@ -677,6 +679,16 @@ test("recorded highlight limitations keep their current paint", () => {
         ["xname", 0, "variable"],
         ["Int", 0, "type"],
         ["fallback", 0, "variable"],
+      ],
+    },
+    {
+      language: "kotlin",
+      packageName: "kotlin.highlight.json",
+      fixture: "kotlin-literals.tree.json",
+      checks: [
+        ["true", 0, "variable"],
+        ["false", 0, "variable"],
+        ["null", 0, "variable"],
       ],
     },
     {

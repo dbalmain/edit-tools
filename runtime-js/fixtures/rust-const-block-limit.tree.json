@@ -1,10 +1,10 @@
 {
  "language": "rust",
- "source": "fn f(_: [u8; { let (nbind, _) = (1, 2); nbind }]) {}\nfn main() { let v = { fn g((xparam, _): (i32, i32)) {} 0 }; }\n",
+ "source": "fn f(_: [u8; { let (nbind, _) = (1, 2); nbind }]) {}\nfn main() { let v = { fn g((xparam, _): (i32, i32)) {} 0 }; }\nfn h(x: [u8; { if let (ifbind, _) = (1, 2) { ifbind } else { 0 } }]) {}\n",
  "root": {
   "type": "source_file",
   "start": 0,
-  "end": 115,
+  "end": 187,
   "children": [
    {
     "type": "function_item",
@@ -507,6 +507,320 @@
         "type": "}",
         "start": 113,
         "end": 114,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_item",
+    "start": 115,
+    "end": 186,
+    "children": [
+     {
+      "type": "fn",
+      "start": 115,
+      "end": 117,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 118,
+      "end": 119,
+      "field": "name",
+      "text": "h"
+     },
+     {
+      "type": "parameters",
+      "start": 119,
+      "end": 183,
+      "field": "parameters",
+      "children": [
+       {
+        "type": "(",
+        "start": 119,
+        "end": 120,
+        "text": "("
+       },
+       {
+        "type": "parameter",
+        "start": 120,
+        "end": 182,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 120,
+          "end": 121,
+          "field": "pattern",
+          "text": "x"
+         },
+         {
+          "type": ":",
+          "start": 121,
+          "end": 122,
+          "text": ":"
+         },
+         {
+          "type": "array_type",
+          "start": 123,
+          "end": 182,
+          "field": "type",
+          "children": [
+           {
+            "type": "[",
+            "start": 123,
+            "end": 124,
+            "text": "["
+           },
+           {
+            "type": "primitive_type",
+            "start": 124,
+            "end": 126,
+            "field": "element",
+            "text": "u8"
+           },
+           {
+            "type": ";",
+            "start": 126,
+            "end": 127,
+            "text": ";"
+           },
+           {
+            "type": "block",
+            "start": 128,
+            "end": 181,
+            "field": "length",
+            "children": [
+             {
+              "type": "{",
+              "start": 128,
+              "end": 129,
+              "text": "{"
+             },
+             {
+              "type": "expression_statement",
+              "start": 130,
+              "end": 179,
+              "children": [
+               {
+                "type": "if_expression",
+                "start": 130,
+                "end": 179,
+                "children": [
+                 {
+                  "type": "if",
+                  "start": 130,
+                  "end": 132,
+                  "text": "if"
+                 },
+                 {
+                  "type": "let_condition",
+                  "start": 133,
+                  "end": 157,
+                  "field": "condition",
+                  "children": [
+                   {
+                    "type": "let",
+                    "start": 133,
+                    "end": 136,
+                    "text": "let"
+                   },
+                   {
+                    "type": "tuple_pattern",
+                    "start": 137,
+                    "end": 148,
+                    "field": "pattern",
+                    "children": [
+                     {
+                      "type": "(",
+                      "start": 137,
+                      "end": 138,
+                      "text": "("
+                     },
+                     {
+                      "type": "identifier",
+                      "start": 138,
+                      "end": 144,
+                      "text": "ifbind"
+                     },
+                     {
+                      "type": ",",
+                      "start": 144,
+                      "end": 145,
+                      "text": ","
+                     },
+                     {
+                      "type": "_",
+                      "start": 146,
+                      "end": 147,
+                      "text": "_"
+                     },
+                     {
+                      "type": ")",
+                      "start": 147,
+                      "end": 148,
+                      "text": ")"
+                     }
+                    ]
+                   },
+                   {
+                    "type": "=",
+                    "start": 149,
+                    "end": 150,
+                    "text": "="
+                   },
+                   {
+                    "type": "tuple_expression",
+                    "start": 151,
+                    "end": 157,
+                    "field": "value",
+                    "children": [
+                     {
+                      "type": "(",
+                      "start": 151,
+                      "end": 152,
+                      "text": "("
+                     },
+                     {
+                      "type": "integer_literal",
+                      "start": 152,
+                      "end": 153,
+                      "text": "1"
+                     },
+                     {
+                      "type": ",",
+                      "start": 153,
+                      "end": 154,
+                      "text": ","
+                     },
+                     {
+                      "type": "integer_literal",
+                      "start": 155,
+                      "end": 156,
+                      "text": "2"
+                     },
+                     {
+                      "type": ")",
+                      "start": 156,
+                      "end": 157,
+                      "text": ")"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "block",
+                  "start": 158,
+                  "end": 168,
+                  "field": "consequence",
+                  "children": [
+                   {
+                    "type": "{",
+                    "start": 158,
+                    "end": 159,
+                    "text": "{"
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 160,
+                    "end": 166,
+                    "text": "ifbind"
+                   },
+                   {
+                    "type": "}",
+                    "start": 167,
+                    "end": 168,
+                    "text": "}"
+                   }
+                  ]
+                 },
+                 {
+                  "type": "else_clause",
+                  "start": 169,
+                  "end": 179,
+                  "field": "alternative",
+                  "children": [
+                   {
+                    "type": "else",
+                    "start": 169,
+                    "end": 173,
+                    "text": "else"
+                   },
+                   {
+                    "type": "block",
+                    "start": 174,
+                    "end": 179,
+                    "children": [
+                     {
+                      "type": "{",
+                      "start": 174,
+                      "end": 175,
+                      "text": "{"
+                     },
+                     {
+                      "type": "integer_literal",
+                      "start": 176,
+                      "end": 177,
+                      "text": "0"
+                     },
+                     {
+                      "type": "}",
+                      "start": 178,
+                      "end": 179,
+                      "text": "}"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "}",
+              "start": 180,
+              "end": 181,
+              "text": "}"
+             }
+            ]
+           },
+           {
+            "type": "]",
+            "start": 181,
+            "end": 182,
+            "text": "]"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 182,
+        "end": 183,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 184,
+      "end": 186,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 184,
+        "end": 185,
+        "text": "{"
+       },
+       {
+        "type": "}",
+        "start": 185,
+        "end": 186,
         "text": "}"
        }
       ]
