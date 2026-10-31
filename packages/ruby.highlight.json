@@ -2,8 +2,8 @@
   "format": "et-highlight/1",
   "grammar": { "name": "tree-sitter-ruby" },
   "notes": [
-    "An identifier under array_pattern or as_pattern, and a splat name under array_pattern or find_pattern, is a local binding. Method splats stay parameter: their parent is splat_parameter with no pattern ancestor.",
-    "A bare name in method-parameter destructuring is destructured_parameter, not array_pattern. def f((a, *rest)) paints both parameter. in [a, *rest] stays variable.",
+    "An identifier under array_pattern or as_pattern is a local binding. A splat name is splat_parameter field name with no field of its own, in in [*rest], in [*head, 1, *tail], def f(*args), and proc { |*args| } nested in a pattern. Those share parent, field, and an array_pattern ancestor. A pattern splat inside a default is under the same block_parameters or method_parameters node as a real splat, because the default is a child of the parameter list. The splat stays parameter. in [a, *rest] paints a variable and rest parameter.",
+    "A bare name in method-parameter destructuring is destructured_parameter, not array_pattern. def f((a, *rest)) paints both parameter.",
     "in { name: } binds name, but the grammar stores that shorthand as hash_key_symbol, the same node as the key in age: Integer => years. Both stay property."
   ],
   "scopes": [
@@ -161,20 +161,6 @@
       "field": "name",
       "type": "identifier",
       "scope": "parameter"
-    },
-    {
-      "ancestor": "array_pattern",
-      "parent": "splat_parameter",
-      "field": "name",
-      "type": "identifier",
-      "scope": "variable"
-    },
-    {
-      "ancestor": "find_pattern",
-      "parent": "splat_parameter",
-      "field": "name",
-      "type": "identifier",
-      "scope": "variable"
     },
     {
       "parent": "splat_parameter",
