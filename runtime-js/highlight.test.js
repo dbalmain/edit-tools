@@ -571,6 +571,153 @@ test("a column qualifier inside a call is a type and the callee stays a function
   assertPartition(tree, loadPackage(rawPackage), spans);
 });
 
+test("recorded highlight limitations keep their current paint", () => {
+  // These paints are the ones the rows cannot separate from the common case.
+  // A later ancestor exception that flips one of them should fail here.
+  const cases = [
+    {
+      language: "rust",
+      packageName: "rust.highlight.json",
+      fixture: "rust-const-block-limit.tree.json",
+      checks: [
+        ["nbind", 0, "parameter"],
+        ["nbind", 1, "variable"],
+        ["xparam", 0, "parameter"],
+        ["v", 0, "variable"],
+      ],
+    },
+    {
+      language: "ruby",
+      packageName: "ruby.highlight.json",
+      fixture: "ruby-pattern-splat-limit.tree.json",
+      checks: [
+        ["patrest", 0, "parameter"],
+        ["patrest", 1, "variable"],
+        ["blkargs", 0, "parameter"],
+        ["blkargs", 1, "variable"],
+      ],
+    },
+    {
+      language: "ruby",
+      packageName: "ruby.highlight.json",
+      fixture: "ruby-shorthand.tree.json",
+      // The key and its colon are both property, so they are one span.
+      checks: [
+        ["shorthand:", 0, "property"],
+        ["explicit:", 0, "property"],
+        ["bound", 0, "variable"],
+        ["bound", 1, "variable"],
+      ],
+    },
+    {
+      language: "haskell",
+      packageName: "haskell.highlight.json",
+      fixture: "haskell-view-inner.tree.json",
+      checks: [
+        ["innerkey", 0, "parameter"],
+        ["table", 0, "variable"],
+        ["table", 1, "variable"],
+        ["viewx", 0, "parameter"],
+        ["viewx", 1, "variable"],
+        ["other", 0, "parameter"],
+        ["Foo", 0, "constant"],
+        ["bindx", 0, "parameter"],
+        ["bindy", 0, "parameter"],
+        ["bindx", 1, "variable"],
+      ],
+    },
+    {
+      language: "javascript",
+      packageName: "javascript.highlight.json",
+      fixture: "javascript-limitations.tree.json",
+      checks: [
+        ["drest", 0, "parameter"],
+        ["drest", 1, "variable"],
+        ["prebound", 0, "parameter"],
+        ["bodyrest", 0, "variable"],
+        ["bodyrest", 1, "variable"],
+        ["foritem", 0, "parameter"],
+        ["foritem", 1, "variable"],
+        ["defa", 0, "parameter"],
+        ["defb", 0, "variable"],
+        ["defa", 1, "variable"],
+      ],
+    },
+    {
+      language: "typescript",
+      packageName: "typescript.highlight.json",
+      fixture: "typescript-limitations.tree.json",
+      checks: [
+        ["drest", 0, "parameter"],
+        ["drest", 1, "variable"],
+        ["plain", 0, "variable"],
+        ["plain", 1, "variable"],
+        ["prebound", 0, "parameter"],
+        ["bodyrest", 0, "variable"],
+        ["bodyrest", 1, "variable"],
+      ],
+    },
+    {
+      language: "sql",
+      packageName: "sql.highlight.json",
+      fixture: "sql-nested-relation.tree.json",
+      checks: [
+        ["coalesce", 0, "function"],
+        ["users", 0, "function"],
+        ["count", 0, "function"],
+        ["people", 0, "type"],
+      ],
+    },
+    {
+      language: "kotlin",
+      packageName: "kotlin.highlight.json",
+      fixture: "kotlin-class-parameter.tree.json",
+      checks: [
+        ["C", 0, "type"],
+        ["xname", 0, "variable"],
+        ["Int", 0, "type"],
+        ["fallback", 0, "variable"],
+      ],
+    },
+    {
+      language: "go",
+      packageName: "go.highlight.json",
+      fixture: "go-keyed-literal.tree.json",
+      checks: [
+        ["string", 0, "type"],
+        ["keyName", 0, "variable"],
+        ["T", 0, "type"],
+        ["Label", 0, "variable"],
+      ],
+    },
+  ];
+  for (const item of cases) {
+    const rawPackage = JSON.parse(
+      fs.readFileSync(path.join(root, "packages", item.packageName), "utf8"),
+    );
+    const tree = JSON.parse(
+      fs.readFileSync(path.join(__dirname, "fixtures", item.fixture), "utf8"),
+    );
+    const spans = assertIdentity(tree, { [item.language]: rawPackage });
+    for (const [text, nth, scope] of item.checks) {
+      let from = 0;
+      let index = -1;
+      for (let seen = 0; seen <= nth; seen += 1) {
+        index = tree.source.indexOf(text, from);
+        assert.notEqual(index, -1, `${item.fixture} has ${text} #${nth}`);
+        from = index + text.length;
+      }
+      const start = Buffer.byteLength(tree.source.slice(0, index));
+      assert.equal(
+        spanScope(spans, start, start + Buffer.byteLength(text)),
+        scope,
+        `${item.fixture} ${text} #${nth}`,
+      );
+    }
+    assertPartition(tree, loadPackage(rawPackage), spans);
+  }
+});
+
 test("nested switches reset ancestor context at each language boundary", () => {
   const tree = readInjectedTree("python__injected_json.tree.json");
   const rawPackages = { json: jsonPackage, python: pythonPackage };
