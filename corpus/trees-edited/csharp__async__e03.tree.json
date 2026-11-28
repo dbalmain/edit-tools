@@ -1,0 +1,202 @@
+{
+ "language": "csharp",
+ "source_file": "corpus/src/csharp/async.cs",
+ "source": "namespace App.Load;\n\nusing System.Threading.Tasks;\n\npublic sealed class Loader\n{\n public async Task<string> ReadAsync(int delay)\n    {\n        await Task.Delay(delay);\n        return await TagAsync(\"ok\");\n    }\n\n    private static async Task<string> TagAsync(string body)\n    {\n        string Local() => \"load:\" + body;\n        await Task.Yield();\n        return Local();\n    }\n}\n",
+ "base_source": "namespace App.Load;\n\nusing System.Threading.Tasks;\n\npublic sealed class Loader\n{\n    public async Task<string> ReadAsync(int delay)\n    {\n        await Task.Delay(delay);\n        return await TagAsync(\"ok\");\n    }\n\n    private static async Task<string> TagAsync(string body)\n    {\n        string Local() => \"load:\" + body;\n        await Task.Yield();\n        return Local();\n    }\n}\n",
+ "edit": {"kind": "delete", "label": "delete 3B", "start": 81, "old_end": 84, "new_end": 81, "removed": "   ", "inserted": ""},
+ "problems": {"error": 0, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "en_AU.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-c-sharp==0.24.0",
+ "seed": 0,
+ "root":
+ {"type": "compilation_unit", "start": 0, "end": 380, "children": [
+  {"type": "file_scoped_namespace_declaration", "start": 0, "end": 19, "children": [
+   {"type": "namespace", "start": 0, "end": 9, "text": "namespace"},
+   {"type": "qualified_name", "start": 10, "end": 18, "field": "name", "children": [
+    {"type": "identifier", "start": 10, "end": 13, "field": "qualifier", "text": "App"},
+    {"type": ".", "start": 13, "end": 14, "text": "."},
+    {"type": "identifier", "start": 14, "end": 18, "field": "name", "text": "Load"}
+   ]},
+   {"type": ";", "start": 18, "end": 19, "text": ";"}
+  ]},
+  {"type": "using_directive", "start": 21, "end": 50, "children": [
+   {"type": "using", "start": 21, "end": 26, "text": "using"},
+   {"type": "qualified_name", "start": 27, "end": 49, "children": [
+    {"type": "qualified_name", "start": 27, "end": 43, "field": "qualifier", "children": [
+     {"type": "identifier", "start": 27, "end": 33, "field": "qualifier", "text": "System"},
+     {"type": ".", "start": 33, "end": 34, "text": "."},
+     {"type": "identifier", "start": 34, "end": 43, "field": "name", "text": "Threading"}
+    ]},
+    {"type": ".", "start": 43, "end": 44, "text": "."},
+    {"type": "identifier", "start": 44, "end": 49, "field": "name", "text": "Tasks"}
+   ]},
+   {"type": ";", "start": 49, "end": 50, "text": ";"}
+  ]},
+  {"type": "class_declaration", "start": 52, "end": 379, "children": [
+   {"type": "modifier", "start": 52, "end": 58, "children": [
+    {"type": "public", "start": 52, "end": 58, "text": "public"}
+   ]},
+   {"type": "modifier", "start": 59, "end": 65, "children": [
+    {"type": "sealed", "start": 59, "end": 65, "text": "sealed"}
+   ]},
+   {"type": "class", "start": 66, "end": 71, "text": "class"},
+   {"type": "identifier", "start": 72, "end": 78, "field": "name", "text": "Loader"},
+   {"type": "declaration_list", "start": 79, "end": 379, "field": "body", "children": [
+    {"type": "{", "start": 79, "end": 80, "text": "{"},
+    {"type": "method_declaration", "start": 82, "end": 210, "children": [
+     {"type": "modifier", "start": 82, "end": 88, "children": [
+      {"type": "public", "start": 82, "end": 88, "text": "public"}
+     ]},
+     {"type": "modifier", "start": 89, "end": 94, "children": [
+      {"type": "async", "start": 89, "end": 94, "text": "async"}
+     ]},
+     {"type": "generic_name", "start": 95, "end": 107, "field": "returns", "children": [
+      {"type": "identifier", "start": 95, "end": 99, "text": "Task"},
+      {"type": "type_argument_list", "start": 99, "end": 107, "children": [
+       {"type": "<", "start": 99, "end": 100, "text": "<"},
+       {"type": "predefined_type", "start": 100, "end": 106, "text": "string"},
+       {"type": ">", "start": 106, "end": 107, "text": ">"}
+      ]}
+     ]},
+     {"type": "identifier", "start": 108, "end": 117, "field": "name", "text": "ReadAsync"},
+     {"type": "parameter_list", "start": 117, "end": 128, "field": "parameters", "children": [
+      {"type": "(", "start": 117, "end": 118, "text": "("},
+      {"type": "parameter", "start": 118, "end": 127, "children": [
+       {"type": "predefined_type", "start": 118, "end": 121, "field": "type", "text": "int"},
+       {"type": "identifier", "start": 122, "end": 127, "field": "name", "text": "delay"}
+      ]},
+      {"type": ")", "start": 127, "end": 128, "text": ")"}
+     ]},
+     {"type": "block", "start": 133, "end": 210, "field": "body", "children": [
+      {"type": "{", "start": 133, "end": 134, "text": "{"},
+      {"type": "expression_statement", "start": 143, "end": 167, "children": [
+       {"type": "await_expression", "start": 143, "end": 166, "children": [
+        {"type": "await", "start": 143, "end": 148, "text": "await"},
+        {"type": "invocation_expression", "start": 149, "end": 166, "children": [
+         {"type": "member_access_expression", "start": 149, "end": 159, "field": "function", "children": [
+          {"type": "identifier", "start": 149, "end": 153, "field": "expression", "text": "Task"},
+          {"type": ".", "start": 153, "end": 154, "text": "."},
+          {"type": "identifier", "start": 154, "end": 159, "field": "name", "text": "Delay"}
+         ]},
+         {"type": "argument_list", "start": 159, "end": 166, "field": "arguments", "children": [
+          {"type": "(", "start": 159, "end": 160, "text": "("},
+          {"type": "argument", "start": 160, "end": 165, "children": [
+           {"type": "identifier", "start": 160, "end": 165, "text": "delay"}
+          ]},
+          {"type": ")", "start": 165, "end": 166, "text": ")"}
+         ]}
+        ]}
+       ]},
+       {"type": ";", "start": 166, "end": 167, "text": ";"}
+      ]},
+      {"type": "return_statement", "start": 176, "end": 204, "children": [
+       {"type": "return", "start": 176, "end": 182, "text": "return"},
+       {"type": "await_expression", "start": 183, "end": 203, "children": [
+        {"type": "await", "start": 183, "end": 188, "text": "await"},
+        {"type": "invocation_expression", "start": 189, "end": 203, "children": [
+         {"type": "identifier", "start": 189, "end": 197, "field": "function", "text": "TagAsync"},
+         {"type": "argument_list", "start": 197, "end": 203, "field": "arguments", "children": [
+          {"type": "(", "start": 197, "end": 198, "text": "("},
+          {"type": "argument", "start": 198, "end": 202, "children": [
+           {"type": "string_literal", "start": 198, "end": 202, "children": [
+            {"type": "\"", "start": 198, "end": 199, "text": "\""},
+            {"type": "string_literal_content", "start": 199, "end": 201, "text": "ok"},
+            {"type": "\"", "start": 201, "end": 202, "text": "\""}
+           ]}
+          ]},
+          {"type": ")", "start": 202, "end": 203, "text": ")"}
+         ]}
+        ]}
+       ]},
+       {"type": ";", "start": 203, "end": 204, "text": ";"}
+      ]},
+      {"type": "}", "start": 209, "end": 210, "text": "}"}
+     ]}
+    ]},
+    {"type": "method_declaration", "start": 216, "end": 377, "children": [
+     {"type": "modifier", "start": 216, "end": 223, "children": [
+      {"type": "private", "start": 216, "end": 223, "text": "private"}
+     ]},
+     {"type": "modifier", "start": 224, "end": 230, "children": [
+      {"type": "static", "start": 224, "end": 230, "text": "static"}
+     ]},
+     {"type": "modifier", "start": 231, "end": 236, "children": [
+      {"type": "async", "start": 231, "end": 236, "text": "async"}
+     ]},
+     {"type": "generic_name", "start": 237, "end": 249, "field": "returns", "children": [
+      {"type": "identifier", "start": 237, "end": 241, "text": "Task"},
+      {"type": "type_argument_list", "start": 241, "end": 249, "children": [
+       {"type": "<", "start": 241, "end": 242, "text": "<"},
+       {"type": "predefined_type", "start": 242, "end": 248, "text": "string"},
+       {"type": ">", "start": 248, "end": 249, "text": ">"}
+      ]}
+     ]},
+     {"type": "identifier", "start": 250, "end": 258, "field": "name", "text": "TagAsync"},
+     {"type": "parameter_list", "start": 258, "end": 271, "field": "parameters", "children": [
+      {"type": "(", "start": 258, "end": 259, "text": "("},
+      {"type": "parameter", "start": 259, "end": 270, "children": [
+       {"type": "predefined_type", "start": 259, "end": 265, "field": "type", "text": "string"},
+       {"type": "identifier", "start": 266, "end": 270, "field": "name", "text": "body"}
+      ]},
+      {"type": ")", "start": 270, "end": 271, "text": ")"}
+     ]},
+     {"type": "block", "start": 276, "end": 377, "field": "body", "children": [
+      {"type": "{", "start": 276, "end": 277, "text": "{"},
+      {"type": "local_function_statement", "start": 286, "end": 319, "children": [
+       {"type": "predefined_type", "start": 286, "end": 292, "field": "type", "text": "string"},
+       {"type": "identifier", "start": 293, "end": 298, "field": "name", "text": "Local"},
+       {"type": "parameter_list", "start": 298, "end": 300, "field": "parameters", "children": [
+        {"type": "(", "start": 298, "end": 299, "text": "("},
+        {"type": ")", "start": 299, "end": 300, "text": ")"}
+       ]},
+       {"type": "arrow_expression_clause", "start": 301, "end": 318, "field": "body", "children": [
+        {"type": "=>", "start": 301, "end": 303, "text": "=>"},
+        {"type": "binary_expression", "start": 304, "end": 318, "children": [
+         {"type": "string_literal", "start": 304, "end": 311, "field": "left", "children": [
+          {"type": "\"", "start": 304, "end": 305, "text": "\""},
+          {"type": "string_literal_content", "start": 305, "end": 310, "text": "load:"},
+          {"type": "\"", "start": 310, "end": 311, "text": "\""}
+         ]},
+         {"type": "+", "start": 312, "end": 313, "field": "operator", "text": "+"},
+         {"type": "identifier", "start": 314, "end": 318, "field": "right", "text": "body"}
+        ]}
+       ]},
+       {"type": ";", "start": 318, "end": 319, "text": ";"}
+      ]},
+      {"type": "expression_statement", "start": 328, "end": 347, "children": [
+       {"type": "await_expression", "start": 328, "end": 346, "children": [
+        {"type": "await", "start": 328, "end": 333, "text": "await"},
+        {"type": "invocation_expression", "start": 334, "end": 346, "children": [
+         {"type": "member_access_expression", "start": 334, "end": 344, "field": "function", "children": [
+          {"type": "identifier", "start": 334, "end": 338, "field": "expression", "text": "Task"},
+          {"type": ".", "start": 338, "end": 339, "text": "."},
+          {"type": "identifier", "start": 339, "end": 344, "field": "name", "text": "Yield"}
+         ]},
+         {"type": "argument_list", "start": 344, "end": 346, "field": "arguments", "children": [
+          {"type": "(", "start": 344, "end": 345, "text": "("},
+          {"type": ")", "start": 345, "end": 346, "text": ")"}
+         ]}
+        ]}
+       ]},
+       {"type": ";", "start": 346, "end": 347, "text": ";"}
+      ]},
+      {"type": "return_statement", "start": 356, "end": 371, "children": [
+       {"type": "return", "start": 356, "end": 362, "text": "return"},
+       {"type": "invocation_expression", "start": 363, "end": 370, "children": [
+        {"type": "identifier", "start": 363, "end": 368, "field": "function", "text": "Local"},
+        {"type": "argument_list", "start": 368, "end": 370, "field": "arguments", "children": [
+         {"type": "(", "start": 368, "end": 369, "text": "("},
+         {"type": ")", "start": 369, "end": 370, "text": ")"}
+        ]}
+       ]},
+       {"type": ";", "start": 370, "end": 371, "text": ";"}
+      ]},
+      {"type": "}", "start": 376, "end": 377, "text": "}"}
+     ]}
+    ]},
+    {"type": "}", "start": 378, "end": 379, "text": "}"}
+   ]}
+  ]}
+ ]}
+}
