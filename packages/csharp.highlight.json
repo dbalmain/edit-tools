@@ -373,6 +373,37 @@
       "scope": "type"
     },
     {
+      "parent": "using_directive",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "alias_qualified_name",
+      "field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "type_argument_list",
+      "type": "<",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "type_argument_list",
+      "type": ">",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "type_parameter_list",
+      "type": "<",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "type_parameter_list",
+      "type": ">",
+      "scope": "punctuation"
+    },
+    {
       "parent": "parameter",
       "field": "name",
       "type": "identifier",
@@ -447,6 +478,13 @@
     {
       "parent": "argument",
       "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "ancestor": "initializer_expression",
+      "parent": "assignment_expression",
+      "field": "left",
       "type": "identifier",
       "scope": "property"
     }
