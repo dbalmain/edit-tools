@@ -24,6 +24,13 @@
 // was: shifting their offsets by the edit's delta is not an approximation, it
 // is the same answer sooner. A real parse follows on idle, which is what
 // notices a block that has just split in two.
+//
+// # A module, not a page
+//
+// Importing this file builds nothing. `markdown.html` loads
+// `markdown-page.js`, which constructs the editor for that page; another host
+// (the Confluence app in `atlassian-markdown`) imports `MarkdownEditor` and
+// constructs its own with its own text, formatter and `onWrite`.
 
 import { parse, syntaxOf } from "./lang.js";
 import { VimEditor } from "./editor.js";
@@ -32,38 +39,6 @@ import { NORMAL } from "../vendor/vici/index.js";
 
 /** Node types that hold blocks rather than being one. See the header. */
 const CONTAINERS = new Set(["document", "section"]);
-
-const STARTER = `# The markdown surface
-
-This pane is one editor. The block your cursor is in shows as **raw markdown**;
-every other block is rendered. Move down and watch this paragraph turn back into
-prose with asterisks in it.
-
-## What is bound
-
-- vim keys, from vici — motions, operators, counts, text objects, visual mode,
-  undo, dot-repeat, macros
-- \`:w\` formats the buffer with our own formatter and saves it to the session
-- \`\\F\` formats without saving
-- autoindent and comment continuation on \`<CR>\`, \`o\` and \`O\`
-
-## What a block is
-
-A block is what the parser says it is, not what a line is. This list is one
-block, so the whole list goes raw when you enter it. A fenced code block is one
-block too:
-
-\`\`\`js
-const blocks = flatten(root);   // containers are walked through, not rendered
-\`\`\`
-
-> A block quote is a block. So is a heading, a table, and a thematic break.
-
-Nothing here is written to disk. \`:w\` saves to \`sessionStorage\`, and closing
-the tab is how you discard it.
-`;
-
-const SESSION_KEY = "editor-tools:markdown";
 
 /** Inline markdown, rendered by hand. */
 function inline(text, into) {
@@ -288,7 +263,7 @@ function shift(ranges, delta, cursor) {
  * autoindent are all inherited unchanged, which is the point of the component
  * having two hosts.
  */
-class MarkdownEditor extends VimEditor {
+export class MarkdownEditor extends VimEditor {
   constructor(host, options) {
     super(host, options);
     /** Block ranges from the last real parse, patched by every edit since. */
@@ -526,22 +501,3 @@ class MarkdownEditor extends VimEditor {
     shift(this.guests, delta, cursor);
   }
 }
-
-async function main() {
-  const host = document.getElementById("editor");
-  const saved = sessionStorage.getItem(SESSION_KEY);
-  const editor = new MarkdownEditor(host, {
-    language: "markdown",
-    text: saved ?? STARTER,
-    indent: 2,
-    lineComment: null,
-    format: async (text) => {
-      const { formatText } = await import("./lang.js");
-      return formatText(text, "markdown", 80);
-    },
-    onWrite: (text) => sessionStorage.setItem(SESSION_KEY, text),
-  });
-  editor.focus();
-}
-
-main();
