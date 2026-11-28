@@ -237,18 +237,19 @@ class ScannerPortTest(unittest.TestCase):
 
     # toml 230 scan calls, css 450, xml 803, html 1102, rust 943, yaml 1480,
     # ruby 1883, python 2199, javascript 2525, kotlin 2548, haskell 2685,
-    # typescript 2827, markdown 6452, markdown_inline 20629. Every external
-    # scanner is ported, so these are regression checks rather than a ratchet
-    # -- and they only work if they are raised when one is added. Set against
+    # typescript 2827, markdown 6452, markdown_inline 20629, csharp 857.
+    # Every external scanner is ported, so these are regression checks rather
+    # than a ratchet -- and they only work if they are raised when one is
+    # added. Set against
     # the totals `ts_scanner_replay.mjs --all` reports, so a scanner that stops
     # being replayed takes the sum below the floor instead of hiding under a
     # number left over from a smaller set. A2.0's inline port is 44% of the
     # calls on its own, and the previous floor of 22617 would not have noticed
     # losing all of it; markdown's own count more than doubled at the same
     # time, when `trace_scanner.c` stopped truncating its log at 65,535 bytes.
-    MIN_SCANNER_CALLS = 46756
-    MIN_SCANNER_STATES = 7998
-    MIN_PORTED_LANGUAGES = 14
+    MIN_SCANNER_CALLS = 47613
+    MIN_SCANNER_STATES = 8087
+    MIN_PORTED_LANGUAGES = 15
 
     def _run(self, script: str, *args: str) -> str:
         result = subprocess.run(
