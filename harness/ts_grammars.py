@@ -69,6 +69,29 @@ which no longer carries the tags, while the grammar lives under
 `tree-sitter-grammars/`. That costs nothing here because xml's sdist is
 complete, but it is why the git path is a fallback rather than the rule.
 
+## A release with no sdist
+
+`tree-sitter-php` 0.25.2 publishes wheels and nothing else. There is no
+`parser.c` to take from PyPI, and the wheel is still what generated the
+corpus trees. The fallback is the upstream tag. Its repository URL comes
+from the project's metadata (`project_urls`, then `home_page`), the same
+labels `PKG-INFO` uses, with the same org fallback.
+
+The tag is not trusted on its name. `harness/ts_wheel_agree.c` is compiled
+against the tag's `parser.h` and compares that `parser.c`, compiled, with
+the `TSLanguage` the wheel's binding returns. Every data table the runtime
+indexes has to match. The lexer is code, so both `lex_fn` and
+`keyword_lex_fn` are run on one tape and the traces have to match.
+`metadata` is not compared: a tag and its release can disagree on the
+version fields, and the transcoder does not emit them. Scanner function
+pointers are not compared either. `scanner.c` is a separate file, taken
+from the same tag once `parser.c` matches, which is the rule the graft
+path already uses.
+
+`ts_check_trees` is the wrong proof at this step. A grammar with external
+tokens does not parse from the tables alone, so the check cannot run until
+a scanner exists, and a corpus only samples the tables.
+
 ## What the survey reports
 
 `--survey` reports the three facts that decide how much work each language is:
@@ -98,6 +121,8 @@ need today is still a grammar someone will ask about.
 """
 
 import argparse
+import ctypes
+import importlib.util
 import io
 import json
 import re
@@ -106,6 +131,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -144,16 +170,28 @@ def pin_of(spec: str) -> tuple[str, str, str]:
     raise GrammarError(f"cannot read grammar pin {spec!r}")
 
 
+def pypi_release(name: str, version: str) -> dict:
+    """The PyPI JSON for one release. One fetch serves the sdist and the wheel."""
+    try:
+        with urllib.request.urlopen(
+            f"https://pypi.org/pypi/{name}/{version}/json"
+        ) as resp:
+            return json.load(resp)
+    except (OSError, ValueError, KeyError) as exc:
+        raise GrammarError(f"cannot read {name}=={version} from PyPI ({exc})") from exc
+
+
 def fetch_sdist(name: str, version: str, dest: Path) -> None:
     """Unpack the sdist, stripping its single top-level directory."""
-    meta = json.load(
-        urllib.request.urlopen(f"https://pypi.org/pypi/{name}/{version}/json")
-    )
-    urls = meta["urls"]
-    sdist = next((u for u in urls if u["packagetype"] == "sdist"), None)
+    meta = pypi_release(name, version)
+    sdist = next((u for u in meta["urls"] if u["packagetype"] == "sdist"), None)
     if sdist is None:
-        kinds = ", ".join(sorted({u["packagetype"] for u in urls})) or "nothing"
+        kinds = ", ".join(sorted({u["packagetype"] for u in meta["urls"]})) or "nothing"
         raise GrammarError(f"{name}=={version} publishes {kinds}, no sdist")
+    unpack_sdist(sdist, dest)
+
+
+def unpack_sdist(sdist: dict, dest: Path) -> None:
     raw = urllib.request.urlopen(sdist["url"]).read()
     opener = (
         zipfile.ZipFile(io.BytesIO(raw))
@@ -195,18 +233,18 @@ def git(*args: str) -> None:
     )
 
 
-def fetch_git(url: str, ref: str, dest: Path) -> None:
+def fetch_git(url: str, ref: str, dest: Path) -> str:
     """Shallow-clone at the pinned tag, trying the two tag conventions in use.
 
     Most grammars tag `v0.25.0`; `tree-sitter-kotlin` tags a bare `1.1.0`. Try
     the version verbatim first, since a manifest pinned directly to git already
-    carries the exact ref.
+    carries the exact ref. Returns the tag that existed.
     """
     attempts = [ref] if ref.startswith("v") else [f"v{ref}", ref]
     for tag in attempts:
         try:
             git("clone", "--quiet", "--depth", "1", "--branch", tag, url, str(dest))
-            return
+            return tag
         except subprocess.CalledProcessError:
             shutil.rmtree(dest, ignore_errors=True)
     raise GrammarError(f"no tag {' or '.join(attempts)} in {url}")
@@ -486,6 +524,362 @@ def graft(name: str, version: str, sdist: Path, gaps: dict[Path, set[str]]) -> s
         shutil.rmtree(checkout, ignore_errors=True)
 
 
+def repo_urls_from_info(info: dict) -> list[str]:
+    """The metadata URL first, then the same repository name under each known org.
+
+    Wheel-only releases have no `PKG-INFO` on disk. PyPI's JSON carries the
+    same labels (`source code`, `source`, `repository`, `homepage`) and
+    `home_page`.
+    """
+    project = info.get("project_urls") or {}
+    labelled = {str(label).strip().lower(): url for label, url in project.items() if url}
+    url = next((labelled[label] for label in REPO_LABELS if label in labelled), None)
+    if url is None:
+        url = info.get("home_page") or None
+    if not url:
+        raise GrammarError("no repository URL in the project metadata")
+    url = url.rstrip("/").removesuffix(".git")
+    out = [url]
+    name = url.rsplit("/", 1)[-1]
+    for org in ORGS:
+        candidate = f"https://github.com/{org}/{name}"
+        if candidate != url:
+            out.append(candidate)
+    return out
+
+
+_MACHINE_TOKENS = {
+    "x86_64": ("x86_64", "amd64"),
+    "amd64": ("x86_64", "amd64"),
+    "aarch64": ("aarch64", "arm64"),
+    "arm64": ("aarch64", "arm64"),
+}
+
+
+def glibc_host() -> bool:
+    try:
+        return bool(os.confstr("CS_GNU_LIBC_VERSION"))
+    except (ValueError, OSError):
+        return False
+
+
+def choose_wheel(urls: list[dict], *, system: str, machine: str, glibc: bool) -> dict:
+    """The wheel whose platform can be loaded here, best match first.
+
+    Tables are native-endian, so the proof has to load a wheel built for this
+    machine. A manylinux wheel is preferred on glibc and a musllinux wheel on
+    musl; the other is the fallback when the preferred one does not load.
+    """
+    tokens = _MACHINE_TOKENS.get(machine.lower())
+    if tokens is None:
+        raise GrammarError(f"no wheel map for machine {machine}")
+    ranked = []
+    for info in urls:
+        if info.get("packagetype") != "bdist_wheel":
+            continue
+        low = info["filename"].lower()
+        if not any(token in low for token in tokens):
+            continue
+        if system == "linux":
+            if "manylinux" in low:
+                score = 2 if glibc else 1
+            elif "musllinux" in low:
+                score = 1 if glibc else 2
+            else:
+                continue
+        elif system == "darwin":
+            if "macosx" not in low:
+                continue
+            score = 2
+        elif system in ("win32", "cygwin"):
+            if "win_" not in low and "win32" not in low:
+                continue
+            score = 2
+        else:
+            continue
+        if "abi3" in low:
+            score += 1
+        ranked.append((score, info))
+    if not ranked:
+        names = ", ".join(
+            info["filename"] for info in urls if info.get("packagetype") == "bdist_wheel"
+        )
+        raise GrammarError(f"no {system}/{machine} wheel among {names or 'none'}")
+    ranked.sort(key=lambda item: -item[0])
+    return ranked[0][1]
+
+
+def wheels_for_host(urls: list[dict], *, system: str, machine: str, glibc: bool) -> list[dict]:
+    """Every loadable-looking wheel, preferred platform first."""
+    first = choose_wheel(urls, system=system, machine=machine, glibc=glibc)
+    tokens = _MACHINE_TOKENS[machine.lower()]
+    rest = []
+    for info in urls:
+        if info is first or info.get("packagetype") != "bdist_wheel":
+            continue
+        low = info["filename"].lower()
+        if any(token in low for token in tokens):
+            rest.append(info)
+    # choose_wheel's score order, then whatever else matched the machine.
+    ordered = [first]
+    if rest:
+        # Re-rank the remainder with the same preferences by calling choose
+        # on what is left, repeatedly.
+        pending = rest
+        while pending:
+            try:
+                nxt = choose_wheel(pending, system=system, machine=machine, glibc=glibc)
+            except GrammarError:
+                break
+            ordered.append(nxt)
+            pending = [info for info in pending if info is not nxt]
+    return ordered
+
+
+def header_abi(parser_h: Path) -> int:
+    """Which TSLanguage layout this grammar's own `parser.h` defines.
+
+    The number in `parser.c`'s `LANGUAGE_VERSION` is the grammar. The layout
+    the proof has to compile against is the header next to it, which is also
+    the header the wheel was compiled with when the tag is that source.
+    """
+    text = parser_h.read_text(encoding="utf-8", errors="replace")
+    start = text.find("struct TSLanguage {")
+    if start < 0:
+        raise GrammarError(f"{parser_h}: no TSLanguage struct")
+    body = text[start:text.find("};", start)]
+    if "abi_version" in body:
+        return 15
+    if "primary_state_ids" in body:
+        return 14
+    return 13
+
+
+_BINDING_FN = re.compile(
+    r"PyObject\s*\*\s*(\w+)\s*\([^;{]*\)\s*\{(.*?)\n\}", re.S
+)
+_CAPSULE = re.compile(r"PyCapsule_New\(\s*(tree_sitter_\w+)\s*\(")
+_METHOD = re.compile(r'\{\s*"(language\w*)"\s*,\s*(\w+)\s*,')
+_LANGUAGE_FN = re.compile(r"TS_PUBLIC const TSLanguage \*tree_sitter_(\w+)\(void\)")
+# `void *name` and `void * name` both occur. The star belongs to the return
+# type; requiring whitespace after it misses the first form and the .so then
+# fails to load on an unresolved scanner symbol.
+_SCANNER_DECL = re.compile(
+    r"^(void\s*\*\s*|void\s+|bool\s+|unsigned\s+)(tree_sitter_\w+)\s*\(([^;]*)\)\s*;",
+    re.M,
+)
+
+
+def binding_exports(binding_c: str) -> dict[str, str]:
+    """Map a `tree_sitter_<name>` symbol to the Python function that capsules it.
+
+    Multi-grammar bindings export `language_php` and `language_php_only`.
+    A single grammar exports `language`. The names are read out of
+    `binding.c`, which the wheel ships next to the extension.
+    """
+    funcs = {}
+    for match in _BINDING_FN.finditer(binding_c):
+        call = _CAPSULE.search(match.group(2))
+        if call:
+            funcs[match.group(1)] = call.group(1)
+    out = {}
+    for py_name, c_fn in _METHOD.findall(binding_c):
+        if c_fn in funcs:
+            out[funcs[c_fn]] = py_name
+    return out
+
+
+def scanner_stubs(parser_text: str) -> str | None:
+    """Empty definitions for the scanner symbols `parser.c` takes the address of.
+
+    The proof compares tables and the generated lexer, not the scanner. The
+    real `scanner.c` is a different file. The language constructor only stores
+    the function pointers, but the dynamic linker still resolves them at load,
+    so a missing definition fails the load before any comparison runs.
+    """
+    decls = _SCANNER_DECL.findall(parser_text)
+    if not decls:
+        return None
+    lines = ['#include "tree_sitter/parser.h"', ""]
+    for ret, name, args in decls:
+        ret = ret.strip()
+        body = "" if ret == "void" else "return 0;"
+        lines.append(f"{ret} {name}({args.strip() or 'void'}) {{ {body} }}")
+    return "\n".join(lines) + "\n"
+
+
+def capsule_pointer(capsule) -> int:
+    get = ctypes.pythonapi.PyCapsule_GetPointer
+    get.restype = ctypes.c_void_p
+    get.argtypes = [ctypes.py_object, ctypes.c_char_p]
+    ptr = get(capsule, b"tree_sitter.Language")
+    if not ptr:
+        raise GrammarError("language capsule did not yield a TSLanguage pointer")
+    return ptr
+
+
+def load_binding(wheel_dir: Path):
+    """Import the wheel's `_binding` extension from an unpacked wheel."""
+    modules = sorted(wheel_dir.rglob("_binding*.so"))
+    sources = sorted(wheel_dir.rglob("binding.c"))
+    if not modules or not sources:
+        raise GrammarError(f"{wheel_dir}: wheel has no _binding extension")
+    # The extension exports PyInit__binding. The module name has to be
+    # `_binding` or the loader looks for a different init symbol.
+    spec = importlib.util.spec_from_file_location("_binding", modules[0])
+    if spec is None or spec.loader is None:
+        raise GrammarError(f"cannot load {modules[0]}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module, sources[0].read_text(encoding="utf-8", errors="replace")
+
+
+def _compile_language(parser: Path, work: Path) -> ctypes.CDLL:
+    header = parser.parent / "tree_sitter" / "parser.h"
+    if not header.is_file():
+        raise GrammarError(f"{header} is missing; the tag does not carry parser.h")
+    abi = header_abi(header)
+    text = parser.read_text(encoding="utf-8", errors="replace")
+    stubs = scanner_stubs(text)
+    stub_path = work / "stubs.c"
+    sources = [str(Path(__file__).resolve().parent / "ts_wheel_agree.c"), str(parser)]
+    if stubs is not None:
+        stub_path.write_text(stubs, encoding="utf-8")
+        sources.append(str(stub_path))
+    binary = work / "agree.so"
+    compiler = shutil.which(os.environ.get("CC", "cc")) or shutil.which("cc")
+    if compiler is None:
+        raise GrammarError("no C compiler; cannot check the tag against the wheel")
+    cmd = [
+        compiler, "-shared", "-fPIC", "-O0", "-w",
+        f"-DTS_LANG_ABI={abi}",
+        "-I", str(parser.parent),
+        *sources,
+        "-o", str(binary),
+    ]
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise GrammarError(f"compile failed:\n{done.stderr[-2000:]}")
+    return ctypes.CDLL(str(binary))
+
+
+def agree_parser(parser: Path, wheel_ptr: int, corpus: list[Path]) -> None:
+    """Fail unless this `parser.c`, compiled, speaks the wheel's tables and lexer."""
+    match = _LANGUAGE_FN.search(parser.read_text(encoding="utf-8", errors="replace"))
+    if match is None:
+        raise GrammarError(f"{parser}: no tree_sitter_* language function")
+    symbol = f"tree_sitter_{match.group(1)}"
+    with tempfile.TemporaryDirectory() as tmp:
+        lib = _compile_language(parser, Path(tmp))
+        fn = getattr(lib, symbol)
+        fn.restype = ctypes.c_void_p
+        tag_ptr = fn()
+        if not tag_ptr:
+            raise GrammarError(f"{symbol} returned null")
+        err = ctypes.create_string_buffer(1024)
+        data = lib.ts_languages_data_agree
+        data.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+        data.restype = ctypes.c_int
+        if data(tag_ptr, wheel_ptr, err, len(err)):
+            raise GrammarError(f"{parser.name}: {err.value.decode()}")
+        lex = lib.ts_languages_lex_agree
+        lex.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32,
+            ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t,
+        ]
+        lex.restype = ctypes.c_int
+        if lex(tag_ptr, wheel_ptr, None, 0, None, err, len(err)):
+            raise GrammarError(f"{parser.name}: {err.value.decode()}")
+        for path in corpus:
+            raw = path.read_bytes()
+            buf = ctypes.create_string_buffer(raw)
+            label = path.name.encode()
+            if lex(tag_ptr, wheel_ptr, buf, len(raw), label, err, len(err)):
+                raise GrammarError(f"{parser.name}: {err.value.decode()}")
+
+
+def fetch_tag_for_wheel(language: str, name: str, version: str, meta: dict, dest: Path) -> str:
+    """Clone the tag into `dest` and prove its tables against a host wheel.
+
+    `dest` is replaced. The caller treats a raised `GrammarError` as a failed
+    fetch and deletes it.
+    """
+    urls = repo_urls_from_info(meta["info"])
+    shutil.rmtree(dest, ignore_errors=True)
+    tag = None
+    errors = []
+    for url in urls:
+        try:
+            tag = fetch_git(url, version, dest)
+            break
+        except GrammarError as exc:
+            errors.append(f"{url}: {exc}")
+            shutil.rmtree(dest, ignore_errors=True)
+    if tag is None:
+        raise GrammarError("; ".join(errors))
+
+    gaps = incomplete(dest)
+    if gaps:
+        raise GrammarError(
+            "tag is missing "
+            + ", ".join(f"{src.name}: {sorted(need)}" for src, need in gaps.items())
+        )
+
+    system, machine = sys.platform, os.uname().machine
+    glibc = glibc_host()
+    ranked = wheels_for_host(meta["urls"], system=system, machine=machine, glibc=glibc)
+    load_error = None
+    binding = None
+    binding_c = ""
+    chosen = None
+    for wheel in ranked:
+        unpacked = CACHE / ".wheel" / name
+        shutil.rmtree(unpacked, ignore_errors=True)
+        unpacked.mkdir(parents=True)
+        try:
+            raw = urllib.request.urlopen(wheel["url"]).read()
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                archive.extractall(unpacked)
+            binding, binding_c = load_binding(unpacked)
+            chosen = wheel
+            break
+        except (GrammarError, OSError, ImportError) as exc:
+            load_error = exc
+            binding = None
+            shutil.rmtree(unpacked, ignore_errors=True)
+    if binding is None or chosen is None:
+        raise GrammarError(f"cannot load a wheel for {name}=={version} ({load_error})")
+
+    exports = binding_exports(binding_c)
+    found = parsers_in(dest)
+    if not found:
+        raise GrammarError(f"{name}: tag has no src/parser.c")
+    corpus = sorted((ROOT / "corpus" / "src" / language).glob("*"))
+    corpus = [path for path in corpus if path.is_file()]
+    print(
+        f"checking {name} tag {tag} against {chosen['filename']}",
+        file=sys.stderr,
+    )
+    for parser in found:
+        match = _LANGUAGE_FN.search(parser.read_text(encoding="utf-8", errors="replace"))
+        if match is None:
+            raise GrammarError(f"{parser}: no tree_sitter_* language function")
+        symbol = f"tree_sitter_{match.group(1)}"
+        py_name = exports.get(symbol)
+        if py_name is None:
+            raise GrammarError(
+                f"{chosen['filename']} does not export {symbol}; "
+                f"binding has {sorted(exports)}"
+            )
+        capsule = getattr(binding, py_name)()
+        print(f"  {parser.relative_to(dest)}", file=sys.stderr)
+        agree_parser(parser, capsule_pointer(capsule), corpus)
+    return (
+        f"{name}=={version} has no sdist; sources are tag {tag}, "
+        f"tables checked against {chosen['filename']}"
+    )
+
+
 def fetch(name: str, spec: str, refresh: bool = False) -> Path:
     """The sources for `name`, downloading and completing them if absent."""
     dest = CACHE / name
@@ -504,10 +898,15 @@ def fetch(name: str, spec: str, refresh: bool = False) -> Path:
             fetch_git(a, b, dest)
             note = f"pinned directly to git at {b}"
         else:
-            fetch_sdist(a, b, dest)
-            note = f"{a}=={b} sdist"
-            if gaps := incomplete(dest):
-                note += graft(name, b, dest, gaps)
+            meta = pypi_release(a, b)
+            sdist = next((u for u in meta["urls"] if u["packagetype"] == "sdist"), None)
+            if sdist is None:
+                note = fetch_tag_for_wheel(name, a, b, meta, dest)
+            else:
+                unpack_sdist(sdist, dest)
+                note = f"{a}=={b} sdist"
+                if gaps := incomplete(dest):
+                    note += graft(name, b, dest, gaps)
         stamp.write_text(note + "\n", encoding="utf-8")
     except BaseException:
         # A half-unpacked directory would be treated as a cache hit next run.
