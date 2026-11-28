@@ -11,8 +11,8 @@ extensions = [".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx"]
 # returns a tree_sitter.Language capsule; Language(language()) parses.
 # Wheels include cp39-abi3 manylinux_2_17_x86_64 (this machine is x86_64,
 # CPython 3.13, and that wheel imports). src/scanner.c is 148 lines and two
-# external tokens (RAW_STRING_DELIMITER, RAW_STRING_CONTENT), so the web blob
-# stays skipped until a scanner port.
+# external tokens (RAW_STRING_DELIMITER, RAW_STRING_CONTENT). The port is
+# harness/scanners/cpp.svm.
 grammar = "tree-sitter-cpp==0.23.4"
 grammar_module = "tree_sitter_cpp"
 grammar_symbol = "language"
@@ -22,11 +22,13 @@ grammar_symbol = "language"
 # the language name downcases to c++. None of the claimed aliases collide
 # with a manifest in this tree. h is C, not C++, and is not listed.
 #
-# c++ stays off this list. corpus/src/markdown/fences.md already has a
-# titled c++ fence. Claiming the alias stamps that fence as cpp, and
-# probe_injection_parity then requires a cpp blob. gen.py will not write
-# one until the external scanner is ported. Add c++ with that port.
-injection_aliases = ["cpp", "cc", "hpp", "cxx", "hh", "hxx", "h++"]
+# c++ is the info string both lists use. corpus/src/markdown/fences.md has a
+# titled c++ fence (`int main() { return 0; }`). The injection word split
+# keeps c++ as one word, so the fence is language cpp. The scanner port is
+# what makes the blob exist; without it the parity probe would require a
+# table gen.py would not write. The guest is highlight-only, so the formatter
+# keeps the host bytes.
+injection_aliases = ["cpp", "cc", "hpp", "cxx", "hh", "hxx", "h++", "c++"]
 
 # `//` and `/* */` comments, including `///` and `/** */`, are one `comment`
 # extra. comment_kinds (non-extra comment nodes) stays empty. The highlight
