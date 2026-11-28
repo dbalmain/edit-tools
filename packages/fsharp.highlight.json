@@ -1,0 +1,336 @@
+{
+  "format": "et-highlight/1",
+  "grammar": {
+    "name": "tree-sitter-fsharp"
+  },
+  "notes": [
+    "Every name reference is an identifier inside long_identifier or long_identifier_or_op, and application_expression gives its function no field, so a call target and an argument look the same to a leaf rule. Like upstream's own highlights query, which deliberately has no identifier fallback, this package leaves plain references and call targets variable and paints only what the tree marks: definitions, parameters, types, modules, record and union fields, and union cases.",
+    "Type positions are found by ancestor (simple_type, atomic_type, generic_type, postfix_type, type_argument), so a measure annotation like 9.81<m / s ^ 2> paints m and s as types too. Attribute names come first, as decorators, because `[<Measure>]` wraps its name in a simple_type.",
+    "String bodies are not nodes (only the quotes and interpolation holes are), so the string kinds are backgrounds. The `{ }` holes and the code inside them keep their own paints."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "namespace",
+    "decorator",
+    "punctuation",
+    "error"
+  ],
+  "keyword": [
+    "abstract",
+    "and",
+    "and!",
+    "as",
+    "assert",
+    "begin",
+    "class",
+    "default",
+    "delegate",
+    "do",
+    "do!",
+    "done",
+    "downcast",
+    "downto",
+    "elif",
+    "else",
+    "end",
+    "enum",
+    "exception",
+    "extern",
+    "finally",
+    "fixed",
+    "for",
+    "fun",
+    "function",
+    "get",
+    "global",
+    "if",
+    "in",
+    "inherit",
+    "inline",
+    "interface",
+    "lazy",
+    "let",
+    "let!",
+    "match",
+    "match!",
+    "member",
+    "module",
+    "mutable",
+    "namespace",
+    "new",
+    "not",
+    "of",
+    "open",
+    "or",
+    "override",
+    "rec",
+    "return",
+    "return!",
+    "set",
+    "static",
+    "struct",
+    "then",
+    "to",
+    "try",
+    "type",
+    "upcast",
+    "use",
+    "use!",
+    "val",
+    "when",
+    "while",
+    "while!",
+    "with",
+    "yield",
+    "yield!",
+    "comparison",
+    "equality",
+    "unmanaged",
+    "#I",
+    "#else",
+    "#endif",
+    "#help",
+    "#if",
+    "#light",
+    "#line",
+    "#load",
+    "#nowarn",
+    "#quit",
+    "#r",
+    "#time",
+    "#warnon"
+  ],
+  "operator": [
+    "%",
+    "*",
+    "+",
+    "-",
+    "->",
+    "/",
+    "::",
+    ":?",
+    "<-",
+    "=",
+    "<",
+    ">",
+    "@",
+    "^",
+    "..",
+    "&&",
+    "||",
+    "!=",
+    "<>",
+    "<=",
+    ">=",
+    "|>",
+    "<|",
+    ">>",
+    "<<",
+    ":=",
+    "!",
+    ":>",
+    ":?>"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    ";",
+    ":",
+    "[|",
+    "|]",
+    "{|",
+    "|}",
+    "[<",
+    ">]",
+    "(|",
+    "|)",
+    ".[",
+    "|",
+    "[]"
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "line_comment": "comment",
+    "xml_doc": "comment",
+    "block_comment_content": "comment",
+    "(*": "comment",
+    "*)": "comment",
+    "\"": "string",
+    "\"\"\"": "string",
+    "$\"": "string",
+    "$\"\"\"": "string",
+    "@\"": "string",
+    "\"B": "string",
+    "\\": "string",
+    "int": "number",
+    "float": "number",
+    "xint": "number",
+    "L": "number",
+    "LF": "number",
+    "l": "number",
+    "lf": "number",
+    "n": "number",
+    "s": "number",
+    "un": "number",
+    "us": "number",
+    "uy": "number",
+    "y": "number",
+    "bool": "constant",
+    "null": "constant",
+    "unit": "constant",
+    "char": "string",
+    "op_identifier": "operator",
+    "active_pattern_op_name": "function",
+    "wildcard_active_pattern_op": "function",
+    "access_modifier": "keyword"
+  },
+  "background": {
+    "string": "string",
+    "verbatim_string": "string",
+    "triple_quoted_string": "string",
+    "bytearray": "string",
+    "format_string": "string",
+    "format_triple_quoted_string": "string",
+    "char": "string"
+  },
+  "context": [
+    {
+      "ancestor": "attribute",
+      "type": "identifier",
+      "scope": "decorator"
+    },
+    {
+      "ancestor": "type_argument",
+      "scope": "type"
+    },
+    {
+      "ancestor": "simple_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "ancestor": "atomic_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "ancestor": "generic_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "ancestor": "postfix_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "type_name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "long_identifier",
+      "parent_field": "type_name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "long_identifier",
+      "parent_field": "exception_name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "ancestor": "import_decl",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "ancestor": "named_module",
+      "parent": "long_identifier",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "ancestor": "namespace",
+      "parent": "long_identifier",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "module_defn",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "union_type_case",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "enum_type_case",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "union_type_field",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "record_field",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "long_identifier",
+      "parent_field": "field",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "function_declaration_left",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "property_or_ident",
+      "field": "method",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "member_signature",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "ancestor": "argument_patterns",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "primary_constr_args",
+      "type": "identifier",
+      "scope": "parameter"
+    }
+  ]
+}

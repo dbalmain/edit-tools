@@ -69,6 +69,7 @@ LINE_COMMENT = {
     "cpp": "//",
     "csharp": "//",
     "css": None,          # /* */ only
+    "fsharp": "//",
     "go": "//",
     "haskell": "--",
     "html": None,         # <!-- --> only
