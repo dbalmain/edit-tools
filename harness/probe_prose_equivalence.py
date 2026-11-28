@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["tree-sitter", "tree-sitter-markdown==0.5.1"]
+# dependencies = ["tree-sitter==0.26.0", "tree-sitter-markdown==0.5.1"]
 # ///
 """What would gate 3 have to change to accept A2.1's reflow? Measured.
 

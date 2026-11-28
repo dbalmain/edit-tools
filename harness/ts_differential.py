@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["tree-sitter"]
+# dependencies = ["tree-sitter==0.26.0"]
 # ///
 """Differential-test the table interpreter against real tree-sitter.
 

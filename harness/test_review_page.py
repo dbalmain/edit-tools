@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["tree-sitter"]
+# dependencies = ["tree-sitter==0.26.0"]
 # ///
 """The review page's job is to make a defect visible, so that is what is tested."""
 

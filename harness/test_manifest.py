@@ -628,3 +628,30 @@ class DuplicateInjectionNodeTests(unittest.TestCase):
             [site.node for site in parsed.injections],
             ["fenced_code_block", "minus_metadata"],
         )
+
+
+class RuntimePinTests(unittest.TestCase):
+    """Every script resolves the runtime `ts_lr.mjs` ports, not the latest."""
+
+    def test_script_headers_pin_the_bootstrap_runtime(self):
+        repo = Path(__file__).resolve().parent.parent
+        unpinned = []
+        for path in sorted([*repo.glob("harness/*.py"), *repo.glob("web/*.py")]):
+            for line in path.read_text(encoding="utf-8").splitlines()[:8]:
+                if line.startswith("# dependencies =") and '"tree-sitter' in line:
+                    deps = line.split("=", 1)[1]
+                    runtime = [d for d in deps.split('"') if d.startswith("tree-sitter")
+                               and not d.startswith("tree-sitter-")]
+                    if runtime != [manifest.TREE_SITTER]:
+                        unpinned.append(f"{path.relative_to(repo)}: {runtime}")
+        self.assertEqual(unpinned, [])
+
+    def test_a_wrong_runtime_forces_the_re_exec(self):
+        real = manifest.importlib.metadata.version
+        try:
+            manifest.importlib.metadata.version = lambda name: "0.27.0"
+            self.assertEqual(manifest._wrong_runtime(), "0.27.0")
+            manifest.importlib.metadata.version = lambda name: "0.26.0"
+            self.assertIsNone(manifest._wrong_runtime())
+        finally:
+            manifest.importlib.metadata.version = real

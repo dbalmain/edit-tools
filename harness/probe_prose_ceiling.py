@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["tree-sitter", "tree-sitter-markdown==0.5.1"]
+# dependencies = ["tree-sitter==0.26.0", "tree-sitter-markdown==0.5.1"]
 # ///
 """The prose-eligibility ceiling, priced on the live corpus.
 

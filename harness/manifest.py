@@ -24,6 +24,7 @@ Not a module in a package: harness scripts are standalone `uv` scripts, so they
 from __future__ import annotations
 
 import importlib
+import importlib.metadata
 import importlib.util
 import os
 import re
@@ -722,8 +723,8 @@ def formattable(manifests: dict[str, Manifest]) -> dict[str, Manifest]:
 
 # The runtime the frozen trees come from. `harness/ts_lr.mjs` is a port of this
 # release's `lib/src`, and every fixture in `corpus/trees-edited/` before
-# 2026-11-28 was frozen under it. The scripts' own headers ask for an unpinned
-# `tree-sitter`, so without this pin the re-exec resolved 0.27.0 on 2026-11-28
+# 2026-11-28 was frozen under it. The scripts' headers asked for an unpinned
+# `tree-sitter` until 2026-11-29, so without this pin the re-exec resolved 0.27.0
 # and froze four languages' error-recovery trees from a runtime `ts_lr` does
 # not follow: one C# edited tree differed on that alone.
 TREE_SITTER = "tree-sitter==0.26.0"
@@ -745,17 +746,36 @@ def _missing(manifests: dict[str, Manifest]) -> list[str]:
     return out
 
 
+def _wrong_runtime() -> str | None:
+    """The installed tree-sitter version when it is not TREE_SITTER's, else None."""
+    want = TREE_SITTER.split("==", 1)[1]
+    try:
+        have = importlib.metadata.version("tree-sitter")
+    except importlib.metadata.PackageNotFoundError:
+        return "none"
+    return None if have == want else have
+
+
 def bootstrap(manifests: dict[str, Manifest] | None = None) -> dict[str, Manifest]:
-    """Ensure every manifest's grammar is importable, re-execing under uv if not.
+    """Ensure every manifest's grammar is importable under the pinned runtime,
+    re-execing under uv if not.
 
     Call this first thing in `main()`. Returns the manifests so the caller does
-    not load them twice.
+    not load them twice. An environment that already has every grammar but a
+    different tree-sitter is re-exec'd too: the trees it would freeze come from
+    a runtime `ts_lr` does not follow.
     """
     manifests = manifests if manifests is not None else load_all()
-    if not _missing(manifests):
+    wrong = _wrong_runtime()
+    if not _missing(manifests) and wrong is None:
         return manifests
 
     if os.environ.get(_BOOTSTRAPPED):
+        if wrong is not None:
+            raise ManifestError(
+                f"tree-sitter {wrong} still installed after `uv run --with "
+                f"{TREE_SITTER}`"
+            )
         missing = ", ".join(
             f"{n} ({manifests[n].grammar})" for n in _missing(manifests)
         )
