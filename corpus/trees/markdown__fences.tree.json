@@ -3220,40 +3220,107 @@
         "end": 1041,
         "children": [
          {
-          "type": "(",
-          "start": 1024,
-          "end": 1025,
-          "text": "("
-         },
-         {
-          "type": ")",
-          "start": 1025,
-          "end": 1026,
-          "text": ")"
-         },
-         {
-          "type": "{",
-          "start": 1027,
-          "end": 1028,
-          "text": "{"
-         },
-         {
-          "type": ";",
-          "start": 1037,
-          "end": 1038,
-          "text": ";"
-         },
-         {
-          "type": "}",
-          "start": 1039,
-          "end": 1040,
-          "text": "}"
-         },
-         {
-          "type": "block_continuation",
-          "start": 1041,
+          "type": "translation_unit",
+          "start": 1016,
           "end": 1041,
-          "text": ""
+          "children": [
+           {
+            "type": "function_definition",
+            "start": 1016,
+            "end": 1040,
+            "children": [
+             {
+              "type": "primitive_type",
+              "start": 1016,
+              "end": 1019,
+              "field": "type",
+              "text": "int"
+             },
+             {
+              "type": "function_declarator",
+              "start": 1020,
+              "end": 1026,
+              "field": "declarator",
+              "children": [
+               {
+                "type": "identifier",
+                "start": 1020,
+                "end": 1024,
+                "field": "declarator",
+                "text": "main"
+               },
+               {
+                "type": "parameter_list",
+                "start": 1024,
+                "end": 1026,
+                "field": "parameters",
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 1024,
+                  "end": 1025,
+                  "text": "("
+                 },
+                 {
+                  "type": ")",
+                  "start": 1025,
+                  "end": 1026,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": "compound_statement",
+              "start": 1027,
+              "end": 1040,
+              "field": "body",
+              "children": [
+               {
+                "type": "{",
+                "start": 1027,
+                "end": 1028,
+                "text": "{"
+               },
+               {
+                "type": "return_statement",
+                "start": 1029,
+                "end": 1038,
+                "children": [
+                 {
+                  "type": "return",
+                  "start": 1029,
+                  "end": 1035,
+                  "text": "return"
+                 },
+                 {
+                  "type": "number_literal",
+                  "start": 1036,
+                  "end": 1037,
+                  "text": "0"
+                 },
+                 {
+                  "type": ";",
+                  "start": 1037,
+                  "end": 1038,
+                  "text": ";"
+                 }
+                ]
+               },
+               {
+                "type": "}",
+                "start": 1039,
+                "end": 1040,
+                "text": "}"
+               }
+              ]
+             }
+            ]
+           }
+          ],
+          "language": "cpp",
+          "opaque": true
          }
         ]
        },

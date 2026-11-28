@@ -743,5 +743,45 @@
     "start": 755,
     "end": 756,
     "scope": "punctuation"
+  },
+  {
+    "start": 1016,
+    "end": 1019,
+    "scope": "type"
+  },
+  {
+    "start": 1020,
+    "end": 1024,
+    "scope": "function"
+  },
+  {
+    "start": 1024,
+    "end": 1026,
+    "scope": "punctuation"
+  },
+  {
+    "start": 1027,
+    "end": 1028,
+    "scope": "punctuation"
+  },
+  {
+    "start": 1029,
+    "end": 1035,
+    "scope": "keyword"
+  },
+  {
+    "start": 1036,
+    "end": 1037,
+    "scope": "number"
+  },
+  {
+    "start": 1037,
+    "end": 1038,
+    "scope": "punctuation"
+  },
+  {
+    "start": 1039,
+    "end": 1040,
+    "scope": "punctuation"
   }
 ]
