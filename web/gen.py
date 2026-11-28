@@ -67,6 +67,7 @@ LINE_COMMENT = {
     "go": "//",
     "haskell": "--",
     "html": None,         # <!-- --> only
+    "java": "//",
     "javascript": "//",
     "json": None,         # no comments
     "kotlin": "//",
