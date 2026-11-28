@@ -76,6 +76,7 @@ LINE_COMMENT = {
     "javascript": "//",
     "json": None,         # no comments
     "kotlin": "//",
+    "lua": "--",
     "markdown": None,
     "php": "//",          # also #
     "powershell": "#",
