@@ -1,0 +1,109 @@
+// Gate for `formatText(text, "markdown", width, { injections: false })`.
+//
+//     node --test harness/lang_format.test.mjs
+//
+// `harness/test_lang_format.py` shells out to this, so `./test.sh` runs it.
+//
+// The option exists for a host that formats the fences it cares about itself
+// and wants the rest of the page laid out regardless: the Confluence editor in
+// `atlassian-markdown` formats only the fences the user changed, and before
+// this one untouched fence its guest package refused took the whole page's
+// prose and tables down with it.
+//
+// Unlike `lang_parse.test.mjs`, nothing here is stubbed. `lang.js`'s
+// `../vendor/` imports are pointed at the real modules `web/gen.py` copies
+// them from (`harness/*.mjs`, and `runtime-js/bundle.js` re-exported as ESM),
+// and `fetch` serves the real packages and the generated parse tables under
+// `web/data/`, which `./test.sh` checks for before it starts. The claim is
+// what the real formatter emits, so a stub would only restate it.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { readFile } from "node:fs/promises";
+
+const ROOT = new URL("../", import.meta.url);
+const HARNESS = new URL("harness/", ROOT);
+const BUNDLE = new URL("runtime-js/bundle.js", ROOT);
+
+const RUNTIME = `
+  import { createRequire } from "node:module";
+  const runtime = createRequire(${JSON.stringify(BUNDLE.href)})(${JSON.stringify(BUNDLE.pathname)});
+  export const format = runtime.format;
+  export const Refusal = runtime.Refusal;
+`;
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (context.parentURL?.endsWith("/web/js/lang.js") && specifier.startsWith("../vendor/")) {
+      const name = specifier.slice("../vendor/".length);
+      const url = name === "runtime.mjs"
+        ? "data:text/javascript," + encodeURIComponent(RUNTIME)
+        : new URL(name, HARNESS).href;
+      return { url, shortCircuit: true };
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const lang = await import("../web/js/lang.js");
+
+// `data/packages/` is a copy of `packages/`; read the source so a stale copy
+// cannot stand in for it. Everything else under `data/` is generated.
+const fetches = [];
+globalThis.fetch = async (url) => {
+  const href = String(url);
+  fetches.push(href);
+  const path = href.split("/web/data/")[1];
+  const file = path.startsWith("packages/") ? new URL(path, ROOT) : new URL(`web/data/${path}`, ROOT);
+  const body = await readFile(file, "utf8");
+  return { ok: true, status: 200, json: async () => JSON.parse(body) };
+};
+const askedFor = (suffix) => fetches.some((href) => href.endsWith(suffix));
+function prepare() {
+  fetches.length = 0;
+  lang.resetAssets();
+}
+
+// The Go body is the shape the Neon review found: the Go package has no rule
+// for `expression_statement`, so the formatter refuses the guest.
+const GO = "package main\nfunc main(){println(1)}\n";
+const JSON_BODY = '{"a":1}\n';
+const DOC =
+  "Some prose that is\nsplit over two lines.\n\n" +
+  "| a | b |\n|-|-|\n| 1 | 2 |\n\n" +
+  "```go\n" + GO + "```\n\n" +
+  "```json\n" + JSON_BODY + "```\n";
+const LAID_OUT =
+  "Some prose that is split over two lines.\n\n" +
+  "| a   | b   |\n| --- | --- |\n| 1   | 2   |\n\n" +
+  "```go\n" + GO + "```\n\n" +
+  "```json\n" + JSON_BODY + "```\n";
+
+test("control: by default the refused Go fence stops the whole document", async () => {
+  prepare();
+  await assert.rejects(lang.formatText(DOC, "markdown", 80), /expression_statement/);
+  assert.equal(askedFor("blobs/go.blob.json"), true);
+});
+
+test("injections: false lays out prose and tables and leaves every fence body as written", async () => {
+  prepare();
+  const out = await lang.formatText(DOC, "markdown", 80, { injections: false });
+  assert.equal(out, LAID_OUT);
+  // No guest was parsed or formatted, so none of their assets was asked for.
+  assert.equal(askedFor("injections.json"), false);
+  assert.equal(askedFor("blobs/go.blob.json"), false);
+  assert.equal(askedFor("packages/go.json"), false);
+  assert.equal(askedFor("blobs/json.blob.json"), false);
+  assert.equal(askedFor("packages/json.json"), false);
+});
+
+test("control: by default a fence its guest accepts is formatted, so the option is what kept it", async () => {
+  prepare();
+  const doc = "Some prose that is\nsplit.\n\n```json\n" + JSON_BODY + "```\n";
+  const out = await lang.formatText(doc, "markdown", 80);
+  assert.equal(out, 'Some prose that is split.\n\n```json\n{ "a": 1 }\n```\n');
+  prepare();
+  const kept = await lang.formatText(doc, "markdown", 80, { injections: false });
+  assert.equal(kept, "Some prose that is split.\n\n```json\n" + JSON_BODY + "```\n");
+});

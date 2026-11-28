@@ -10,7 +10,9 @@
 # The reference formatters are run by harness/gen_reference.py, not from this
 # script, and their output is committed. That part is hermetic. Two probes
 # are not: probe_injection_parity.py and probe_secondary_grammar.py read
-# gitignored parse tables under web/data/blobs/, written by ./web/gen.py.
+# gitignored parse tables under web/data/blobs/, written by ./web/gen.py,
+# and harness/lang_format.test.mjs reads the go and json tables there plus
+# web/data/injections.json and secondaries.json, written by the same script.
 # Sixteen grammars, 22.9 MB raw -- they are not committed on purpose.
 # gen.py itself exits unless a vici checkout sits next to this repo.
 # Fail here, before the rest of the suite, if those tables are missing.
@@ -19,7 +21,11 @@ cd "$(dirname "$0")"
 missing=0
 for path in \
     web/data/blobs/markdown.blob.json \
-    web/data/blobs/markdown_inline.blob.json
+    web/data/blobs/markdown_inline.blob.json \
+    web/data/blobs/go.blob.json \
+    web/data/blobs/json.blob.json \
+    web/data/injections.json \
+    web/data/secondaries.json
 do
     if [ ! -f "$path" ]; then
         if [ "$missing" -eq 0 ]; then
@@ -32,7 +38,8 @@ done
 if [ "$missing" -eq 1 ]; then
     echo "run ./web/gen.py to write them (needs a vici checkout next to this repo;" >&2
     echo "sixteen grammars, 22.9 MB raw, so they are gitignored)." >&2
-    echo "Required by harness/probe_injection_parity.py and harness/probe_secondary_grammar.py." >&2
+    echo "Required by harness/probe_injection_parity.py, harness/probe_secondary_grammar.py" >&2
+    echo "and harness/lang_format.test.mjs (which also reads the go and json tables and both configs)." >&2
     exit 1
 fi
 ./build.sh

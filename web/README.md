@@ -20,8 +20,10 @@ gitignored. `--skip-blobs` reuses the parse tables when only the divergence
 data has changed, which is the common case.
 
 `./test.sh` also needs the blobs: `probe_injection_parity.py` and
-`probe_secondary_grammar.py` read `data/blobs/`, and the suite fails at the
-start if `markdown.blob.json` or `markdown_inline.blob.json` is missing.
+`probe_secondary_grammar.py` read `data/blobs/`, `harness/lang_format.test.mjs`
+reads the go and json tables and `data/injections.json` and
+`data/secondaries.json`, and the suite fails at the start if any of them is
+missing.
 It does not run `gen.py` itself, and does not need `vendor/` -- that copy is
 only for the apps.
 

@@ -131,6 +131,10 @@ export function resetAssets() {
  * keeps that visible at the call site.
  *
  * Secondary attachment is off unless `secondariesWanted` says otherwise.
+ *
+ * `{ injections: false }` skips the guest pass below, so an embedded region
+ * (a fenced block, an HTML block, front matter) stays the host grammar's own
+ * opaque content: no guest table is fetched and no guest node is spliced.
  */
 export async function parse(text, name, options = {}) {
   const blob = await blobFor(name);
@@ -147,6 +151,7 @@ export async function parse(text, name, options = {}) {
     // table is not fetched at all.
     await attachSecondaries(doc, source, secondary, (grammar) => blobFor(grammar));
   }
+  if (options.injections === false) return doc;
   const config = await injectionConfig();
   if (!config.sites[name]) return doc;
   // The second pass: reparse each fenced region with its guest grammar and
@@ -167,8 +172,15 @@ export async function parse(text, name, options = {}) {
  * normal outcome for a buffer someone is halfway through editing. It is
  * rethrown rather than swallowed so the caller can say so instead of silently
  * leaving the buffer alone.
+ *
+ * `options.injections === false` lays out the host document only: every
+ * embedded region is emitted byte for byte as written and no guest formatter
+ * runs, so a guest that would refuse (a half-written fence, a Go construct the
+ * Go package has no rule for) cannot stop the prose and tables around it from
+ * being laid out. A host that formats the fences it cares about itself -- the
+ * Confluence editor formats only fences the user changed -- wants this.
  */
-export async function formatText(text, name, width, options) {
+export async function formatText(text, name, width, options = {}) {
   const rootPackage = await packageFor(name);
   const projects = (rootPackage.source_partitions?.length ?? 0) > 0;
   // Projection reads the parallel inline CST. A caller may disable it for the
