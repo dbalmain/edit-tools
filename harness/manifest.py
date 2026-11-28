@@ -720,8 +720,17 @@ def formattable(manifests: dict[str, Manifest]) -> dict[str, Manifest]:
 # grammar bootstrap
 
 
+# The runtime the frozen trees come from. `harness/ts_lr.mjs` is a port of this
+# release's `lib/src`, and every fixture in `corpus/trees-edited/` before
+# 2026-11-28 was frozen under it. The scripts' own headers ask for an unpinned
+# `tree-sitter`, so without this pin the re-exec resolved 0.27.0 on 2026-11-28
+# and froze four languages' error-recovery trees from a runtime `ts_lr` does
+# not follow: one C# edited tree differed on that alone.
+TREE_SITTER = "tree-sitter==0.26.0"
+
+
 def _requirements(manifests: dict[str, Manifest]) -> list[str]:
-    reqs: list[str] = []
+    reqs: list[str] = [TREE_SITTER]
     for m in manifests.values():
         reqs.append(m.grammar)
         reqs.extend(m.gate3_requires)
