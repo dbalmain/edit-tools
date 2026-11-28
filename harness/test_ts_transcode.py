@@ -237,19 +237,19 @@ class ScannerPortTest(unittest.TestCase):
 
     # toml 230 scan calls, css 450, xml 803, html 1102, rust 943, yaml 1480,
     # ruby 1883, python 2199, javascript 2525, kotlin 2548, haskell 2685,
-    # typescript 2827, markdown 6452, markdown_inline 20629, powershell 349,
-    # csharp 857, php 264, cpp 8.
-    # Every external scanner is ported, so these are regression checks rather
-    # than a ratchet -- and they only work if they are raised when one is
-    # added. Set against the totals `ts_scanner_replay.mjs --all` reports, so
+    # typescript 2827, markdown 6452, markdown_inline 20629, powershell 374,
+    # csharp 1003, php 282, cpp 62.
+    # Every external scanner but sql's is ported, so these are regression
+    # checks rather than a ratchet -- and they only work if they are raised
+    # when one is added. Set against the totals `ts_scanner_replay.mjs --all` reports, so
     # a scanner that stops being replayed takes the sum below the floor
     # instead of hiding under a number left over from a smaller set. A2.0's
     # inline port is 44% of the calls on its own, and the previous floor of
     # 22617 would not have noticed losing all of it; markdown's own count
     # more than doubled at the same time, when `trace_scanner.c` stopped
     # truncating its log at 65,535 bytes.
-    MIN_SCANNER_CALLS = 48234
-    MIN_SCANNER_STATES = 8272
+    MIN_SCANNER_CALLS = 48477
+    MIN_SCANNER_STATES = 8336
     MIN_PORTED_LANGUAGES = 18
 
     def _run(self, script: str, *args: str) -> str:
@@ -269,6 +269,9 @@ class ScannerPortTest(unittest.TestCase):
     def test_ports_replay_the_recorded_calls(self):
         out = self._run("ts_scanner_replay.mjs", "--all")
         self.assertNotIn("MISMATCH", out)
+        self.assertGreaterEqual(
+            len(re.findall(r"no mismatches", out)), self.MIN_PORTED_LANGUAGES, out
+        )
         calls = sum(int(n.replace(",", "")) for n in re.findall(r"(\d+) calls", out))
         self.assertGreaterEqual(calls, self.MIN_SCANNER_CALLS, out)
         states = sum(int(n.replace(",", "")) for n in re.findall(r"(\d+) states", out))
