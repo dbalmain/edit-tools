@@ -19,9 +19,14 @@ grammar_symbol = "language"
 
 # Markdown info strings. highlight.js lists cpp, hpp, cc, hh, c++, h++, cxx,
 # hxx. Linguist (github/linguist languages.yml, C++ entry) aliases only cpp;
-# the language name downcases to c++. None of these collide with a manifest
-# in this tree. h is C, not C++, and is not listed.
-injection_aliases = ["cpp", "c++", "cc", "hpp", "cxx", "hh", "hxx", "h++"]
+# the language name downcases to c++. None of the claimed aliases collide
+# with a manifest in this tree. h is C, not C++, and is not listed.
+#
+# c++ stays off this list. corpus/src/markdown/fences.md already has a
+# titled c++ fence. Claiming the alias stamps that fence as cpp, and
+# probe_injection_parity then requires a cpp blob. gen.py will not write
+# one until the external scanner is ported. Add c++ with that port.
+injection_aliases = ["cpp", "cc", "hpp", "cxx", "hh", "hxx", "h++"]
 
 # `//` and `/* */` comments, including `///` and `/** */`, are one `comment`
 # extra. comment_kinds (non-extra comment nodes) stays empty. The highlight
