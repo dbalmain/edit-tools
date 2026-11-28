@@ -1,10 +1,13 @@
 """The wheel-only fetch decides its inputs before it compiles anything.
 
-The comparison itself is a C program checked against a real wheel (see the
-PHP done-note). These tests cover the choices that program never sees: which
-header layout, which wheel, which repository, which binding symbol.
+The comparison itself is a C program, ts_wheel_agree.c. AgreementTests
+compile it against a generated fixture grammar (fixtures/wheel_agree, made by
+`tree-sitter generate` 0.27.1 at ABI 15) and check it accepts a copy and
+refuses a mutant. The other tests cover the choices that program never sees:
+which header layout, which wheel, which repository, which binding symbol.
 """
 
+import ctypes
 import tempfile
 import unittest
 from pathlib import Path
@@ -104,3 +107,56 @@ class WheelFetchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "wheel_agree" / "src"
+
+
+class AgreementTests(unittest.TestCase):
+    """The fixture compiled once stands in for the wheel; each test compiles a
+    copy of its parser.c, mutated or not, as the tag."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        wheel_dir = self.tmp / "wheel"
+        wheel_dir.mkdir()
+        self.wheel_lib = tg._compile_language(FIXTURE / "parser.c", wheel_dir)
+        fn = self.wheel_lib.tree_sitter_agree
+        fn.restype = ctypes.c_void_p
+        self.wheel = fn()
+
+    def tag(self, old: str = "", new: str = "") -> Path:
+        src = self.tmp / "tag"
+        (src / "tree_sitter").mkdir(parents=True)
+        header = FIXTURE / "tree_sitter" / "parser.h"
+        (src / "tree_sitter" / "parser.h").write_bytes(header.read_bytes())
+        text = (FIXTURE / "parser.c").read_text(encoding="utf-8")
+        if old:
+            self.assertEqual(text.count(old), 1, old)
+            text = text.replace(old, new)
+        parser = src / "parser.c"
+        parser.write_text(text, encoding="utf-8")
+        return parser
+
+    def test_an_identical_tag_agrees(self):
+        tg.agree_parser(self.tag(), self.wheel, [])
+
+    def test_a_changed_table_is_refused(self):
+        parser = self.tag(
+            "[3] = {.lex_state = 0, .reserved_word_set_id = 1},",
+            "[3] = {.lex_state = 0, .reserved_word_set_id = 0},",
+        )
+        with self.assertRaisesRegex(tg.GrammarError, r"lex_modes\[3\] differs"):
+            tg.agree_parser(parser, self.wheel, [])
+
+    def test_a_keyword_spelled_differently_by_the_lexer_is_refused(self):
+        # `while` is in no byte or fixed probe and no corpus is passed, so only
+        # the token-spelling tapes lex it whole.
+        parser = self.tag(
+            "      if (lookahead == 'e') ADVANCE(8);",
+            "      if (lookahead == 'f') ADVANCE(8);",
+        )
+        with self.assertRaisesRegex(tg.GrammarError, r"keyword token \d+ state 0"):
+            tg.agree_parser(parser, self.wheel, [])

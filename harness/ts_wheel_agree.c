@@ -112,7 +112,7 @@ static int note_actions(const TSLanguage *lang, unsigned char *seen) {
       if (next < start) return 1;
       available = next - start;
     }
-    if (available < 1) continue;
+    if (available < 1) return 1;
     const uint16_t *data = lang->small_parse_table + start;
     uint32_t groups = data[0];
     uint32_t i = 1;
@@ -394,7 +394,7 @@ int ts_languages_data_agree(const void *left, const void *right, char *err, size
   if (a->max_reserved_word_set_size != b->max_reserved_word_set_size) {
     return fail(err, err_n, "max_reserved_word_set_size differs");
   }
-  if (a->max_reserved_word_set_size > 0 && max_reserved > 0) {
+  if (a->max_reserved_word_set_size > 0) {
     size_t count = (size_t)(max_reserved + 1) * a->max_reserved_word_set_size;
     if (cmp_u16("reserved_words", a->reserved_words, b->reserved_words, count, err, err_n)) {
       return 1;
@@ -567,10 +567,14 @@ static void run_lex(bool (*fn)(TSLexer *, TSStateId), uint16_t state,
   out->hash = m.hash;
 }
 
+// The highest lex state a parse state enters. A state that never lexes (a
+// non-terminal extra's, since tree-sitter 0.25) holds (TSStateId)-1, which is
+// no state of lex_fn's: counting it would run 65,536 states over every tape.
 static int lex_max_state(const TSLanguage *lang) {
   int max_state = 0;
   for (uint32_t i = 0; i < lang->state_count; i++) {
     int state = lang->lex_modes[i].lex_state;
+    if (state == (TSStateId)-1) continue;
     if (state > max_state) max_state = state;
   }
   return max_state;
@@ -645,5 +649,19 @@ int ts_languages_lex_agree(const void *left, const void *right, const uint8_t *t
     }
   }
   static const uint8_t nul_probe[] = {0, '\n', 0, '"'};
-  return one_tape(a, b, nul_probe, sizeof nul_probe, "nul probe", err, err_n);
+  if (one_tape(a, b, nul_probe, sizeof nul_probe, "nul probe", err, err_n)) return 1;
+
+  // Every anonymous token's own spelling, so each keyword and operator is lexed
+  // whole even when no corpus file uses it. The names already matched in
+  // ts_languages_data_agree, so a lexer that spells one differently shows here.
+  for (uint32_t sym = 1; sym < a->token_count; sym++) {
+    if (a->symbol_metadata[sym].named || a->symbol_names[sym] == NULL) continue;
+    const char *word = a->symbol_names[sym];
+    char name[48];
+    snprintf(name, sizeof name, "token %u", sym);
+    if (one_tape(a, b, (const uint8_t *)word, (uint32_t)strlen(word), name, err, err_n)) {
+      return 1;
+    }
+  }
+  return 0;
 }

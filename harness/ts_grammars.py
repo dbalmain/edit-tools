@@ -81,12 +81,17 @@ The tag is not trusted on its name. `harness/ts_wheel_agree.c` is compiled
 against the tag's `parser.h` and compares that `parser.c`, compiled, with
 the `TSLanguage` the wheel's binding returns. Every data table the runtime
 indexes has to match. The lexer is code, so both `lex_fn` and
-`keyword_lex_fn` are run on one tape and the traces have to match.
-`metadata` is not compared: a tag and its release can disagree on the
+`keyword_lex_fn` are run in every lex state on the same tapes and the traces
+have to match: every single byte, a few fixed probes, each anonymous token's
+own spelling (so every keyword and operator), and each corpus file. That is a
+sample, not a proof: a character class the tapes never reach can still
+differ. `metadata` is not compared: a tag and its release can disagree on the
 version fields, and the transcoder does not emit them. Scanner function
 pointers are not compared either. `scanner.c` is a separate file, taken
 from the same tag once `parser.c` matches, which is the rule the graft
-path already uses.
+path already uses. The scanner is checked later and only by sample: the
+corpus trees come from the wheel's own scanner, and `ts_check_all.py` parses
+the corpus with the port of the tag's.
 
 `ts_check_trees` is the wrong proof at this step. A grammar with external
 tokens does not parse from the tables alone, so the check cannot run until
@@ -127,6 +132,7 @@ import io
 import json
 import re
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -825,7 +831,7 @@ def fetch_tag_for_wheel(language: str, name: str, version: str, meta: dict, dest
             + ", ".join(f"{src.name}: {sorted(need)}" for src, need in gaps.items())
         )
 
-    system, machine = sys.platform, os.uname().machine
+    system, machine = sys.platform, platform.machine()
     glibc = glibc_host()
     ranked = wheels_for_host(meta["urls"], system=system, machine=machine, glibc=glibc)
     load_error = None
@@ -850,6 +856,16 @@ def fetch_tag_for_wheel(language: str, name: str, version: str, meta: dict, dest
     if binding is None or chosen is None:
         raise GrammarError(f"cannot load a wheel for {name}=={version} ({load_error})")
 
+    try:
+        return _agree_with_wheel(name, version, tag, dest, language, chosen, binding,
+                                 binding_c)
+    finally:
+        shutil.rmtree(unpacked, ignore_errors=True)
+
+
+def _agree_with_wheel(name: str, version: str, tag: str, dest: Path, language: str,
+                      chosen: dict, binding, binding_c: str) -> str:
+    """Check every parser.c in the tag against the wheel's binding; the note."""
     exports = binding_exports(binding_c)
     found = parsers_in(dest)
     if not found:
