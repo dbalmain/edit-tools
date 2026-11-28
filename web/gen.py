@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["tree-sitter"]
+# dependencies = ["tree-sitter==0.26.0"]
 # ///
 """Generate everything `web/` needs that is not hand-written.
 
@@ -61,8 +61,13 @@ VICI = Path.home() / "w" / "vici" / "js" / "src"
 # what a comment is spelled as. Autocomment needs the spelling, and needs it
 # before a parse -- the whole point is to react to <CR> without re-parsing.
 #
-# A language absent from this table simply has no comment continuation.
+# Every manifest needs an entry, None for a language with no line comment:
+# gen.py stops on a missing one, so a new language cannot ship without
+# continuation by oversight (five did on 2026-11-28).
 LINE_COMMENT = {
+    "c": "//",
+    "cpp": "//",
+    "csharp": "//",
     "css": None,          # /* */ only
     "go": "//",
     "haskell": "--",
@@ -72,10 +77,13 @@ LINE_COMMENT = {
     "json": None,         # no comments
     "kotlin": "//",
     "markdown": None,
+    "php": "//",          # also #
+    "powershell": "#",
     "python": "#",
     "ruby": "#",
     "rust": "//",
     "scheme": ";",
+    "sql": "--",
     "toml": "#",
     "typescript": "//",
     "xml": None,          # <!-- --> only
@@ -269,7 +277,7 @@ def main() -> int:
                 "needsReview": sum(1 for c in items if c["state"] not in ("accepted", "excluded")),
                 "indent": json.loads((packages / f"{name}.json").read_text())["indent"]
                 if name in shipped else None,
-                "lineComment": LINE_COMMENT.get(name),
+                "lineComment": LINE_COMMENT[name],
                 "hasPackage": name in shipped,
                 "hasBlob": name in have,
             }

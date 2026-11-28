@@ -211,6 +211,17 @@
   },
   "context": [
     {
+      "parent": "raw_string_literal",
+      "scope": "string"
+    },
+    {
+      "ancestor": "parameter_declaration",
+      "parent": "function_declarator",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
       "parent": "function_declarator",
       "field": "declarator",
       "type": "identifier",
@@ -227,14 +238,16 @@
       "parent": "qualified_identifier",
       "field": "name",
       "type": "identifier",
-      "scope": "function"
+      "scope": "function",
+      "parent_field": "declarator"
     },
     {
       "ancestor": "call_expression",
       "parent": "qualified_identifier",
       "field": "name",
       "type": "identifier",
-      "scope": "function"
+      "scope": "function",
+      "parent_field": "function"
     },
     {
       "parent": "template_function",
@@ -296,6 +309,25 @@
     },
     {
       "parent": "parameter_declaration",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "optional_parameter_declaration",
+      "field": "declarator",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "optional_parameter_declaration",
+      "parent": "reference_declarator",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "optional_parameter_declaration",
+      "parent": "pointer_declarator",
       "field": "declarator",
       "type": "identifier",
       "scope": "parameter"

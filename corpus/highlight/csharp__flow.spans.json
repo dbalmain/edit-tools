@@ -17,7 +17,7 @@
   {
     "start": 14,
     "end": 18,
-    "scope": "type"
+    "scope": "namespace"
   },
   {
     "start": 18,
@@ -447,7 +447,7 @@
   {
     "start": 551,
     "end": 553,
-    "scope": "variable"
+    "scope": "parameter"
   },
   {
     "start": 553,

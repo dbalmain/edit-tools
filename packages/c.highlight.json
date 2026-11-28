@@ -237,6 +237,23 @@
       "ancestor": "attribute_specifier",
       "type": "identifier",
       "scope": "decorator"
+    },
+    {
+      "parent": "preproc_ifdef",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_elifdef",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_defined",
+      "type": "identifier",
+      "scope": "constant"
     }
   ]
 }

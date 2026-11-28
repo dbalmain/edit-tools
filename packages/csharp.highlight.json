@@ -25,7 +25,19 @@
     "error"
   ],
   "keyword": [
+    "#define",
+    "#elif",
+    "#else",
+    "#endif",
+    "#endregion",
+    "#error",
+    "#if",
+    "#line",
     "#nullable",
+    "#pragma",
+    "#region",
+    "#undef",
+    "#warning",
     "abstract",
     "add",
     "alias",
@@ -115,6 +127,7 @@
     "var",
     "virtual",
     "volatile",
+    "warning",
     "when",
     "where",
     "while",
@@ -311,6 +324,18 @@
     },
     {
       "parent": "generic_name",
+      "parent_field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "generic_name",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "generic_name",
       "type": "identifier",
       "scope": "type"
     },
@@ -341,6 +366,20 @@
       "field": "name",
       "type": "identifier",
       "scope": "type"
+    },
+    {
+      "ancestor": "file_scoped_namespace_declaration",
+      "parent": "qualified_name",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "ancestor": "namespace_declaration",
+      "parent": "qualified_name",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "namespace"
     },
     {
       "parent": "qualified_name",
@@ -487,6 +526,33 @@
       "field": "left",
       "type": "identifier",
       "scope": "property"
+    },
+    {
+      "parent": "catch_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "preproc_if",
+      "parent": "preproc_if",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_define",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_undef",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "preproc_elif",
+      "type": "identifier",
+      "scope": "constant"
     }
   ]
 }

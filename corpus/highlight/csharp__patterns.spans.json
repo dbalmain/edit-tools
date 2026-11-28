@@ -17,7 +17,7 @@
   {
     "start": 14,
     "end": 19,
-    "scope": "type"
+    "scope": "namespace"
   },
   {
     "start": 19,
@@ -787,7 +787,7 @@
   {
     "start": 738,
     "end": 742,
-    "scope": "type"
+    "scope": "function"
   },
   {
     "start": 742,

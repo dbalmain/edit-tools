@@ -221,26 +221,6 @@
   },
   {
     "start": 235,
-    "end": 237,
-    "scope": "string"
-  },
-  {
-    "start": 237,
-    "end": 238,
-    "scope": "punctuation"
-  },
-  {
-    "start": 238,
-    "end": 251,
-    "scope": "string"
-  },
-  {
-    "start": 251,
-    "end": 252,
-    "scope": "punctuation"
-  },
-  {
-    "start": 252,
     "end": 253,
     "scope": "string"
   },
@@ -276,26 +256,6 @@
   },
   {
     "start": 279,
-    "end": 286,
-    "scope": "string"
-  },
-  {
-    "start": 286,
-    "end": 287,
-    "scope": "punctuation"
-  },
-  {
-    "start": 287,
-    "end": 290,
-    "scope": "string"
-  },
-  {
-    "start": 290,
-    "end": 291,
-    "scope": "punctuation"
-  },
-  {
-    "start": 291,
     "end": 297,
     "scope": "string"
   },
@@ -331,26 +291,6 @@
   },
   {
     "start": 321,
-    "end": 324,
-    "scope": "string"
-  },
-  {
-    "start": 324,
-    "end": 325,
-    "scope": "punctuation"
-  },
-  {
-    "start": 325,
-    "end": 329,
-    "scope": "string"
-  },
-  {
-    "start": 329,
-    "end": 330,
-    "scope": "punctuation"
-  },
-  {
-    "start": 330,
     "end": 331,
     "scope": "string"
   },

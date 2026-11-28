@@ -1,10 +1,11 @@
 {
-  "format": "et-highlight/1",
+  "format": "et-highlight/2",
   "grammar": { "name": "tree-sitter-powershell" },
   "notes": [
     "class and enum are token(reservedWord(...)) holes: the keyword bytes sit in the statement and no child covers them. background on the statement is what paints those bytes. The same gaps include the indent between members and the spaces around the base-class colon, so those whitespace runs are keyword spans too.",
     "$true, $false, $null, $_, and a splat @params are one variable token. The leaf cannot tell a constant or a splat from $x.",
-    "A method call and a property read are both simple_name under member_name. ancestor invokation_expression also matches the receiver, so $obj.Name.ToUpper() would paint Name as the call. Both stay property. command_name, function_name, and a class method's simple_name paint function. A bareword argument is generic_token and paints string, which is what the runtime does with it."
+    "A method call and a property read are both simple_name under member_name. ancestor invokation_expression also matches the receiver, so $obj.Name.ToUpper() would paint Name as the call. Both stay property. command_name, function_name, and a class method's simple_name paint function. A bareword argument is generic_token and paints string, which is what the runtime does with it.",
+    "A switch clause's pattern is one childless switch_clause_condition, whether it is `default` or a bareword like `prod`. Barewords are string patterns, so the leaf paints string, and a context row on the first byte paints keyword for `d`: `default` is right, and a bareword starting with d (`dev`) paints keyword too."
   ],
   "scopes": [
     "comment",
@@ -204,7 +205,7 @@
     "command_parameter": "property",
     "generic_token": "string",
     "class_attribute": "keyword",
-    "switch_clause_condition": "keyword",
+    "switch_clause_condition": "string",
     "simple_name": "variable",
     "type_identifier": "type",
     "label": "keyword"
@@ -216,6 +217,12 @@
     "enum_statement": "keyword"
   },
   "context": [
+    {
+      "parent": "switch_clause",
+      "type": "switch_clause_condition",
+      "first": "d",
+      "scope": "keyword"
+    },
     {
       "parent": "script_parameter",
       "type": "variable",

@@ -427,6 +427,12 @@
     },
     {
       "parent": "qualified_name",
+      "parent_field": "function",
+      "type": "name",
+      "scope": "function"
+    },
+    {
+      "parent": "qualified_name",
       "type": "name",
       "scope": "type"
     },
