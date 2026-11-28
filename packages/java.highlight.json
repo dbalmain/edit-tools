@@ -121,7 +121,19 @@
     "||",
     "~"
   ],
-  "punctuation": ["(", ")", "[", "]", "{", "}", ",", ".", ";", ":", "@"],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ".",
+    ";",
+    ":",
+    "@"
+  ],
   "leaf": {
     "identifier": "variable",
     "type_identifier": "type",
@@ -366,32 +378,7 @@
       "scope": "namespace"
     },
     {
-      "parent": "module_declaration",
-      "type": "identifier",
-      "scope": "namespace"
-    },
-    {
-      "parent": "requires_module_directive",
-      "type": "identifier",
-      "scope": "namespace"
-    },
-    {
-      "parent": "exports_module_directive",
-      "type": "identifier",
-      "scope": "namespace"
-    },
-    {
-      "parent": "opens_module_directive",
-      "type": "identifier",
-      "scope": "namespace"
-    },
-    {
-      "parent": "uses_module_directive",
-      "type": "identifier",
-      "scope": "namespace"
-    },
-    {
-      "parent": "provides_module_directive",
+      "ancestor": "module_declaration",
       "type": "identifier",
       "scope": "namespace"
     }

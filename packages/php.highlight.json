@@ -174,7 +174,6 @@
     "float": "number",
     "boolean": "constant",
     "null": "constant",
-    "primitive_type": "type",
     "cast_type": "type",
     "bottom_type": "type",
     "php_tag": "keyword",
@@ -183,7 +182,8 @@
     "'": "string",
     "<<<": "string",
     "`": "string",
-    "$": "variable"
+    "$": "variable",
+    "primitive_type": "type"
   },
   "background": {
     "string": "string",
@@ -199,112 +199,48 @@
       "parent": "variable_name",
       "parent_field": "name",
       "ancestor": "simple_parameter",
-      "type": "$",
-      "scope": "parameter"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "simple_parameter",
-      "type": "name",
       "scope": "parameter"
     },
     {
       "parent": "variable_name",
       "parent_field": "name",
       "ancestor": "property_promotion_parameter",
-      "type": "$",
-      "scope": "parameter"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "property_promotion_parameter",
-      "type": "name",
       "scope": "parameter"
     },
     {
       "parent": "variable_name",
       "parent_field": "name",
       "ancestor": "variadic_parameter",
-      "type": "$",
-      "scope": "parameter"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "variadic_parameter",
-      "type": "name",
       "scope": "parameter"
     },
     {
       "parent": "variable_name",
       "parent_field": "name",
       "ancestor": "catch_clause",
-      "type": "$",
-      "scope": "parameter"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "catch_clause",
-      "type": "name",
       "scope": "parameter"
     },
     {
       "parent": "variable_name",
       "parent_field": "name",
       "ancestor": "property_element",
-      "type": "$",
-      "scope": "property"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "property_element",
-      "type": "name",
       "scope": "property"
     },
     {
       "parent": "variable_name",
       "parent_field": "name",
       "ancestor": "member_access_expression",
-      "type": "$",
-      "scope": "property"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "member_access_expression",
-      "type": "name",
       "scope": "property"
     },
     {
       "parent": "variable_name",
       "parent_field": "name",
       "ancestor": "nullsafe_member_access_expression",
-      "type": "$",
-      "scope": "property"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "nullsafe_member_access_expression",
-      "type": "name",
       "scope": "property"
     },
     {
       "parent": "variable_name",
       "parent_field": "name",
       "ancestor": "scoped_property_access_expression",
-      "type": "$",
-      "scope": "property"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "scoped_property_access_expression",
-      "type": "name",
       "scope": "property"
     },
     {
