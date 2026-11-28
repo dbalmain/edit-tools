@@ -345,6 +345,10 @@ pre.diff .hunk { color: var(--ink-faint); display: block; }
   overflow: auto;
   padding: .5rem .8rem;
   outline-offset: -2px;
+  /* The view is contenteditable only so keyboard extensions treat it as a
+     text field (see EDITABLE in js/host.js). The caret is vici's block cursor;
+     the browser's own would blink at the DOM selection, which means nothing. */
+  caret-color: transparent;
 }
 .vici-code {
   margin: 0;

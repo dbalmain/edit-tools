@@ -7,7 +7,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { continuation, keyOf, tableSlots } from "./host.js";
+import { continuation, keyOf, tableSlots, EDITABLE, extensionEscape, POINTER_WINDOW_MS } from "./host.js";
 
 const rust = { indent: 4, lineComment: "//" };
 const python = { indent: 4, lineComment: "#" };
@@ -175,4 +175,39 @@ test("keyOf spells shift-tab, and leaves every other shifted key alone", () => {
   assert.equal(keyOf({ key: "ArrowLeft", shiftKey: true, ctrlKey: false }), "<Left>");
   assert.equal(keyOf({ key: "Enter", shiftKey: true, ctrlKey: false }), "<CR>");
   assert.equal(keyOf({ key: "A", shiftKey: true, ctrlKey: false }), "A");
+});
+
+test("a key the IME is composing with is not a vi key", () => {
+  // Chrome's spelling and the other platforms' spelling of the same thing.
+  assert.equal(keyOf({ key: "Process", keyCode: 229, ctrlKey: false }), null);
+  assert.equal(keyOf({ key: "j", isComposing: true, ctrlKey: false }), null);
+  // Escape during composition cancels the composition, not insert mode.
+  assert.equal(keyOf({ key: "Escape", keyCode: 229, ctrlKey: false }), null);
+  // The discriminator: the same keys outside a composition still map.
+  assert.equal(keyOf({ key: "j", isComposing: false, keyCode: 74, ctrlKey: false }), "j");
+  assert.equal(keyOf({ key: "Escape", keyCode: 27, ctrlKey: false }), "<Esc>");
+});
+
+test("the view is editable to the page and opted out of tools that write into it", () => {
+  // `isContentEditable` is what Vimium's `isEditable` reads. A plain
+  // focusable element fails it, which is how `o` reached the Vomnibar.
+  assert.equal(EDITABLE.contenteditable, "true");
+  assert.equal(EDITABLE.spellcheck, "false");
+  assert.equal(EDITABLE["data-gramm"], "false");
+});
+
+test("a blur is an extension's Escape only when nothing else explains it", () => {
+  const script = { relatedTarget: false, documentHasFocus: true, connected: true, sincePointer: 10_000 };
+  // Vimium's Escape in insert mode: `activeElement.blur()` from a script.
+  assert.equal(extensionEscape(script), true);
+  // Never touched by a pointer at all.
+  assert.equal(extensionEscape({ ...script, sincePointer: Infinity }), true);
+  // Each of these is the user leaving, and must not pull focus back.
+  assert.equal(extensionEscape({ ...script, relatedTarget: true }), false, "tabbed to another element");
+  assert.equal(extensionEscape({ ...script, documentHasFocus: false }), false, "window, tab or iframe switch");
+  assert.equal(extensionEscape({ ...script, connected: false }), false, "the view was removed");
+  assert.equal(extensionEscape({ ...script, sincePointer: 5 }), false, "clicked elsewhere");
+  // The boundary is the window, not "any pointer ever".
+  assert.equal(extensionEscape({ ...script, sincePointer: POINTER_WINDOW_MS }), false);
+  assert.equal(extensionEscape({ ...script, sincePointer: POINTER_WINDOW_MS + 1 }), true);
 });

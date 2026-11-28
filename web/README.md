@@ -178,3 +178,14 @@ fifth, cell stepping, belongs to the markdown surface alone:
 
 Nothing writes to disk. `:w` saves to `sessionStorage`, and closing the tab
 discards it.
+
+### Keyboard extensions
+
+The editor view is `contenteditable`, so extensions such as Vimium, which pass
+keys through only when focus is in an editable element, leave its keys alone.
+The browser is never allowed to edit it: `VimEditor.guardEditable` refuses
+every `beforeinput`, paste, cut and drop, and redraws from the buffer after an
+IME composition. Vimium still claims `<Esc>` in an editable element and
+answers it by blurring; the editor recognises that blur (`extensionEscape` in
+`js/host.js`), takes focus back and treats it as `<Esc>`. `js/host.js`'s
+`EDITABLE` says why this rather than a hidden textarea.

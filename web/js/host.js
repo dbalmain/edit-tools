@@ -1,9 +1,9 @@
 // The host-side policy vici does not own, with no DOM and no imports.
 //
-// vici stops where a host has to make a decision, and these are the two
+// vici stops where a host has to make a decision, and these are the
 // decisions that are pure functions rather than drawing: how a browser
-// `KeyboardEvent` is spelled as a vi key, and what indentation a new line
-// inherits. They live apart from `editor.js` so they can be tested under
+// `KeyboardEvent` is spelled as a vi key, what indentation a new line
+// inherits, and when a blur is really a keyboard extension's Escape. They live apart from `editor.js` so they can be tested under
 // `node --test` without a DOM and without `web/vendor/` having been generated.
 
 const encoder = new TextEncoder();
@@ -39,6 +39,12 @@ const NAMED = {
  * one; getting that wrong silently would be worse than not binding it.
  */
 export function keyOf(event) {
+  // A key the IME is composing with belongs to the composition, not to vici.
+  // Chrome reports it as `Process` with keyCode 229; some platforms send the
+  // real key with `isComposing` set. The composed text arrives at
+  // `compositionend` instead. Before the view was editable no IME engaged on
+  // it, so this never fired; see `EDITABLE`.
+  if (event.isComposing || event.keyCode === 229) return null;
   const named = NAMED[event.key];
   // Shift is spelled out for `<Tab>` alone, because `<S-Tab>` is the only
   // shifted named key anything binds. Spelling it for the rest would hand
@@ -50,6 +56,73 @@ export function keyOf(event) {
   if (event.ctrlKey) return `<C-${event.key.toLowerCase()}>`;
   return event.key;
 }
+
+/**
+ * The attributes that make the view an editable element to the page, and the
+ * ones that stop anything treating it as a text field it may write into.
+ *
+ * Why editable at all: keyboard extensions decide whether a keystroke is a
+ * command or typing by asking whether focus is in an editable element. Vimium
+ * (`DomUtils.isEditable`) counts an `<input>` of a text-like type, a
+ * `<textarea>`, a `<select>` and anything `isContentEditable`; a focusable
+ * `div` is none of those, so with the view as a plain `tabindex` element `o`
+ * opened Vimium's Vomnibar instead of reaching vici.
+ *
+ * `contenteditable` rather than a hidden `<textarea>` taking the keys: the view
+ * keeps focus, so its `:focus` styling, the caret drawn in it and a mouse
+ * selection in it all behave as before, and Cmd-C still copies that selection
+ * natively. A textarea would hold its own (empty) selection and copy that.
+ * The price is that the browser now considers itself free to edit the view,
+ * so `VimEditor.build` refuses every `beforeinput`, `paste`, `cut` and
+ * `drop`, and re-renders after anything that is not cancelable (IME
+ * composition) -- the buffer stays vici's and the DOM is only ever drawn.
+ *
+ * The rest keep other tools off it: no spellcheck squiggles, no mobile
+ * autocorrect or capitalisation, and Grammarly's documented opt-outs, since
+ * it attaches to editable elements.
+ */
+export const EDITABLE = {
+  contenteditable: "true",
+  spellcheck: "false",
+  autocorrect: "off",
+  autocapitalize: "off",
+  translate: "no",
+  "data-gramm": "false",
+  "data-gramm_editor": "false",
+  "data-enable-grammarly": "false",
+};
+
+/**
+ * Whether a blur of the view was a keyboard extension's Escape, which the
+ * editor should take back as `<Esc>`.
+ *
+ * Vimium's insert mode -- the mode it is in whenever focus is editable, which
+ * `EDITABLE` now makes it -- passes every key through to the page except
+ * Escape (and Ctrl-[ by default): those it suppresses in a capturing listener
+ * that runs before ours and answers by calling `blur()` on the focused
+ * element. So `<Esc>` never arrives as a keydown; it arrives as a blur, and
+ * leaving insert mode would instead leave the editor. Surfingkeys does the
+ * same.
+ *
+ * A blur with nowhere for focus to go (`relatedTarget` null), while the page
+ * still has focus, the view is still in the document, and no pointer went
+ * down just before, is a script's `blur()` and not the user leaving: a click
+ * elsewhere is preceded by a pointerdown, tabbing away names the element it
+ * moves to, and switching window or tab, or leaving the Confluence iframe,
+ * takes focus from the document itself.
+ *
+ * @param {object} blur
+ * @param {boolean} blur.relatedTarget whether the blur names where focus went
+ * @param {boolean} blur.documentHasFocus `document.hasFocus()` at the blur
+ * @param {boolean} blur.connected whether the view is still in the document
+ * @param {number} blur.sincePointer ms since the last pointerdown anywhere
+ */
+export function extensionEscape({ relatedTarget, documentHasFocus, connected, sincePointer }) {
+  return !relatedTarget && documentHasFocus && connected && sincePointer > POINTER_WINDOW_MS;
+}
+
+/** How recent a pointerdown must be to own a blur. Generous: a press-to-blur is one task. */
+export const POINTER_WINDOW_MS = 500;
 
 /** Bytes 0..offset of `text`, decoded -- vici counts in UTF-8, the DOM in UTF-16. */
 export function sliceToByte(text, offset) {

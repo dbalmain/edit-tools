@@ -23,7 +23,7 @@
 
 import { Editor, keyText } from "../vendor/vici/index.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "../vendor/vici/index.js";
-import { keyOf, continuation, sliceToByte } from "./host.js";
+import { keyOf, continuation, sliceToByte, EDITABLE, extensionEscape } from "./host.js";
 
 export { keyOf, continuation };
 
@@ -110,6 +110,70 @@ export class VimEditor {
     this.pendingEl = host.querySelector(".vici-pending");
     this.view.addEventListener("keydown", (event) => this.onKeyDown(event));
     this.view.addEventListener("mousedown", () => this.view.focus());
+    this.guardEditable();
+  }
+
+  /**
+   * Make the view editable to the page without letting the browser edit it.
+   * See `EDITABLE` in `host.js` for why, and for why not a hidden textarea.
+   *
+   * Every mutation the browser would make on its own is refused: typed text
+   * that got past `onKeyDown` (an Alt or Cmd chord), paste, cut, drop, and the
+   * browser's own undo. Composition cannot be refused, so the view is redrawn
+   * from the buffer when it ends, and an `input` that slipped through anyway
+   * is redrawn over at once. Copy is left alone: the view's selection is
+   * still the native one, so Cmd-C copies it exactly as before.
+   */
+  guardEditable() {
+    const view = this.view;
+    for (const [name, value] of Object.entries(EDITABLE)) view.setAttribute(name, value);
+    const refuse = (event) => event.preventDefault();
+    view.addEventListener("beforeinput", refuse);
+    view.addEventListener("paste", refuse);
+    view.addEventListener("cut", refuse);
+    view.addEventListener("drop", refuse);
+    view.addEventListener("input", (event) => {
+      if (!event.isComposing) this.render();
+    });
+    view.addEventListener("compositionend", (event) => this.onComposition(event.data ?? ""));
+
+    // A keyboard extension's Escape arrives as a blur; see `extensionEscape`.
+    let pointerAt = -Infinity;
+    const doc = view.ownerDocument;
+    doc.addEventListener("pointerdown", () => { pointerAt = performance.now(); }, true);
+    view.addEventListener("blur", (event) => {
+      const escape = extensionEscape({
+        relatedTarget: event.relatedTarget !== null,
+        documentHasFocus: doc.hasFocus(),
+        connected: view.isConnected,
+        sincePointer: performance.now() - pointerAt,
+      });
+      if (!escape) return;
+      // After the blur has finished, and only if nothing else took focus in
+      // the meantime. `preventScroll`, because focusing an editable element
+      // scrolls to its DOM selection, which is not where vici's cursor is.
+      setTimeout(() => {
+        const active = doc.activeElement;
+        if (active !== null && active !== doc.body) return;
+        view.focus({ preventScroll: true });
+        this.handle("<Esc>");
+      }, 0);
+    });
+  }
+
+  /**
+   * Text an IME composed. In insert and replace mode it is typed, one
+   * character at a time, as if each had been a key; in any other mode it is
+   * dropped, because a composed character is not a command anyone meant.
+   * Either way the view is redrawn from the buffer, which undoes whatever the
+   * browser drew while composing.
+   */
+  onComposition(text) {
+    const mode = this.editor.mode;
+    if (text !== "" && (mode === INSERT || mode === REPLACE) && this.ex === null) {
+      for (const ch of text) this.dispatch(ch);
+    }
+    this.render();
   }
 
   focus() {
