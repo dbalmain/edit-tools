@@ -212,3 +212,25 @@ alpha <!-- beta gamma --> delta epsilon
 
 > a <!-- b
 > c --> d
+
+## Definition lists, whose marker keeps its line
+
+> A CommonMark paragraph, so neither grammar here can see the definition, and
+> the reflow-and-reparse sweep is blind to a join: `Term : definition` reparses
+> to the same block tree. What this entry guards is that the shape stays
+> eligible and both runtimes agree on it; `test_prose.py`'s `BILATERAL` holds
+> the partition. A second definition, and a definition's second paragraph,
+> are separate blocks.
+
+Apple
+: a pomaceous fruit of the rose family, grown in temperate regions
+
+Orange
+: a citrus fruit with a tough bright rind
+: a colour between red and yellow
+
+    Its second paragraph is indented, so CommonMark reads it as code.
+
+## A colon in the middle of a line, which still reflows around itself
+
+alpha beta : gamma delta epsilon zeta eta theta iota kappa lambda

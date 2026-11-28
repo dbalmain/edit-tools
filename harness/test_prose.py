@@ -279,6 +279,15 @@ class Refusal(unittest.TestCase):
          ((":", ":"), ("-", "-")), None),
         ("a time of day", "alpha 10:30 beta gamma", (":",),
          ((":", ":"),), None),
+
+        # A definition-list marker (markdown-it-deflist) coalesces like any
+        # other hazard rather than refusing; `BILATERAL` and `Definitions`
+        # below assert the partition. Only the bare `:` is a marker, so a colon glued to a word
+        # is ordinary prose.
+        ("definition marker coalesces", "Term\n: definition text", (":",),
+         ((":", ":"),), None),
+        ("colon glued to a word is not a marker", "alpha :beta gamma",
+         (":",), ((":", ":"),), None),
     )
 
     def test_cases(self):
@@ -309,6 +318,30 @@ class Refusal(unittest.TestCase):
         d = doc("alpha beta")
         d["secondary"][0]["within"] = "fenced_code_block"
         self.assertEqual(verdict(d), "no inline parse")
+
+
+class Definitions(unittest.TestCase):
+    """The bare-`:` clause of `_ACQUIRES` and what it must not reach.
+
+    `BILATERAL` holds the cases that fire. These are the neighbours that must
+    not: a colon is common in prose, and a clause that matched `:beta` or
+    `10:30` would cost every such paragraph its wrap points for nothing.
+    """
+
+    def test_a_colon_inside_a_word_still_wraps_on_both_sides(self):
+        for text, want in (
+            ("alpha :beta gamma", ["alpha", ":beta", "gamma"]),
+            ("alpha beta: gamma", ["alpha", "beta:", "gamma"]),
+            ("alpha 10:30 gamma", ["alpha", "10:30", "gamma"]),
+        ):
+            with self.subTest(text):
+                d = doc(text, inline=())
+                self.assertIsNone(verdict(d))
+                self.assertEqual(atom_texts(d), want)
+
+    def test_a_term_with_only_a_marker_and_one_word_is_one_atom(self):
+        """Nothing left to break, so it stays as written rather than joining."""
+        self.assertEqual(verdict(doc("Term\n: definition", inline=())), "single atom")
 
 
 class FenceAndDelimiterRow(unittest.TestCase):
@@ -486,6 +519,20 @@ BILATERAL = (
      ["alpha -- :- beta", "gamma"]),
     ("three adjacent hazards cascade", "alpha -- :- -: beta gamma", (),
      ["alpha -- :- -: beta", "gamma"]),
+
+    # 6. A definition-list marker after a source newline. Without the bare-`:`
+    #    clause of `_ACQUIRES` this partitions as `Term`, `:`, `definition`,
+    #    ..., and `fill` joins it into `Term : definition`, which is no longer
+    #    a definition. Both gaps must hold: the left keeps the term, the right
+    #    stops the marker being stranded on a line of its own.
+    ("definition marker after a source newline",
+     "Term\n: definition text here", (),
+     ["Term\n: definition", "text", "here"]),
+    #    The reverse direction: a mid-line ` : ` binds to its neighbours, so
+    #    reflow cannot break before it and make the line above a term. The
+    #    rest of the paragraph still wraps.
+    ("mid-line colon binds to its neighbours", "alpha beta : gamma delta", (),
+     ["alpha", "beta : gamma", "delta"]),
 )
 
 
@@ -567,6 +614,8 @@ class MutationControl(unittest.TestCase):
         "adjacent hazards cascade": "atoms",
         "three adjacent hazards cascade": "atoms",
         "first atom, three atoms": "atoms",
+        "definition marker after a source newline": "atoms",
+        "mid-line colon binds to its neighbours": "atoms",
         # This one fails differently, and the difference is the point:
         # predecessor-only binding has no left gap to drop for atom 0, so `---`
         # keeps a breakable gap after it, the paragraph stops being a single

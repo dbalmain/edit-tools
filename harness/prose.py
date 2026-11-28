@@ -181,7 +181,8 @@ GAPS = (" ", "\n")
 # from becoming a list item or thematic break, and coalescing its following gap
 # would wrongly prevent a wrap after the first emphasized word. Only three
 # clauses can actually fire on an admitted atom: the leading `-`, the ordered
-# marker, and the colon-leading delimiter row. Exhaustively: over every
+# marker, and the colon-leading delimiter row (now also the bare definition
+# marker, below). Exhaustively: over every
 # two-character atom the whitelist admits (5,476 of them, 5,381 admitted),
 # rendered through micromark+GFM in six gap patterns at three positions,
 # **exactly three change meaning** -- `--`, `-:` and `:-`, all three refused
@@ -189,7 +190,23 @@ GAPS = (" ", "\n")
 # pattern misses, and 5,329 two-atom openers found no hit at all. Those three
 # searches are grok's, from the round-2 review; the fixture is what locks them
 # in, since none of them runs in `test.sh`.
-_ACQUIRES = re.compile(r"^(?:[-+>#=|~]|[0-9]+[.)]|```|~~~|:-+:?\Z)")
+#
+# A **bare `:`** is the second construct of that shape, and the general shape
+# above is what found it. It is not GFM but the definition-list extension
+# (markdown-it-deflist, PHP Markdown Extra, Pandoc, StackEdit): a line that
+# starts with `:` and a space, after up to three spaces, makes the line above
+# it a term. `Term\n: definition` is a CommonMark paragraph, so before this
+# clause reflow joined it into `Term : definition`, which no longer parses as
+# a definition, and could equally break `a : b` before the colon and make one.
+# The clause is the whole atom `:` and nothing longer, because the marker needs
+# whitespace after it: `:beta` and `10:30` are not markers and still wrap
+# freely. Bilateral protection then keeps both of a marker's gaps, so the
+# source line break before a definition survives and a mid-line ` : ` binds to
+# its neighbours, costing that paragraph two wrap opportunities and nothing
+# else. `~`, the extension's other marker, is already refused by the byte
+# whitelist. The two-character sweep above could not have seen this one: it
+# rendered through micromark+GFM, which has no definition lists.
+_ACQUIRES = re.compile(r"^(?:[-+>#=|~]|[0-9]+[.)]|```|~~~|:(?:-+:?)?\Z)")
 
 # The inline constructs A2.1 admits, each **protected whole**: the construct's
 # whole source range becomes part of one atom, so no gap inside it is ever

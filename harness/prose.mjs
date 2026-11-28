@@ -47,11 +47,13 @@ const GAPS = new Set([" ", "\n"]);
 
 // `prose.py`'s `_ACQUIRES`, character for character. The `:-+:?$` alternative
 // is a GFM one-column table delimiter row, which needs no pipe; `prose.py`
-// carries the counterexample that put it there. `$` rather than Python's `\Z`
-// because this regex is not multiline, where the two are the same.
+// carries the counterexample that put it there. A bare `:` is a
+// definition-list marker (markdown-it-deflist), and `prose.py` carries that
+// argument too. `$` rather than Python's `\Z` because this regex is not
+// multiline, where the two are the same.
 // `[0-9]` not `\d`: Python's `\d` matches Unicode Nd, JS's does not, and
 // the pinned grammar agrees with CommonMark that `١.` is not a list marker.
-const ACQUIRES = /^(?:[-+>#=|~]|[0-9]+[.)]|```|~~~|:-+:?$)/;
+const ACQUIRES = /^(?:[-+>#=|~]|[0-9]+[.)]|```|~~~|:(?:-+:?)?$)/;
 
 // `prose.py`'s `CONSTRUCTS`: the three inline constructs A2.1 admits, each
 // protected whole. `prose.py` carries the argument for why `<` and `[` are
