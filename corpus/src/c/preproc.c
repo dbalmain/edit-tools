@@ -30,4 +30,8 @@ int plain(void);
 
 #undef VERSION
 
+int wider(int left, int right) {
+    return MAX(left, right);
+}
+
 #error "version header consumed"
