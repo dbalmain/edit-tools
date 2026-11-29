@@ -72,6 +72,7 @@ LINE_COMMENT = {
     "dart": "//",
     "fsharp": "//",
     "go": "//",
+    "hcl": "#",
     "haskell": "--",
     "html": None,         # <!-- --> only
     "java": "//",
