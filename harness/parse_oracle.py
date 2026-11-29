@@ -812,6 +812,9 @@ def main() -> int:
 
     known = mf.bootstrap()
     manifests = mf.selected(known, args.language)
+    # Before any native parser exists: scanners classify the lookahead with
+    # libc's locale-dependent isw*, and the frozen trees are oracle output.
+    gen_trees.pin_ctype()
     parsers = mf.parsers(known)
 
     if args.known:
