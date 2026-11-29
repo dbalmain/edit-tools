@@ -13,7 +13,7 @@ and the browser path that parses the same source produce the same tree at all.
 Nothing else in `test.sh` covers that surface.
 
 `--allow-missing` skips when a generated web blob is absent and reports success.
-The blobs are gitignored -- `web/gen.py` transcodes them and they are 22.9 MB
+The blobs are gitignored -- `web/gen.py` transcodes them and they are over 40 MB
 raw -- so a fresh checkout has none and needs either that command or this flag.
 Without it, a missing prerequisite is a failure. That default is the whole point:
 the skip used to be unconditional, so the one gate over this surface reported

@@ -11,7 +11,7 @@ The goal set on 2026-09-06 was the route-C3 parse layer parsing all sixteen
 tree-sitter languages in the corpus (aven is out of scope -- it has no
 tree-sitter grammar). Each language's number was measured one at a time as its
 scanner landed, from a shell line reconstructed each time. This is that line,
-once, for all sixteen, so "all sixteen parse byte-identically" is a command
+once, for every language, so "they all parse byte-identically" is a command
 rather than a claim in a commit message.
 
 Two checks per language, both against committed artifacts:

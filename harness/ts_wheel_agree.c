@@ -610,8 +610,9 @@ static int one_tape(const TSLanguage *a, const TSLanguage *b, const uint8_t *tex
     return fail(err, n, "keyword_lex_fn is null on one side");
   }
   if (a->keyword_lex_fn != NULL) {
-    if (tape_agrees(a->keyword_lex_fn, b->keyword_lex_fn, max_state, text, length, label,
-                    "keyword", err, n)) {
+    // tree-sitter enters keyword_lex_fn only at state 0 (ts_parser__call_keyword_lex_fn).
+    if (tape_agrees(a->keyword_lex_fn, b->keyword_lex_fn, 0, text, length, label, "keyword",
+                    err, n)) {
       return 1;
     }
   }

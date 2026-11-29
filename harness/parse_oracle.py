@@ -128,9 +128,9 @@ class Divergence(Exception):
 # found, shrunk by delta debugging from a seeded sweep. `--known` replays them.
 #
 # Recorded as literal bytes rather than as a seed, on purpose. A seed
-# reproduces only while the grammar pin *and* the tree-sitter runtime hold, and
-# the runtime is pinned nowhere in this repo -- `gen_trees.py` declares a bare
-# `tree-sitter`, so `uv` resolves whatever is current. These bytes outlive both.
+# reproduces only while the grammar pin *and* the tree-sitter runtime hold. The
+# runtime is pinned now (`manifest.TREE_SITTER` and every script header), but a
+# pin moves when someone bumps it, and these bytes outlive both.
 #
 # Measured 2026-08-30, tree-sitter 0.26.0, grammars at the manifest pins:
 # 145 divergences in 60,480 states over 12 seeds and 16 languages, and **8

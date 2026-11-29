@@ -105,10 +105,6 @@ class WheelFetchTests(unittest.TestCase):
         self.assertIsNone(tg.scanner_stubs("int tree_sitter_php_only(void) { return 0; }\n"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "wheel_agree" / "src"
 
 
@@ -160,3 +156,28 @@ class AgreementTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(tg.GrammarError, r"keyword token \d+ state 0"):
             tg.agree_parser(parser, self.wheel, [])
+
+
+    def test_a_different_reserved_set_zero_is_refused(self):
+        # Set 0 is the default set, used by every state without its own; the
+        # fixture leaves it empty, so a tag that fills it differs only there.
+        parser = self.tag(
+            "static const TSSymbol ts_reserved_words[2][MAX_RESERVED_WORD_SET_SIZE] = {\n",
+            "static const TSSymbol ts_reserved_words[2][MAX_RESERVED_WORD_SET_SIZE] = {\n"
+            "  [0] = {\n    anon_sym_let,\n  },\n",
+        )
+        with self.assertRaisesRegex(tg.GrammarError, r"reserved_words\[0\]: "):
+            tg.agree_parser(parser, self.wheel, [])
+
+    def test_a_zero_length_small_state_is_refused_even_when_both_sides_agree(self):
+        # The same malformed table on both sides: equality alone would pass it.
+        parser = self.tag("[SMALL_STATE(3)] = 22,", "[SMALL_STATE(3)] = 0,")
+        wheel_dir = self.tmp / "bad-wheel"
+        wheel_dir.mkdir()
+        lib = tg._compile_language(parser, wheel_dir)
+        lib.tree_sitter_agree.restype = ctypes.c_void_p
+        with self.assertRaisesRegex(tg.GrammarError, r"small parse state is empty"):
+            tg.agree_parser(parser, lib.tree_sitter_agree(), [])
+
+if __name__ == "__main__":
+    unittest.main()

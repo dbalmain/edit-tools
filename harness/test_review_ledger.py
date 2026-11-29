@@ -117,9 +117,6 @@ class RetireTests(unittest.TestCase):
                 "formatter", "toml", "toml/never.toml@80", root=self.root
             )
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class PackageBugIsNotCoverageTests(unittest.TestCase):
     """A recorded `package-bug` must not count toward the merge bar.
@@ -169,3 +166,7 @@ class PackageBugIsNotCoverageTests(unittest.TestCase):
         # recorded reason no longer describes the diff.
         state = review_ledger.state("moved", self.review("package-bug"))
         self.assertEqual(state, "stale")
+
+
+if __name__ == "__main__":
+    unittest.main()

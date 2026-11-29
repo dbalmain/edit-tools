@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import injection
 import manifest
@@ -562,8 +563,18 @@ class HighlightOnlyManifestTests(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
+class LineCommentTests(unittest.TestCase):
+    """web/gen.py indexes LINE_COMMENT by manifest name, so a language without
+    an entry stops the page build; ./test.sh never runs gen.py, so check here."""
+
+    def test_every_manifest_has_a_line_comment(self):
+        import importlib.util
+
+        path = Path(__file__).resolve().parent.parent / "web" / "gen.py"
+        spec = importlib.util.spec_from_file_location("web_gen", path)
+        gen = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gen)
+        self.assertEqual(sorted(set(manifest.load_all()) - set(gen.LINE_COMMENT)), [])
 
 
 class DuplicateInjectionNodeTests(unittest.TestCase):
@@ -646,12 +657,38 @@ class RuntimePinTests(unittest.TestCase):
                         unpinned.append(f"{path.relative_to(repo)}: {runtime}")
         self.assertEqual(unpinned, [])
 
+    def _bootstrap_under(self, version, bootstrapped):
+        """Run bootstrap() with every grammar present (no manifests), the
+        installed runtime reporting `version`, and uv stubbed out. Returns
+        (result or exception, the uv command or None)."""
+        ran = []
+        env = {k: v for k, v in manifest.os.environ.items() if k != manifest._BOOTSTRAPPED}
+        if bootstrapped:
+            env[manifest._BOOTSTRAPPED] = "1"
+        with mock.patch.object(manifest.importlib.metadata, "version", lambda name: version), \
+                mock.patch.dict(manifest.os.environ, env, clear=True), \
+                mock.patch.object(manifest.subprocess, "run",
+                                  lambda cmd, env: ran.append(cmd) or SimpleNamespace(returncode=0)):
+            try:
+                return manifest.bootstrap({}), (ran[0] if ran else None)
+            except (SystemExit, manifest.ManifestError) as exc:
+                return exc, (ran[0] if ran else None)
+
+    def test_the_pinned_runtime_needs_no_re_exec(self):
+        self.assertEqual(self._bootstrap_under("0.26.0", bootstrapped=False), ({}, None))
+
     def test_a_wrong_runtime_forces_the_re_exec(self):
-        real = manifest.importlib.metadata.version
-        try:
-            manifest.importlib.metadata.version = lambda name: "0.27.0"
-            self.assertEqual(manifest._wrong_runtime(), "0.27.0")
-            manifest.importlib.metadata.version = lambda name: "0.26.0"
-            self.assertIsNone(manifest._wrong_runtime())
-        finally:
-            manifest.importlib.metadata.version = real
+        result, cmd = self._bootstrap_under("0.27.0", bootstrapped=False)
+        self.assertIsInstance(result, SystemExit)
+        self.assertEqual(cmd[:3], ["uv", "run", "--quiet"])
+        self.assertIn(manifest.TREE_SITTER, cmd)
+
+    def test_a_wrong_runtime_after_the_re_exec_is_refused(self):
+        result, cmd = self._bootstrap_under("0.27.0", bootstrapped=True)
+        self.assertIsInstance(result, manifest.ManifestError)
+        self.assertIn("tree-sitter 0.27.0 still installed", str(result))
+        self.assertIsNone(cmd)
+
+
+if __name__ == "__main__":
+    unittest.main()
