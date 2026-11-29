@@ -239,7 +239,7 @@ class ScannerPortTest(unittest.TestCase):
     # ruby 1905, python 2199, javascript 2525, kotlin 2548, haskell 2721,
     # typescript 2858, markdown 6515, markdown_inline 20629, powershell 398,
     # csharp 1069, php 305, cpp 62, lua 2518,
-    # dart 4439.
+    # dart 4439, hcl 2903.
     # Every external scanner but sql's is ported, so these are regression
     # checks rather than a ratchet -- and they only work if they are raised
     # when one is added. Set against the totals `ts_scanner_replay.mjs --all` reports, so
@@ -249,9 +249,9 @@ class ScannerPortTest(unittest.TestCase):
     # 22617 would not have noticed losing all of it; markdown's own count
     # more than doubled at the same time, when `trace_scanner.c` stopped
     # truncating its log at 65,535 bytes.
-    MIN_SCANNER_CALLS = 55710
-    MIN_SCANNER_STATES = 8567
-    MIN_PORTED_LANGUAGES = 20
+    MIN_SCANNER_CALLS = 58613
+    MIN_SCANNER_STATES = 10272
+    MIN_PORTED_LANGUAGES = 21
 
     def _run(self, script: str, *args: str) -> str:
         result = subprocess.run(
