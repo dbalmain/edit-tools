@@ -138,6 +138,11 @@ function replay(language) {
       if (!line) continue;
       const t = JSON.parse(line);
       if (t.op === 'deserialize') {
+        // An empty upstream state resets the VM, as VM deserialize always
+        // does. Upstream scanners that keep their payload on an empty buffer
+        // (Lua, Swift below four bytes, Bash's heredocs) differ from this
+        // after a nonzero state, and the replay cannot see it; their
+        // program headers say so.
         if (!stateful || t.bytes === '') {
           vm.deserialize(unhex(t.bytes));
           continue;

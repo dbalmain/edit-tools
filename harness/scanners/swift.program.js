@@ -30,6 +30,12 @@
 // keeps a directive alive when its terminator meets lookahead 0, so `#if` as
 // the last bytes of a file reads DIRECTIVES[d] past its terminator. The port
 // ends a directive at its terminator. No corpus file ends that way.
+//
+// Upstream deserialize keeps the payload when the buffer is shorter than four
+// bytes, so an empty state restored after a nonzero hash count keeps that
+// count; the VM resets on every deserialize. The replay resets on an empty
+// upstream state as well, so it cannot see this, and no committed trace
+// restores an empty state after a nonzero one.
 'use strict';
 const fs = require('fs');
 const path = require('path');

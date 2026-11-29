@@ -7,6 +7,12 @@
 // so the line-comment branch of scan_comment_content is unreachable from a
 // real parse; it is ported anyway, so a deserialized state that carries one
 // still scans the way upstream would.
+//
+// Upstream deserialize returns at once on an empty buffer, keeping whatever
+// the payload last held; the VM resets on every deserialize, so an empty
+// state restored after a nonzero one is level 0 here and the old level there.
+// The replay cannot see this (it resets on an empty upstream state too), and
+// no committed trace restores an empty state after a nonzero one.
 'use strict';
 const ctype = require('../ctype/wctype.utf8.json').classes;
 const { Asm } = require('../../spike/scanner-vm/asm.js');
