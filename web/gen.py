@@ -72,8 +72,8 @@ LINE_COMMENT = {
     "dart": "//",
     "fsharp": "//",
     "go": "//",
-    "hcl": "#",
     "haskell": "--",
+    "hcl": "#",
     "html": None,         # <!-- --> only
     "java": "//",
     "javascript": "//",
@@ -88,6 +88,7 @@ LINE_COMMENT = {
     "rust": "//",
     "scheme": ";",
     "sql": "--",
+    "swift": "//",
     "toml": "#",
     "typescript": "//",
     "xml": None,          # <!-- --> only
