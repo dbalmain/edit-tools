@@ -65,6 +65,7 @@ VICI = Path.home() / "w" / "vici" / "js" / "src"
 # gen.py stops on a missing one, so a new language cannot ship without
 # continuation by oversight (five did on 2026-11-28).
 LINE_COMMENT = {
+    "bash": "#",
     "c": "//",
     "cpp": "//",
     "csharp": "//",
