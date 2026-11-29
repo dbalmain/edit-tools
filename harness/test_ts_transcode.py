@@ -235,9 +235,9 @@ class ScannerPortTest(unittest.TestCase):
     replay could stop performing while still walking every call.
     """
 
-    # toml 230 scan calls, css 450, xml 803, html 1102, rust 943, yaml 1480,
-    # ruby 1883, python 2199, javascript 2525, kotlin 2548, haskell 2685,
-    # typescript 2827, markdown 6452, markdown_inline 20629, powershell 398,
+    # toml 230 scan calls, css 461, xml 803, html 1102, rust 943, yaml 1480,
+    # ruby 1905, python 2199, javascript 2525, kotlin 2548, haskell 2721,
+    # typescript 2858, markdown 6515, markdown_inline 20629, powershell 398,
     # csharp 1069, php 305, cpp 62, lua 2518,
     # dart 4439.
     # Every external scanner but sql's is ported, so these are regression
@@ -249,8 +249,8 @@ class ScannerPortTest(unittest.TestCase):
     # 22617 would not have noticed losing all of it; markdown's own count
     # more than doubled at the same time, when `trace_scanner.c` stopped
     # truncating its log at 65,535 bytes.
-    MIN_SCANNER_CALLS = 55547
-    MIN_SCANNER_STATES = 8508
+    MIN_SCANNER_CALLS = 55710
+    MIN_SCANNER_STATES = 8567
     MIN_PORTED_LANGUAGES = 20
 
     def _run(self, script: str, *args: str) -> str:

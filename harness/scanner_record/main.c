@@ -7,6 +7,7 @@
  * built wrong, rather than emitting a plausible trace of a parse that did not
  * happen.
  */
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "tree_sitter/api.h"
@@ -31,6 +32,16 @@ static void print_sexp(TSNode n, FILE *o) {
 
 int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "usage: %s <src> <trace-out>\n", argv[0]); return 2; }
+    /* Classify as gen_trees.py does (its pin_ctype), and as the ports'
+     * ctype tables do: under the C locale iswalnum('\u00c9') is false, so the
+     * oracle would record a scanner the corpus trees never ran. */
+    static const char *const utf8[] = {"C.UTF-8", "en_US.UTF-8", "en_AU.UTF-8"};
+    size_t pinned = 0;
+    while (pinned < sizeof utf8 / sizeof utf8[0] && !setlocale(LC_CTYPE, utf8[pinned])) pinned++;
+    if (pinned == sizeof utf8 / sizeof utf8[0]) {
+        fprintf(stderr, "no UTF-8 locale (tried C.UTF-8, en_US.UTF-8, en_AU.UTF-8)\n");
+        return 2;
+    }
     FILE *f = fopen(argv[1], "rb");
     if (!f) { perror("open"); return 2; }
     fseek(f, 0, SEEK_END);
