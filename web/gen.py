@@ -80,9 +80,10 @@ LINE_COMMENT = {
     "javascript": "//",
     "json": None,         # no comments
     "kotlin": "//",
-    "make": "#",
     "lua": "--",
+    "make": "#",
     "markdown": None,
+    "objc": "//",
     "php": "//",          # also #
     "powershell": "#",
     "python": "#",
