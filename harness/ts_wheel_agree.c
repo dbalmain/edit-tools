@@ -112,6 +112,7 @@ static int note_actions(const TSLanguage *lang, unsigned char *seen) {
       if (next < start) return 1;
       available = next - start;
     }
+    // Unreachable today: small_words has already refused an empty state.
     if (available < 1) return 1;
     const uint16_t *data = lang->small_parse_table + start;
     uint32_t groups = data[0];

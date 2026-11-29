@@ -8,6 +8,7 @@ which header layout, which wheel, which repository, which binding symbol.
 """
 
 import ctypes
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -123,15 +124,20 @@ class AgreementTests(unittest.TestCase):
         fn.restype = ctypes.c_void_p
         self.wheel = fn()
 
-    def tag(self, old: str = "", new: str = "") -> Path:
+    def tag(self, old: str = "", new: str = "", clear_reserved: bool = False) -> Path:
         src = self.tmp / "tag"
-        (src / "tree_sitter").mkdir(parents=True)
+        (src / "tree_sitter").mkdir(parents=True, exist_ok=True)
         header = FIXTURE / "tree_sitter" / "parser.h"
         (src / "tree_sitter" / "parser.h").write_bytes(header.read_bytes())
         text = (FIXTURE / "parser.c").read_text(encoding="utf-8")
         if old:
             self.assertEqual(text.count(old), 1, old)
             text = text.replace(old, new)
+        if clear_reserved:
+            text, count = re.subn(
+                r"\.reserved_word_set_id = [1-9]\d*", ".reserved_word_set_id = 0", text
+            )
+            self.assertGreater(count, 0)
         parser = src / "parser.c"
         parser.write_text(text, encoding="utf-8")
         return parser
@@ -161,16 +167,26 @@ class AgreementTests(unittest.TestCase):
     def test_a_different_reserved_set_zero_is_refused(self):
         # Set 0 is the default set, used by every state without its own; the
         # fixture leaves it empty, so a tag that fills it differs only there.
+        # Both sides point every state at set 0, so no state names a higher
+        # set: a checker that compares the sets only when one does skips this.
+        wheel_dir = self.tmp / "set-zero-wheel"
+        wheel_dir.mkdir()
+        lib = tg._compile_language(self.tag(clear_reserved=True), wheel_dir)
+        lib.tree_sitter_agree.restype = ctypes.c_void_p
+        wheel = lib.tree_sitter_agree()
         parser = self.tag(
             "static const TSSymbol ts_reserved_words[2][MAX_RESERVED_WORD_SET_SIZE] = {\n",
             "static const TSSymbol ts_reserved_words[2][MAX_RESERVED_WORD_SET_SIZE] = {\n"
             "  [0] = {\n    anon_sym_let,\n  },\n",
+            clear_reserved=True,
         )
         with self.assertRaisesRegex(tg.GrammarError, r"reserved_words\[0\]: "):
-            tg.agree_parser(parser, self.wheel, [])
+            tg.agree_parser(parser, wheel, [])
 
     def test_a_zero_length_small_state_is_refused_even_when_both_sides_agree(self):
         # The same malformed table on both sides: equality alone would pass it.
+        # small_words refuses it while comparing the small tables, before
+        # note_actions ever walks them.
         parser = self.tag("[SMALL_STATE(3)] = 22,", "[SMALL_STATE(3)] = 0,")
         wheel_dir = self.tmp / "bad-wheel"
         wheel_dir.mkdir()
