@@ -3,7 +3,9 @@
 //
 // State is one uint32, ongoing_raw_str_hash_count: a persistent register.
 // Upstream serializes it as four big-endian bytes and the VM as SLEB128; the
-// replay requires a bijection between the two, not equal bytes.
+// replay requires a bijection between the two, not equal bytes. Upstream's
+// deserialize sign-extends each byte, so a count of 128 or more restores
+// changed (see `entry`); scanner_hashes_127/128.swift pin the boundary.
 //
 // Upstream's tables become VM maps keyed by index: OPERATORS[op][i] is map
 // M_OPS at op * 16 + i, RESERVED_OPS[op][i] is M_RES at op * 4 + i, and
@@ -224,7 +226,19 @@ function build() {
   const a = new Asm();
 
   // bool token_is_immediate = !should_treat_as_wspace(lexer->lookahead);
-  a.label('entry').const_(R_IMM, 0);
+  // tree-sitter deserializes before every scan, and upstream's deserialize
+  // rebuilds the count from `(uint32_t) buffer[i]` with buffer a char*: each
+  // byte sign-extends before the shifts and ORs. A count whose byte 3, 2 or 1
+  // has its top bit set (128 is the first) comes back with every bit above
+  // that byte set, so the count serialized as 00 00 00 80 restores as
+  // 0xffffff80. The port applies the same OR to the restored register.
+  a.label('entry').mov(R_C, R_HASH);
+  for (const o of [0, 8, 16]) {
+    a.mov(R_HC, R_C).alui('shl', R_HC, 24 - o).alui('sar', R_HC, 24);
+    if (o) a.alui('shl', R_HC, o);
+    a.alu('or', R_HASH, R_HC);
+  }
+  a.const_(R_IMM, 0);
   a.ifClass(C_SPACE, 'scan_ws').ifChar(CH(';'), 'scan_ws');
   a.const_(R_IMM, 1);
 
@@ -337,8 +351,10 @@ function build() {
   // }
   // return false;
   a.label('raw_run_done').const_(R_I, 0);
+  // current_hash_count < hash_count is unsigned: flip both sign bits.
   a.label('raw_close').ifNChar(CH('#'), 'raw_close_done');
-  a.ifCmp('ge', R_I, R_HC, 'raw_close_done');
+  a.mov(R_C, R_I).alui('xor', R_C, -0x80000000).mov(R_ENC, R_HC).alui('xor', R_ENC, -0x80000000);
+  a.ifCmp('ge', R_C, R_ENC, 'raw_close_done');
   a.alui('add', R_I, 1).advance().jmp('raw_close');
   a.label('raw_close_done').ifCmp('ne', R_I, R_HC, 'raw_body');
   a.ifCmpI('ne', R_LAST, CH('\\'), 'raw_end');

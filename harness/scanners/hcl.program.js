@@ -7,22 +7,37 @@
 //   stack 0  one packed header per open context, oldest at the bottom:
 //              bits 0-1   ContextType
 //              bits 2-31  heredoc_identifier.len
-//   stack 1  those identifiers' bytes, oldest context first, so the top of
-//            the stack is the end of the newest identifier
+//   stack 1  those identifiers' bytes as 7-bit codes, oldest context
+//            first, packed four to an entry from the low bits up, so the
+//            stack's last code is the end of the newest identifier
 //
 // The identifier is a `char` string filled by `STRING_PUSH(identifier,
 // lexer->lookahead)`, so each code point is truncated to its low 8 bits and,
 // `char` being signed on every host the oracle runs on, sign-extended. The
 // close compares `lexer->lookahead == expected_identifier.data[i]`, an int32
 // against that signed char, so a byte >= 0x80 can never match. The port
-// stores the same sign-extended value and compares the same way.
+// keeps an ASCII byte as its own code and every other byte as 0, which no
+// identifier character is and which reads back as -1, so it never matches
+// either. Two states that differ only in which byte >= 0x80 an identifier
+// holds behave identically, and share one port state.
+//
+// Why 7-bit codes, four to an entry: the VM's stacks hold 256 entries and
+// its serialized state 1024 bytes, each entry written as SLEB128. Four codes
+// make a 28-bit value, stored sign-extended from bit 27, which SLEB writes
+// in at most 4 bytes. A context costs upstream 8 bytes and the port at most
+// 2 (its header), so every state upstream keeps fits both VM limits.
 //
 // Bounds. Upstream's serialize returns 0, which deserializes to an empty
-// stack, once the stack passes CHAR_MAX (127) contexts, an identifier passes
-// 127 bytes, or the buffer would pass 1024 bytes. The VM instead drops from
-// the top of its deepest stack, and its stacks hold 256 entries. None of the
-// three is reachable from the corpus; the deepest recorded state holds
-// two contexts, a heredoc opened inside a quoted template.
+// stack, when there are more than CHAR_MAX (127) contexts, an identifier is
+// longer than 127 bytes, or the state would reach 1024 bytes: 4, plus 8 and
+// the identifier per context. The port makes the same test before every
+// accept (`accept`) and clears both stacks when it holds, setting R_GONE so
+// that this empty state stays distinct from an ordinary one: upstream
+// serializes the two differently ("" and a zero count). Any state upstream
+// keeps holds under 1024 identifier bytes. While opening a heredoc the port stops storing bytes once the
+// identifier passes 127 bytes or the stack is full; either way the accept
+// that follows discards the state, as upstream's serialize would.
+// scanner_bounds.hcl pins each edge.
 //
 // `skip_comment` is never called upstream, so it is not transcribed.
 'use strict';
@@ -58,7 +73,7 @@ const C_XDIGIT = 3;                       // iswxdigit
 const S_CTX = 0;                          // persistent: packed headers
 const S_CHARS = 1;                        // persistent: identifier bytes, flat
 
-// Registers. All transient.
+// Registers. R_GONE persists; the rest are transient.
 const R_NL = 0;                           // has_leading_whitespace_with_newline
 const R_TOP = 1;                          // top context's type, -1 when empty
 const R_T = 2;                            // scratch
@@ -66,6 +81,12 @@ const R_LEN = 3;                          // identifier length
 const R_I = 4;                            // loop index
 const R_LA = 5;                           // lookahead
 const R_C = 6;                            // an identifier byte
+const R_SUM = 7;                          // identifier bytes in the stack
+const R_P = 8;                            // a byte position in stack 1
+const R_N = 9;                            // context count; scratch
+const R_MAX = 10;                         // longest identifier
+const R_SYM = 11;                         // the symbol `accept` emits
+const R_GONE = 12;                        // the state was discarded
 
 const CH = (c) => c.codePointAt(0);
 const one = (c) => [CH(c), CH(c)];
@@ -116,7 +137,7 @@ function build() {
 
   // in_context_type reads VEC_BACK; R_TOP caches its type for the whole scan,
   // refreshed after every push and pop. -1 matches no ContextType.
-  a.label('entry');
+  a.label('entry').const_(R_GONE, 0);
   a.call('load_top');
 
   // bool has_leading_whitespace_with_newline = false;
@@ -139,7 +160,7 @@ function build() {
   a.ifCmpI('eq', R_TOP, QUOTED_TEMPLATE, 'q_end');
   a.ifNChar(CH('"'), 'q_end');
   a.const_(R_T, QUOTED_TEMPLATE).push(S_CTX, R_T);
-  a.advance().emit(QUOTED_TEMPLATE_START);
+  a.advance().const_(R_SYM, QUOTED_TEMPLATE_START).jmp('accept');
 
   // if (valid_symbols[QUOTED_TEMPLATE_END] && in_quoted_context(scanner) &&
   //     lexer->lookahead == '"') {
@@ -150,7 +171,7 @@ function build() {
   a.ifCmpI('ne', R_TOP, QUOTED_TEMPLATE, 'i_start');
   a.ifNChar(CH('"'), 'i_start');
   a.call('pop_ctx');
-  a.advance().emit(QUOTED_TEMPLATE_END);
+  a.advance().const_(R_SYM, QUOTED_TEMPLATE_END).jmp('accept');
 
   // if (valid_symbols[TEMPLATE_INTERPOLATION_START] && valid_symbols[TEMPLATE_LITERAL_CHUNK] &&
   //     !in_interpolation_context(scanner) && lexer->lookahead == '$') {
@@ -171,7 +192,7 @@ function build() {
   a.ifNChar(CH('$'), 'i_end');
   a.advance().ifNChar(CH('{'), 'i_dollar');
   a.const_(R_T, TEMPLATE_INTERPOLATION).push(S_CTX, R_T);
-  a.advance().emit(TEMPLATE_INTERPOLATION_START);
+  a.advance().const_(R_SYM, TEMPLATE_INTERPOLATION_START).jmp('accept');
   a.label('i_dollar').ifNChar(CH('$'), 'chunk_here');
   a.advance().ifNChar(CH('{'), 'chunk_here');
   a.jmp('chunk_advance');
@@ -185,7 +206,7 @@ function build() {
   a.ifCmpI('ne', R_TOP, TEMPLATE_INTERPOLATION, 'd_start');
   a.ifNChar(CH('}'), 'd_start');
   a.call('pop_ctx');
-  a.advance().emit(TEMPLATE_INTERPOLATION_END);
+  a.advance().const_(R_SYM, TEMPLATE_INTERPOLATION_END).jmp('accept');
 
   // The directive arms are the interpolation arms with '%' for '$'.
   a.label('d_start').ifNValid(TEMPLATE_DIRECTIVE_START, 'd_end');
@@ -194,7 +215,7 @@ function build() {
   a.ifNChar(CH('%'), 'd_end');
   a.advance().ifNChar(CH('{'), 'd_percent');
   a.const_(R_T, TEMPLATE_DIRECTIVE).push(S_CTX, R_T);
-  a.advance().emit(TEMPLATE_DIRECTIVE_START);
+  a.advance().const_(R_SYM, TEMPLATE_DIRECTIVE_START).jmp('accept');
   a.label('d_percent').ifNChar(CH('%'), 'chunk_here');
   a.advance().ifNChar(CH('{'), 'chunk_here');
   a.jmp('chunk_advance');
@@ -203,7 +224,7 @@ function build() {
   a.ifCmpI('ne', R_TOP, TEMPLATE_DIRECTIVE, 'h_open');
   a.ifNChar(CH('}'), 'h_open');
   a.call('pop_ctx');
-  a.advance().emit(TEMPLATE_DIRECTIVE_END);
+  a.advance().const_(R_SYM, TEMPLATE_DIRECTIVE_END).jmp('accept');
 
   // if (valid_symbols[HEREDOC_IDENTIFIER] && !in_heredoc_context(scanner)) {
   //   String identifier = string_new();
@@ -216,15 +237,16 @@ function build() {
   // }
   a.label('h_open').ifNValid(HEREDOC_IDENTIFIER, 'chunk_quoted');
   a.ifCmpI('eq', R_TOP, HEREDOC_TEMPLATE, 'h_close');
-  a.const_(R_LEN, 0);
+  a.const_(R_LEN, 0).call('sum_len');
   a.label('h_open_loop').ifNClass(C_IDENT, 'h_open_done');
-  a.lookahead(R_C);
-  a.alui('and', R_C, 0xff).alui('shl', R_C, 24).alui('sar', R_C, 24);
-  a.push(S_CHARS, R_C).alui('add', R_LEN, 1);
+  a.ifCmpI('ge', R_LEN, 128, 'h_open_count');
+  a.ifCmpI('ge', R_SUM, 1024, 'h_open_count');
+  a.lookahead(R_C).call('push_byte');
+  a.label('h_open_count').alui('add', R_LEN, 1);
   a.advance().jmp('h_open_loop');
   a.label('h_open_done').mov(R_T, R_LEN).alui('shl', R_T, 2).alui('or', R_T, HEREDOC_TEMPLATE);
   a.push(S_CTX, R_T);
-  a.emit(HEREDOC_IDENTIFIER);
+  a.const_(R_SYM, HEREDOC_IDENTIFIER).jmp('accept');
 
   // if (valid_symbols[HEREDOC_IDENTIFIER] && in_heredoc_context(scanner) &&
   //     has_leading_whitespace_with_newline) {
@@ -244,11 +266,10 @@ function build() {
   //   return accept_inplace(lexer, TEMPLATE_LITERAL_CHUNK);
   // }
   a.label('h_close').ifCmpI('eq', R_NL, 0, 'chunk_quoted');
-  a.peek(S_CTX, R_LEN, 0).alui('sar', R_LEN, 2);
-  a.len(S_CHARS, R_I).alu('sub', R_I, R_LEN);   // index of data[0]
-  a.len(S_CHARS, R_T);                           // one past data[len - 1]
-  a.label('h_close_loop').ifCmp('ge', R_I, R_T, 'h_close_matched');
-  a.getidx(S_CHARS, R_C, R_I).lookahead(R_LA);
+  a.call('sum_len').peek(S_CTX, R_LEN, 0).alui('sar', R_LEN, 2);
+  a.mov(R_I, R_SUM).alu('sub', R_I, R_LEN);     // position of data[0]
+  a.label('h_close_loop').ifCmp('ge', R_I, R_SUM, 'h_close_matched');
+  a.mov(R_P, R_I).call('get_byte').lookahead(R_LA);
   a.ifCmp('ne', R_LA, R_C, 'chunk_here');
   a.advance().alui('add', R_I, 1).jmp('h_close_loop');
   a.label('h_close_matched').markEnd();
@@ -256,9 +277,9 @@ function build() {
   a.advance().jmp('h_close_ws');
   a.label('h_close_ws_done').ifNChar(CH('\n'), 'h_close_not');
   a.call('pop_ctx');
-  a.emit(HEREDOC_IDENTIFIER);
+  a.const_(R_SYM, HEREDOC_IDENTIFIER).jmp('accept');
   a.label('h_close_not').advance().markEnd();
-  a.emit(TEMPLATE_LITERAL_CHUNK);
+  a.const_(R_SYM, TEMPLATE_LITERAL_CHUNK).jmp('accept');
 
   // if (valid_symbols[TEMPLATE_LITERAL_CHUNK] && in_quoted_context(scanner)) {
   //   switch (lexer->lookahead) {
@@ -300,7 +321,7 @@ function build() {
   a.label('chunk_template').ifCmpI('eq', R_TOP, QUOTED_TEMPLATE, 'chunk_advance');
   a.ifCmpI('ne', R_TOP, HEREDOC_TEMPLATE, 'fail');
   a.label('chunk_advance').advance();
-  a.label('chunk_here').emit(TEMPLATE_LITERAL_CHUNK);
+  a.label('chunk_here').const_(R_SYM, TEMPLATE_LITERAL_CHUNK).jmp('accept');
 
   a.label('fail').fail();
 
@@ -310,15 +331,57 @@ function build() {
   a.peek(S_CTX, R_TOP, 0).alui('and', R_TOP, 3);
   a.label('load_top_done').ret();
 
-  // VEC_POP: drop the header and its identifier's bytes.
-  a.label('pop_ctx').pop(S_CTX, R_LEN).alui('sar', R_LEN, 2);
-  a.label('pop_ctx_loop').ifCmpI('eq', R_LEN, 0, 'pop_ctx_done');
-  a.pop(S_CHARS, R_C).alui('sub', R_LEN, 1).jmp('pop_ctx_loop');
+  // VEC_POP: drop the header and its identifier's bytes, then clear the
+  // bytes above the new end in what is now the last entry.
+  a.label('pop_ctx').call('sum_len').pop(S_CTX, R_LEN).alui('sar', R_LEN, 2);
+  a.alu('sub', R_SUM, R_LEN);
+  a.mov(R_N, R_SUM).alui('add', R_N, 3).alui('sar', R_N, 2);   // entries kept
+  a.label('pop_ctx_loop').len(S_CHARS, R_T).ifCmp('le', R_T, R_N, 'pop_ctx_mask');
+  a.pop(S_CHARS, R_C).jmp('pop_ctx_loop');
+  a.label('pop_ctx_mask').mov(R_T, R_SUM).alui('and', R_T, 3).ifCmpI('eq', R_T, 0, 'pop_ctx_done');
+  a.mov(R_P, R_T).alui('shl', R_P, 3).alu('sub', R_P, R_T).mov(R_T, R_P);     // 7 * kept
+  a.const_(R_P, 1).alu('shl', R_P, R_T).alui('sub', R_P, 1);
+  a.pop(S_CHARS, R_C).alu('and', R_C, R_P).push(S_CHARS, R_C);
   a.label('pop_ctx_done').ret();
+
+  // R_SUM = identifier bytes held, R_N = contexts, R_MAX = longest identifier.
+  a.label('sum_len').const_(R_SUM, 0).const_(R_MAX, 0).len(S_CTX, R_N).const_(R_I, 0);
+  a.label('sum_len_loop').ifCmp('ge', R_I, R_N, 'sum_len_done');
+  a.getidx(S_CTX, R_T, R_I).alui('sar', R_T, 2).alu('add', R_SUM, R_T);
+  a.ifCmp('le', R_T, R_MAX, 'sum_len_next').mov(R_MAX, R_T);
+  a.label('sum_len_next').alui('add', R_I, 1).jmp('sum_len_loop');
+  a.label('sum_len_done').ret();
+
+  // Append the code for R_C's low byte at position R_SUM, then R_SUM++.
+  a.label('push_byte').alui('and', R_C, 0xff).ifCmpI('lt', R_C, 0x80, 'push_byte_code');
+  a.const_(R_C, 0);
+  a.label('push_byte_code').mov(R_T, R_SUM).alui('and', R_T, 3);
+  a.ifCmpI('ne', R_T, 0, 'push_byte_or');
+  a.push(S_CHARS, R_C).jmp('push_byte_done');
+  a.label('push_byte_or').mov(R_N, R_T).alui('shl', R_N, 3).alu('sub', R_N, R_T);   // 7 * slot
+  a.alu('shl', R_C, R_N);
+  a.pop(S_CHARS, R_T).alu('or', R_T, R_C).alui('shl', R_T, 4).alui('sar', R_T, 4);
+  a.push(S_CHARS, R_T);
+  a.label('push_byte_done').alui('add', R_SUM, 1).ret();
+
+  // R_C = the byte at position R_P as upstream compares it: the code, or -1.
+  a.label('get_byte').mov(R_T, R_P).alui('sar', R_T, 2).getidx(S_CHARS, R_C, R_T);
+  a.mov(R_T, R_P).alui('and', R_T, 3).mov(R_N, R_T).alui('shl', R_N, 3).alu('sub', R_N, R_T);
+  a.alu('sar', R_C, R_N).alui('and', R_C, 0x7f);
+  a.ifCmpI('ne', R_C, 0, 'get_byte_done').const_(R_C, -1);
+  a.label('get_byte_done').ret();
+
+  // accept_inplace, after upstream's serialize bounds (see the header).
+  a.label('accept').call('sum_len');
+  a.ifCmpI('gt', R_N, 127, 'accept_gone').ifCmpI('gt', R_MAX, 127, 'accept_gone');
+  a.mov(R_T, R_N).alui('shl', R_T, 3).alu('add', R_T, R_SUM).alui('add', R_T, 4);
+  a.ifCmpI('lt', R_T, 1024, 'accept_emit');
+  a.label('accept_gone').clear(S_CTX).clear(S_CHARS).const_(R_GONE, 1);
+  a.label('accept_emit').emitR(R_SYM);
 
   return {
     entry: 0,
-    regPersist: 0,
+    regPersist: 1 << R_GONE,
     stacks: [{ persist: true }, { persist: true }],
     stackInit: [],
     classes: [
