@@ -6,7 +6,7 @@
     "n?.ToString() paints ToString property. The name's parent is member_binding_expression, and the invocation's function child is the conditional_access_expression above it. A row cannot see that grandparent field. xs.Where() paints Where function, because that member_access is itself the function child.",
     "A qualified_name paints every qualifier segment namespace and its last segment type, so System.Collections.Generic.List<int> is three namespaces then a type, and an attribute's last segment stays type. The last segment of a namespace declaration's name paints namespace. In expression position a dotted name is a member_access_expression, which cannot tell a namespace from a variable, so System.Linq.Enumerable.Count() paints variable, then properties, then function. global::System is the exception: the wrapped global token's parent field is alias, so it stays keyword.",
     "///, // and /* */ are one extra comment node. The tree does not separate a doc comment, so the package cannot. A format clause in $\"{n:0.##}\" stores only the colon; the specifier is the gap, painted string by the interpolation_format_clause background. nameof is an invocation, so it would paint function. const fields share field_declaration with mutable fields, so the name stays property; enum members are the nodes that paint constant.",
-    "#if and #elif paint a bare symbol in their condition constant. A compound condition (#if DEBUG && !TRACE) wraps its symbols in expressions, which the row cannot tell from code inside the directive's body, so they stay variable."
+    "#if and #elif paint a bare symbol in their condition constant, and a negated one (`!TRACE`): a directive's negation is a unary_expression, where code's is a prefix_unary_expression. A symbol under && or || (DEBUG in `#if DEBUG && !TRACE`) has the same row-visible shape as one in code inside the directive's body, so it stays variable."
   ],
   "scopes": [
     "comment",
@@ -330,6 +330,13 @@
       "scope": "function"
     },
     {
+      "ancestor": "qualified_name",
+      "parent": "generic_name",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
       "ancestor": "member_access_expression",
       "parent": "generic_name",
       "parent_field": "name",
@@ -557,6 +564,12 @@
     {
       "parent": "preproc_if",
       "field": "condition",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "unary_expression",
+      "field": "argument",
       "type": "identifier",
       "scope": "constant"
     },

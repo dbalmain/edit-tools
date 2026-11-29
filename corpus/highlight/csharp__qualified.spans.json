@@ -462,7 +462,7 @@
   {
     "start": 519,
     "end": 524,
-    "scope": "variable"
+    "scope": "constant"
   },
   {
     "start": 537,
