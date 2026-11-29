@@ -300,9 +300,19 @@
     "scope": "variable"
   },
   {
+    "start": 287,
+    "end": 288,
+    "scope": "operator"
+  },
+  {
     "start": 289,
     "end": 295,
     "scope": "variable"
+  },
+  {
+    "start": 296,
+    "end": 298,
+    "scope": "operator"
   },
   {
     "start": 299,
@@ -575,9 +585,19 @@
     "scope": "variable"
   },
   {
+    "start": 516,
+    "end": 517,
+    "scope": "operator"
+  },
+  {
     "start": 518,
     "end": 519,
     "scope": "variable"
+  },
+  {
+    "start": 520,
+    "end": 521,
+    "scope": "operator"
   },
   {
     "start": 522,

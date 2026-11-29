@@ -220,14 +220,29 @@
     "scope": "number"
   },
   {
+    "start": 156,
+    "end": 157,
+    "scope": "operator"
+  },
+  {
     "start": 158,
     "end": 165,
     "scope": "variable"
   },
   {
+    "start": 166,
+    "end": 167,
+    "scope": "operator"
+  },
+  {
     "start": 168,
     "end": 169,
     "scope": "variable"
+  },
+  {
+    "start": 170,
+    "end": 171,
+    "scope": "operator"
   },
   {
     "start": 172,
@@ -293,6 +308,11 @@
     "start": 205,
     "end": 209,
     "scope": "variable"
+  },
+  {
+    "start": 210,
+    "end": 211,
+    "scope": "operator"
   },
   {
     "start": 212,

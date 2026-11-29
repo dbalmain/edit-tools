@@ -1,12 +1,13 @@
 {
-  "format": "et-highlight/1",
+  "format": "et-highlight/2",
   "grammar": {
     "name": "tree-sitter-fsharp"
   },
   "notes": [
     "Every name reference is an identifier inside long_identifier or long_identifier_or_op, and application_expression gives its function no field, so a call target and an argument look the same to a leaf rule. Like upstream's own highlights query, which deliberately has no identifier fallback, this package leaves plain references and call targets variable and paints only what the tree marks: definitions, parameters, types, modules, record and union fields, and union cases.",
     "Type positions are found by ancestor (simple_type, atomic_type, generic_type, postfix_type, type_argument), so a measure annotation like 9.81<m / s ^ 2> paints m and s as types too. Attribute names come first, as decorators, because `[<Measure>]` wraps its name in a simple_type.",
-    "String bodies are not nodes (only the quotes and interpolation holes are), so the string kinds are backgrounds. The `{ }` holes and the code inside them keep their own paints."
+    "String bodies are not nodes (only the quotes and interpolation holes are), so the string kinds are backgrounds. The `{ }` holes and the code inside them keep their own paints.",
+    "In a parameter pattern, a name starting with an upper-case letter paints constant, as a union case (`Some` in `let f (Some x) = x`); the grammar gives the case and its binding the same shape, so this reads the first byte, and an upper-case parameter name paints constant too. An attribute's arguments paint as ordinary expressions."
   ],
   "scopes": [
     "comment",
@@ -165,40 +166,41 @@
     "[]"
   ],
   "leaf": {
-    "identifier": "variable",
-    "line_comment": "comment",
-    "xml_doc": "comment",
-    "block_comment_content": "comment",
-    "(*": "comment",
-    "*)": "comment",
     "\"": "string",
     "\"\"\"": "string",
+    "\"B": "string",
     "$\"": "string",
     "$\"\"\"": "string",
+    "(*": "comment",
+    "*)": "comment",
     "@\"": "string",
-    "\"B": "string",
-    "\\": "string",
-    "int": "number",
-    "float": "number",
-    "xint": "number",
     "L": "number",
     "LF": "number",
+    "\\": "string",
+    "access_modifier": "keyword",
+    "active_pattern_op_name": "function",
+    "block_comment_content": "comment",
+    "bool": "constant",
+    "char": "string",
+    "float": "number",
+    "identifier": "variable",
+    "infix_op": "operator",
+    "int": "number",
     "l": "number",
     "lf": "number",
+    "line_comment": "comment",
     "n": "number",
+    "null": "constant",
+    "op_identifier": "operator",
     "s": "number",
     "un": "number",
+    "unit": "constant",
     "us": "number",
     "uy": "number",
-    "y": "number",
-    "bool": "constant",
-    "null": "constant",
-    "unit": "constant",
-    "char": "string",
-    "op_identifier": "operator",
-    "active_pattern_op_name": "function",
     "wildcard_active_pattern_op": "function",
-    "access_modifier": "keyword"
+    "xint": "number",
+    "xml_doc": "comment",
+    "y": "number"
   },
   "background": {
     "string": "string",
@@ -207,9 +209,29 @@
     "bytearray": "string",
     "format_string": "string",
     "format_triple_quoted_string": "string",
-    "char": "string"
+    "char": "string",
+    "sbyte": "number",
+    "byte": "number",
+    "int16": "number",
+    "uint16": "number",
+    "int32": "number",
+    "uint32": "number",
+    "nativeint": "number",
+    "unativeint": "number",
+    "int64": "number",
+    "uint64": "number",
+    "ieee32": "number",
+    "ieee64": "number",
+    "bignum": "number",
+    "decimal": "number"
   },
   "context": [
+    {
+      "ancestor": "long_identifier_or_op",
+      "parent": "long_identifier",
+      "type": "identifier",
+      "scope": "variable"
+    },
     {
       "ancestor": "attribute",
       "type": "identifier",
@@ -321,6 +343,13 @@
       "parent": "member_signature",
       "type": "identifier",
       "scope": "function"
+    },
+    {
+      "ancestor": "argument_patterns",
+      "parent": "long_identifier_or_op",
+      "type": "identifier",
+      "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "scope": "constant"
     },
     {
       "ancestor": "argument_patterns",

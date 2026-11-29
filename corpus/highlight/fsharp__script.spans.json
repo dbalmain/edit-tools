@@ -100,6 +100,11 @@
     "scope": "string"
   },
   {
+    "start": 212,
+    "end": 214,
+    "scope": "operator"
+  },
+  {
     "start": 215,
     "end": 220,
     "scope": "variable"
@@ -118,6 +123,11 @@
     "start": 226,
     "end": 227,
     "scope": "number"
+  },
+  {
+    "start": 232,
+    "end": 234,
+    "scope": "operator"
   },
   {
     "start": 235,
@@ -315,6 +325,11 @@
     "scope": "variable"
   },
   {
+    "start": 422,
+    "end": 423,
+    "scope": "operator"
+  },
+  {
     "start": 424,
     "end": 433,
     "scope": "variable"
@@ -418,6 +433,11 @@
     "start": 509,
     "end": 514,
     "scope": "variable"
+  },
+  {
+    "start": 515,
+    "end": 516,
+    "scope": "operator"
   },
   {
     "start": 517,

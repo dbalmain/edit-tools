@@ -590,6 +590,11 @@
     "scope": "variable"
   },
   {
+    "start": 539,
+    "end": 541,
+    "scope": "operator"
+  },
+  {
     "start": 542,
     "end": 546,
     "scope": "variable"
@@ -643,6 +648,11 @@
     "start": 569,
     "end": 570,
     "scope": "punctuation"
+  },
+  {
+    "start": 571,
+    "end": 573,
+    "scope": "operator"
   },
   {
     "start": 574,

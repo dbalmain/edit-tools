@@ -455,6 +455,11 @@
     "scope": "variable"
   },
   {
+    "start": 502,
+    "end": 504,
+    "scope": "operator"
+  },
+  {
     "start": 505,
     "end": 509,
     "scope": "variable"
@@ -508,6 +513,11 @@
     "start": 542,
     "end": 550,
     "scope": "variable"
+  },
+  {
+    "start": 551,
+    "end": 552,
+    "scope": "operator"
   },
   {
     "start": 553,
