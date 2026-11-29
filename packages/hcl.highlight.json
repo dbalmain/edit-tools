@@ -4,7 +4,7 @@
     "name": "tree-sitter-hcl"
   },
   "notes": [
-    "A block's type identifier (resource, variable, provider, job) paints type and its labels paint string. An attribute's name paints property.",
+    "A block's type identifier (resource, variable, provider, job) paints type, and a quoted label paints string. An unquoted label (`resource example test {}`) is an identifier with the same parent and no field, exactly like the block type, so it paints type too; telling them apart needs a grammar field. An attribute's name paints property.",
     "An object key is an expression: the identifier's parent is variable_expr, and the key field sits on the expression above it, which a row cannot see. So `Name = \"x\"` inside tags = { ... } paints Name variable, the same as a reference.",
     "var, local, each, count, data, module and terraform are ordinary variable_expr identifiers; the grammar has no builtin node, so they paint variable."
   ],
