@@ -94,6 +94,7 @@ LINE_COMMENT = {
     "typescript": "//",
     "xml": None,          # <!-- --> only
     "yaml": "#",
+    "zig": "//",
 }
 
 
