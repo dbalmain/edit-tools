@@ -199,6 +199,36 @@
   },
   "context": [
     {
+      "parent": "availability_condition",
+      "type": "#",
+      "scope": "keyword"
+    },
+    {
+      "parent": "availability_condition",
+      "type": "available",
+      "scope": "keyword"
+    },
+    {
+      "parent": "selector_expression",
+      "type": "#",
+      "scope": "keyword"
+    },
+    {
+      "parent": "selector_expression",
+      "type": "selector",
+      "scope": "keyword"
+    },
+    {
+      "parent": "key_path_string_expression",
+      "type": "#",
+      "scope": "keyword"
+    },
+    {
+      "parent": "key_path_string_expression",
+      "type": "keyPath",
+      "scope": "keyword"
+    },
+    {
       "parent": "str_escaped_char",
       "scope": "string.escape"
     },
@@ -230,6 +260,33 @@
       "parent": "directive",
       "type": "canImport",
       "scope": "function"
+    },
+    {
+      "parent": "directive",
+      "type": "arch",
+      "scope": "function"
+    },
+    {
+      "parent": "directive",
+      "type": "targetEnvironment",
+      "scope": "function"
+    },
+    {
+      "parent": "directive",
+      "type": "swift",
+      "scope": "function"
+    },
+    {
+      "parent": "directive",
+      "type": "compiler",
+      "scope": "function"
+    },
+    {
+      "ancestor": "attribute",
+      "parent": "user_type",
+      "parent_field": "name",
+      "type": "type_identifier",
+      "scope": "type"
     },
     {
       "ancestor": "attribute",
