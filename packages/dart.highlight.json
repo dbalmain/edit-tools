@@ -6,7 +6,8 @@
   "notes": [
     "A call is an identifier followed by a selector holding the arguments, a sibling rather than a parent, so a leaf rule cannot see it: `print(x)` paints print as a variable. Definitions paint function (function_signature, getter_signature, constructor names), and a member after a dot paints property whether or not it is called.",
     "Several keywords are named leaves with a _builtin suffix (const_builtin, assert_builtin, break_builtin, rethrow_builtin, final_builtin); they are leaf entries rather than keyword strings.",
-    "String bodies are not nodes, so the string literal kinds are backgrounds; `$name` and `${...}` substitutions keep their own paints."
+    "String bodies are not nodes, so the string literal kinds are backgrounds; `$name` and `${...}` substitutions keep their own paints.",
+    "An import's prefix paints namespace, but a show or hide name can be any exported declaration, so it keeps the identifier's variable paint. Only an annotation's own name paints decorator (its qualifier namespace); its arguments paint as anywhere else."
   ],
   "scopes": [
     "comment",
@@ -126,7 +127,15 @@
     ">>",
     ">>>",
     "is!",
-    "!="
+    "!=",
+    "~/=",
+    "%=",
+    "<<=",
+    ">>=",
+    ">>>=",
+    "&=",
+    "^=",
+    "|="
   ],
   "punctuation": [
     "(",
@@ -193,9 +202,26 @@
   },
   "context": [
     {
-      "ancestor": "annotation",
+      "parent": "annotation",
+      "field": "name",
       "type": "identifier",
       "scope": "decorator"
+    },
+    {
+      "ancestor": "annotation",
+      "parent": "scoped_identifier",
+      "parent_field": "name",
+      "field": "name",
+      "type": "identifier",
+      "scope": "decorator"
+    },
+    {
+      "ancestor": "annotation",
+      "parent": "scoped_identifier",
+      "parent_field": "name",
+      "field": "scope",
+      "type": "identifier",
+      "scope": "namespace"
     },
     {
       "parent": "label",
@@ -203,7 +229,7 @@
       "scope": "property"
     },
     {
-      "ancestor": "import_specification",
+      "parent": "import_specification",
       "type": "identifier",
       "scope": "namespace"
     },
@@ -216,11 +242,6 @@
       "parent": "dotted_identifier_list",
       "type": "identifier",
       "scope": "namespace"
-    },
-    {
-      "parent": "combinator",
-      "type": "identifier",
-      "scope": "type"
     },
     {
       "parent": "class_definition",
