@@ -198,30 +198,6 @@
     {
       "parent": "variable_name",
       "parent_field": "name",
-      "ancestor": "simple_parameter",
-      "scope": "parameter"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "property_promotion_parameter",
-      "scope": "parameter"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "variadic_parameter",
-      "scope": "parameter"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
-      "ancestor": "catch_clause",
-      "scope": "parameter"
-    },
-    {
-      "parent": "variable_name",
-      "parent_field": "name",
       "ancestor": "property_element",
       "scope": "property"
     },
@@ -242,6 +218,30 @@
       "parent_field": "name",
       "ancestor": "scoped_property_access_expression",
       "scope": "property"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "simple_parameter",
+      "scope": "parameter"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "property_promotion_parameter",
+      "scope": "parameter"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "variadic_parameter",
+      "scope": "parameter"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "catch_clause",
+      "scope": "parameter"
     },
     {
       "parent": "function_definition",
@@ -363,14 +363,14 @@
     },
     {
       "parent": "qualified_name",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "relative_name",
       "parent_field": "function",
       "type": "name",
       "scope": "function"
-    },
-    {
-      "parent": "qualified_name",
-      "type": "name",
-      "scope": "type"
     },
     {
       "parent": "relative_name",
@@ -379,6 +379,12 @@
     },
     {
       "parent": "scoped_call_expression",
+      "field": "scope",
+      "type": "name",
+      "scope": "type"
+    },
+    {
+      "parent": "scoped_property_access_expression",
       "field": "scope",
       "type": "name",
       "scope": "type"

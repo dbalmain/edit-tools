@@ -142,7 +142,7 @@
   {
     "start": 189,
     "end": 196,
-    "scope": "keyword"
+    "scope": "string"
   },
   {
     "start": 197,

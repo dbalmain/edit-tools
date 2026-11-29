@@ -4,8 +4,9 @@
   "notes": [
     "var, from, where, select, yield and the other keyword tokens the lexer still emits in name position are children of identifier, not identifier leaves. A row on parent identifier paints that child variable, so var var and int from stay variables while var x and from x in xs stay keywords. record, value, get and async are identifier leaves, so a local named record is a variable and a record named record is a type. A class or method whose name is one of the wrapped tokens stays variable: the leaf's parent is identifier, and the row cannot see the grandparent. names.cs freezes both shapes.",
     "n?.ToString() paints ToString property. The name's parent is member_binding_expression, and the invocation's function child is the conditional_access_expression above it. A row cannot see that grandparent field. xs.Where() paints Where function, because that member_access is itself the function child.",
-    "A qualified_name paints its qualifier identifier namespace and its name identifier type. System.String is namespace then type. System.Text.StringBuilder paints Text type, because Text is the name of the inner qualified_name. The last segment of namespace App.Billing does the same. global::System is the exception: the wrapped global token's parent field is alias, so it stays keyword.",
-    "///, // and /* */ are one extra comment node. The tree does not separate a doc comment, so the package cannot. A format clause in $\"{n:0.##}\" stores only the colon; the specifier is the gap, painted string by the interpolation_format_clause background. nameof is an invocation, so it would paint function. const fields share field_declaration with mutable fields, so the name stays property; enum members are the nodes that paint constant."
+    "A qualified_name paints every qualifier segment namespace and its last segment type, so System.Collections.Generic.List<int> is three namespaces then a type, and an attribute's last segment stays type. The last segment of a namespace declaration's name paints namespace. In expression position a dotted name is a member_access_expression, which cannot tell a namespace from a variable, so System.Linq.Enumerable.Count() paints variable, then properties, then function. global::System is the exception: the wrapped global token's parent field is alias, so it stays keyword.",
+    "///, // and /* */ are one extra comment node. The tree does not separate a doc comment, so the package cannot. A format clause in $\"{n:0.##}\" stores only the colon; the specifier is the gap, painted string by the interpolation_format_clause background. nameof is an invocation, so it would paint function. const fields share field_declaration with mutable fields, so the name stays property; enum members are the nodes that paint constant.",
+    "#if and #elif paint a bare symbol in their condition constant. A compound condition (#if DEBUG && !TRACE) wraps its symbols in expressions, which the row cannot tell from code inside the directive's body, so they stay variable."
   ],
   "scopes": [
     "comment",
@@ -329,6 +330,7 @@
       "scope": "function"
     },
     {
+      "ancestor": "member_access_expression",
       "parent": "generic_name",
       "parent_field": "name",
       "type": "identifier",
@@ -366,6 +368,20 @@
       "field": "name",
       "type": "identifier",
       "scope": "type"
+    },
+    {
+      "ancestor": "attribute",
+      "parent": "qualified_name",
+      "parent_field": "name",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "qualified_name",
+      "parent_field": "qualifier",
+      "type": "identifier",
+      "scope": "namespace"
     },
     {
       "ancestor": "file_scoped_namespace_declaration",
@@ -421,6 +437,11 @@
       "field": "name",
       "type": "identifier",
       "scope": "namespace"
+    },
+    {
+      "parent": "type_argument_list",
+      "type": "identifier",
+      "scope": "type"
     },
     {
       "parent": "type_argument_list",
@@ -534,23 +555,24 @@
       "scope": "parameter"
     },
     {
-      "ancestor": "preproc_if",
       "parent": "preproc_if",
+      "field": "condition",
       "type": "identifier",
       "scope": "constant"
     },
     {
       "parent": "preproc_define",
-      "type": "identifier",
+      "type": "preproc_arg",
       "scope": "constant"
     },
     {
       "parent": "preproc_undef",
-      "type": "identifier",
+      "type": "preproc_arg",
       "scope": "constant"
     },
     {
       "parent": "preproc_elif",
+      "field": "condition",
       "type": "identifier",
       "scope": "constant"
     }

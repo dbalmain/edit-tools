@@ -237,8 +237,8 @@ class ScannerPortTest(unittest.TestCase):
 
     # toml 230 scan calls, css 450, xml 803, html 1102, rust 943, yaml 1480,
     # ruby 1883, python 2199, javascript 2525, kotlin 2548, haskell 2685,
-    # typescript 2827, markdown 6452, markdown_inline 20629, powershell 374,
-    # csharp 1003, php 282, cpp 62.
+    # typescript 2827, markdown 6452, markdown_inline 20629, powershell 398,
+    # csharp 1069, php 305, cpp 62.
     # Every external scanner but sql's is ported, so these are regression
     # checks rather than a ratchet -- and they only work if they are raised
     # when one is added. Set against the totals `ts_scanner_replay.mjs --all` reports, so
@@ -248,8 +248,8 @@ class ScannerPortTest(unittest.TestCase):
     # 22617 would not have noticed losing all of it; markdown's own count
     # more than doubled at the same time, when `trace_scanner.c` stopped
     # truncating its log at 65,535 bytes.
-    MIN_SCANNER_CALLS = 48477
-    MIN_SCANNER_STATES = 8336
+    MIN_SCANNER_CALLS = 48590
+    MIN_SCANNER_STATES = 8350
     MIN_PORTED_LANGUAGES = 18
 
     def _run(self, script: str, *args: str) -> str:

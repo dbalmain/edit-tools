@@ -137,7 +137,7 @@
   {
     "start": 130,
     "end": 137,
-    "scope": "keyword"
+    "scope": "string"
   },
   {
     "start": 138,
@@ -232,7 +232,7 @@
   {
     "start": 275,
     "end": 282,
-    "scope": "keyword"
+    "scope": "string"
   },
   {
     "start": 283,
