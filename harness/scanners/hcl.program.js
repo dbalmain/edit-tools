@@ -15,11 +15,14 @@
 // lexer->lookahead)`, so each code point is truncated to its low 8 bits and,
 // `char` being signed on every host the oracle runs on, sign-extended. The
 // close compares `lexer->lookahead == expected_identifier.data[i]`, an int32
-// against that signed char, so a byte >= 0x80 can never match. The port
-// keeps an ASCII byte as its own code and every other byte as 0, which no
-// identifier character is and which reads back as -1, so it never matches
-// either. Two states that differ only in which byte >= 0x80 an identifier
-// holds behave identically, and share one port state.
+// against that signed char, so a byte >= 0x80 can never match. A low byte
+// of 0 (U+0100, U+4E00) matches a lookahead of 0, a NUL or the end of input.
+// The port keeps bytes 0x00-0x7E as their own codes and every other byte as
+// 0x7F, which reads back as -1 and so never matches. Two states that differ
+// only in which byte >= 0x80 an identifier holds behave identically, and
+// share one port state. The one divergence is DEL: a code point whose low
+// byte is 0x7F (U+017F) matches a literal DEL on the closing line upstream
+// and never here, since 129 values do not fit seven bits.
 //
 // Why 7-bit codes, four to an entry: the VM's stacks hold 256 entries and
 // its serialized state 1024 bytes, each entry written as SLEB128. Four codes
@@ -353,8 +356,8 @@ function build() {
   a.label('sum_len_done').ret();
 
   // Append the code for R_C's low byte at position R_SUM, then R_SUM++.
-  a.label('push_byte').alui('and', R_C, 0xff).ifCmpI('lt', R_C, 0x80, 'push_byte_code');
-  a.const_(R_C, 0);
+  a.label('push_byte').alui('and', R_C, 0xff).ifCmpI('lt', R_C, 0x7f, 'push_byte_code');
+  a.const_(R_C, 0x7f);
   a.label('push_byte_code').mov(R_T, R_SUM).alui('and', R_T, 3);
   a.ifCmpI('ne', R_T, 0, 'push_byte_or');
   a.push(S_CHARS, R_C).jmp('push_byte_done');
@@ -368,7 +371,7 @@ function build() {
   a.label('get_byte').mov(R_T, R_P).alui('sar', R_T, 2).getidx(S_CHARS, R_C, R_T);
   a.mov(R_T, R_P).alui('and', R_T, 3).mov(R_N, R_T).alui('shl', R_N, 3).alu('sub', R_N, R_T);
   a.alu('sar', R_C, R_N).alui('and', R_C, 0x7f);
-  a.ifCmpI('ne', R_C, 0, 'get_byte_done').const_(R_C, -1);
+  a.ifCmpI('ne', R_C, 0x7f, 'get_byte_done').const_(R_C, -1);
   a.label('get_byte_done').ret();
 
   // accept_inplace, after upstream's serialize bounds (see the header).

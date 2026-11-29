@@ -49,6 +49,10 @@
 //     unsigned-char build would close `<<ÉTÉ` on `ÉTÉ`'s low bytes, where
 //     this port (and the recorded native scanner) never matches a byte
 //     >= 0x80.
+//   - scan_brace_expression tests `isdigit(lookahead)` on a code point. For
+//     one above 255 that indexes past glibc's ctype table, which is
+//     undefined; the port answers 0-9 only, as iswdigit does. `{1..٣}` parses
+//     the same both ways on the oracle host.
 //
 // Unsigned counters (the regex and extglob depths) are only compared with
 // zero, so the port keeps them as i32 and tests "!= 0" where upstream wrote
