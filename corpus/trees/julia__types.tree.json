@@ -1,11 +1,11 @@
 {
  "language": "julia",
  "source_file": "corpus/src/julia/types.jl",
- "source": "abstract type Shape end\n\nstruct Point{T<:Real}\n    x::T\n    y::T\nend\n\nmutable struct Circle <: Shape\n    center::Point{Float64}\n    radius::Float64\nend\n\nstruct Square <: Shape\n    side::Float64\n    Square(side) = side < 0 ? error(\"negative side\") : new(side)\nend\n\nprimitive type Flag8 8 end\n\nconst IntOrNothing = Union{Int, Nothing}\n\narea(c::Circle) = π * c.radius^2\narea(s::Square) = s.side^2\n\nfunction Base.show(io::IO, p::Point)\n    print(io, \"Point(\", p.x, \", \", p.y, \")\")\nend\n\nPoint(x::T) where {T} = Point{T}(x, zero(T))\n\nshapes = Shape[Circle(Point(0.0, 0.0), 1.0), Square(2.0)]\ntotal = sum(area, shapes)\n",
+ "source": "abstract type Shape end\n\nstruct Point{T<:Real}\n    x::T\n    y::T\nend\n\nmutable struct Circle <: Shape\n    center::Point{Float64}\n    radius::Float64\nend\n\nstruct Square <: Shape\n    side::Float64\n    Square(side) = side < 0 ? error(\"negative side\") : new(side)\nend\n\nprimitive type Flag8 8 end\n\nconst IntOrNothing = Union{Int, Nothing}\n\narea(c::Circle) = π * c.radius^2\narea(s::Square) = s.side^2\n\nfunction Base.show(io::IO, p::Point)\n    print(io, \"Point(\", p.x, \", \", p.y, \")\")\nend\n\nPoint(x::T) where {T} = Point{T}(x, zero(T))\n\nshapes = Shape[Circle(Point(0.0, 0.0), 1.0), Square(2.0)]\ntotal = sum(area, shapes)\n\nstruct Square\n    side::Float64\n    Square(sd::Float64) = new(sd)\nend\n\nstruct Box\n    value\nend\n",
  "root": {
   "type": "source_file",
   "start": 0,
-  "end": 613,
+  "end": 710,
   "children": [
    {
     "type": "abstract_definition",
@@ -1740,6 +1740,209 @@
         ]
        }
       ]
+     }
+    ]
+   },
+   {
+    "type": "struct_definition",
+    "start": 614,
+    "end": 683,
+    "children": [
+     {
+      "type": "struct",
+      "start": 614,
+      "end": 620,
+      "text": "struct"
+     },
+     {
+      "type": "type_head",
+      "start": 621,
+      "end": 627,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 621,
+        "end": 627,
+        "text": "Square"
+       }
+      ]
+     },
+     {
+      "type": "typed_expression",
+      "start": 632,
+      "end": 645,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 632,
+        "end": 636,
+        "text": "side"
+       },
+       {
+        "type": "::",
+        "start": 636,
+        "end": 638,
+        "text": "::"
+       },
+       {
+        "type": "identifier",
+        "start": 638,
+        "end": 645,
+        "text": "Float64"
+       }
+      ]
+     },
+     {
+      "type": "assignment",
+      "start": 650,
+      "end": 679,
+      "children": [
+       {
+        "type": "call_expression",
+        "start": 650,
+        "end": 669,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 650,
+          "end": 656,
+          "text": "Square"
+         },
+         {
+          "type": "argument_list",
+          "start": 656,
+          "end": 669,
+          "children": [
+           {
+            "type": "(",
+            "start": 656,
+            "end": 657,
+            "text": "("
+           },
+           {
+            "type": "typed_expression",
+            "start": 657,
+            "end": 668,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 657,
+              "end": 659,
+              "text": "sd"
+             },
+             {
+              "type": "::",
+              "start": 659,
+              "end": 661,
+              "text": "::"
+             },
+             {
+              "type": "identifier",
+              "start": 661,
+              "end": 668,
+              "text": "Float64"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 668,
+            "end": 669,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "operator",
+        "start": 670,
+        "end": 671,
+        "text": "="
+       },
+       {
+        "type": "call_expression",
+        "start": 672,
+        "end": 679,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 672,
+          "end": 675,
+          "text": "new"
+         },
+         {
+          "type": "argument_list",
+          "start": 675,
+          "end": 679,
+          "children": [
+           {
+            "type": "(",
+            "start": 675,
+            "end": 676,
+            "text": "("
+           },
+           {
+            "type": "identifier",
+            "start": 676,
+            "end": 678,
+            "text": "sd"
+           },
+           {
+            "type": ")",
+            "start": 678,
+            "end": 679,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "end",
+      "start": 680,
+      "end": 683,
+      "text": "end"
+     }
+    ]
+   },
+   {
+    "type": "struct_definition",
+    "start": 685,
+    "end": 709,
+    "children": [
+     {
+      "type": "struct",
+      "start": 685,
+      "end": 691,
+      "text": "struct"
+     },
+     {
+      "type": "type_head",
+      "start": 692,
+      "end": 695,
+      "children": [
+       {
+        "type": "identifier",
+        "start": 692,
+        "end": 695,
+        "text": "Box"
+       }
+      ]
+     },
+     {
+      "type": "identifier",
+      "start": 700,
+      "end": 705,
+      "text": "value"
+     },
+     {
+      "type": "end",
+      "start": 706,
+      "end": 709,
+      "text": "end"
      }
     ]
    }

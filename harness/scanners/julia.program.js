@@ -8,6 +8,12 @@
 // goes straight on to the next check from there: a failed block comment
 // leaves the position at end of input for the content checks that follow.
 // The port falls through the same way, without resetting.
+//
+// CONTENT_CMD_3_RAW is never requested on its own: parser.c marks it valid
+// only in the all-symbols state error recovery uses, and there the block
+// comment scan ahead of it runs to end of input first. `raw```…```` lexes
+// its content as CONTENT_CMD_1. Its copy below is transcribed for
+// completeness and no trace returns its symbol.
 'use strict';
 const { Asm } = require('../../spike/scanner-vm/asm.js');
 

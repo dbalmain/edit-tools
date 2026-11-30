@@ -639,11 +639,20 @@ def do_freeze(manifests: dict[str, mf.Manifest], parsers: dict) -> int:
             print(f"  {name}: no corpus sources, skipped")
             continue
         written = 0
+        kept = set()
         for path in paths:
             for dest in freeze_language(parsers[name], m, path):
                 total_bytes += dest.stat().st_size
                 total_files += 1
                 written += 1
+                kept.add(dest)
+        # A corpus file that grows out of the smallest few leaves its old
+        # fixtures behind, still loading and still passing against a source
+        # the corpus no longer holds. Make's rules.mk did, in b717495.
+        for stale in sorted(EDITED.glob(f"{m.name}__*.tree.json")):
+            if stale not in kept:
+                stale.unlink()
+                print(f"  {name}: removed {stale.name}, no longer picked")
         names = ", ".join(p.name for p in paths)
         print(f"  {name}: {written} states from {names}")
     print(f"\n{total_files} fixtures, {total_bytes / 1024:.1f} KiB in {EDITED.relative_to(ROOT)}")

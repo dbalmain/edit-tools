@@ -502,7 +502,7 @@
   {
     "start": 360,
     "end": 364,
-    "scope": "namespace"
+    "scope": "type"
   },
   {
     "start": 365,
@@ -512,7 +512,7 @@
   {
     "start": 368,
     "end": 369,
-    "scope": "namespace"
+    "scope": "type"
   },
   {
     "start": 370,

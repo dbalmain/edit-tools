@@ -30,3 +30,12 @@ Point(x::T) where {T} = Point{T}(x, zero(T))
 
 shapes = Shape[Circle(Point(0.0, 0.0), 1.0), Square(2.0)]
 total = sum(area, shapes)
+
+struct Square
+    side::Float64
+    Square(sd::Float64) = new(sd)
+end
+
+struct Box
+    value
+end

@@ -33,3 +33,16 @@ Base.@kwdef struct Config
     verbose::Bool = false
     level::Int = 1
 end
+
+function pad(x::T = zero(T)) where {T}
+    return x
+end
+
+double = x -> 2x
+nt = (name = "n", kind = Int)
+width = 3::Base.Int64
+nthreads = Base.Threads.nthreads()
+grid = [
+    1 2
+    3 4
+]

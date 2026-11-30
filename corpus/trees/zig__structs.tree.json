@@ -1,11 +1,11 @@
 {
  "language": "zig",
  "source_file": "corpus/src/zig/structs.zig",
- "source": "const std = @import(\"std\");\n\npub const Point = struct {\n    x: f32,\n    y: f32 = 0,\n\n    pub fn init(x: f32, y: f32) Point {\n        return .{ .x = x, .y = y };\n    }\n\n    pub fn length(self: Point) f32 {\n        return @sqrt(self.x * self.x + self.y * self.y);\n    }\n};\n\nconst Packed = packed struct(u8) {\n    flag: bool,\n    level: u7,\n};\n\ntest \"point length\" {\n    const p = Point.init(3, 4);\n    try std.testing.expectEqual(@as(f32, 5), p.length());\n    const q = Packed{ .flag = true, .level = 3 };\n    _ = q;\n}\n",
+ "source": "const std = @import(\"std\");\n\npub const Point = struct {\n    x: f32,\n    y: f32 = 0,\n\n    pub fn init(x: f32, y: f32) Point {\n        return .{ .x = x, .y = y };\n    }\n\n    pub fn length(self: Point) f32 {\n        return @sqrt(self.x * self.x + self.y * self.y);\n    }\n};\n\nconst Packed = packed struct(u8) {\n    flag: bool,\n    level: u7,\n};\n\ntest \"point length\" {\n    const p = Point.init(3, 4);\n    try std.testing.expectEqual(@as(f32, 5), p.length());\n    const q = Packed{ .flag = true, .level = 3 };\n    _ = q;\n}\n\nfn walk(n: *Self.Node, s: *Build.Step) void {\n    _ = n;\n    _ = s;\n}\n",
  "root": {
   "type": "source_file",
   "start": 0,
-  "end": 517,
+  "end": 588,
   "children": [
    {
     "type": "variable_declaration",
@@ -1558,6 +1558,269 @@
         "type": "}",
         "start": 515,
         "end": 516,
+        "text": "}"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "function_declaration",
+    "start": 518,
+    "end": 587,
+    "children": [
+     {
+      "type": "fn",
+      "start": 518,
+      "end": 520,
+      "text": "fn"
+     },
+     {
+      "type": "identifier",
+      "start": 521,
+      "end": 525,
+      "field": "name",
+      "text": "walk"
+     },
+     {
+      "type": "parameters",
+      "start": 525,
+      "end": 556,
+      "children": [
+       {
+        "type": "(",
+        "start": 525,
+        "end": 526,
+        "text": "("
+       },
+       {
+        "type": "parameter",
+        "start": 526,
+        "end": 539,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 526,
+          "end": 527,
+          "field": "name",
+          "text": "n"
+         },
+         {
+          "type": ":",
+          "start": 527,
+          "end": 528,
+          "text": ":"
+         },
+         {
+          "type": "field_expression",
+          "start": 529,
+          "end": 539,
+          "field": "type",
+          "children": [
+           {
+            "type": "pointer_type",
+            "start": 529,
+            "end": 534,
+            "field": "object",
+            "children": [
+             {
+              "type": "*",
+              "start": 529,
+              "end": 530,
+              "text": "*"
+             },
+             {
+              "type": "identifier",
+              "start": 530,
+              "end": 534,
+              "text": "Self"
+             }
+            ]
+           },
+           {
+            "type": ".",
+            "start": 534,
+            "end": 535,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 535,
+            "end": 539,
+            "field": "member",
+            "text": "Node"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ",",
+        "start": 539,
+        "end": 540,
+        "text": ","
+       },
+       {
+        "type": "parameter",
+        "start": 541,
+        "end": 555,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 541,
+          "end": 542,
+          "field": "name",
+          "text": "s"
+         },
+         {
+          "type": ":",
+          "start": 542,
+          "end": 543,
+          "text": ":"
+         },
+         {
+          "type": "field_expression",
+          "start": 544,
+          "end": 555,
+          "field": "type",
+          "children": [
+           {
+            "type": "pointer_type",
+            "start": 544,
+            "end": 550,
+            "field": "object",
+            "children": [
+             {
+              "type": "*",
+              "start": 544,
+              "end": 545,
+              "text": "*"
+             },
+             {
+              "type": "identifier",
+              "start": 545,
+              "end": 550,
+              "text": "Build"
+             }
+            ]
+           },
+           {
+            "type": ".",
+            "start": 550,
+            "end": 551,
+            "text": "."
+           },
+           {
+            "type": "identifier",
+            "start": 551,
+            "end": 555,
+            "field": "member",
+            "text": "Step"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ")",
+        "start": 555,
+        "end": 556,
+        "text": ")"
+       }
+      ]
+     },
+     {
+      "type": "builtin_type",
+      "start": 557,
+      "end": 561,
+      "field": "type",
+      "children": [
+       {
+        "type": "void",
+        "start": 557,
+        "end": 561,
+        "text": "void"
+       }
+      ]
+     },
+     {
+      "type": "block",
+      "start": 562,
+      "end": 587,
+      "field": "body",
+      "children": [
+       {
+        "type": "{",
+        "start": 562,
+        "end": 563,
+        "text": "{"
+       },
+       {
+        "type": "variable_declaration",
+        "start": 568,
+        "end": 574,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 568,
+          "end": 569,
+          "text": "_"
+         },
+         {
+          "type": "=",
+          "start": 570,
+          "end": 571,
+          "text": "="
+         },
+         {
+          "type": "identifier",
+          "start": 572,
+          "end": 573,
+          "text": "n"
+         },
+         {
+          "type": ";",
+          "start": 573,
+          "end": 574,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "variable_declaration",
+        "start": 579,
+        "end": 585,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 579,
+          "end": 580,
+          "text": "_"
+         },
+         {
+          "type": "=",
+          "start": 581,
+          "end": 582,
+          "text": "="
+         },
+         {
+          "type": "identifier",
+          "start": 583,
+          "end": 584,
+          "text": "s"
+         },
+         {
+          "type": ";",
+          "start": 584,
+          "end": 585,
+          "text": ";"
+         }
+        ]
+       },
+       {
+        "type": "}",
+        "start": 586,
+        "end": 587,
         "text": "}"
        }
       ]

@@ -24,3 +24,8 @@ test "point length" {
     const q = Packed{ .flag = true, .level = 3 };
     _ = q;
 }
+
+fn walk(n: *Self.Node, s: *Build.Step) void {
+    _ = n;
+    _ = s;
+}

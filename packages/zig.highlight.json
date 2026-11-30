@@ -8,7 +8,7 @@
     "A variable_declaration's name and a bare identifier value (`const a = b;`) are both unfielded children, so both paint variable unless upper-case.",
     "Error set members (`error{Overflow}`) and error values (`error.Overflow`) paint constant. Capture payloads (`|item|`) paint parameter. Labels (`blk:`, `break :blk`) paint keyword. A test's bare name (`test addition`) paints function.",
     "Builtin type names (u8, usize, anytype, type) paint type: a sized integer is a builtin_type leaf, and the fixed names are anonymous tokens under builtin_type, listed as leaves. Builtins called with @ paint function.",
-    "pointer_type takes only the next operand, so `*std.Build` parses as a field_expression whose object is `*std`. A pointer_type in field_expression's object paints its identifier variable, like `std` in `std.mem.Allocator`. A pointer's `align(a)` operand is an unfielded identifier under pointer_type like the pointee, so `a` paints type. A slice's sentinel (`[:nul]u8`) is fielded and paints variable. array_type has no fields, so `[n]T` cannot tell the length from the element type, and neither gets a row: a lower-case element type paints variable. Fixed-width float and C types (`f80`, `c_char`) are plain identifiers in 1.1.2, not builtin_type tokens, so they paint type in fielded type positions and variable elsewhere."
+    "pointer_type takes only the next operand, so `*std.Build` parses as a field_expression whose object is `*std`. A lower-case pointer_type in field_expression's object paints its identifier variable, like `std` in `std.mem.Allocator`; an upper-case one (`*Self.Node`) paints type, like `Self` in `Self.Node`. A pointer's `align(a)` operand is an unfielded identifier under pointer_type like the pointee, so `a` paints type. A slice's sentinel (`[:nul]u8`) is fielded and paints variable. array_type has no fields, so `[n]T` cannot tell the length from the element type, and neither gets a row: a lower-case element type paints variable. Fixed-width float and C types (`f80`, `c_char`) are plain identifiers in 1.1.2, not builtin_type tokens, so they paint type in fielded type positions and variable elsewhere."
   ],
   "scopes": [
     "comment",
@@ -254,7 +254,8 @@
       "parent": "pointer_type",
       "parent_field": "object",
       "type": "identifier",
-      "scope": "variable"
+      "scope": "variable",
+      "first": "abcdefghijklmnopqrstuvwxyz_"
     },
     {
       "parent": "pointer_type",

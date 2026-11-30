@@ -70,11 +70,6 @@
     "scope": "number"
   },
   {
-    "start": 22,
-    "end": 24,
-    "scope": "punctuation"
-  },
-  {
     "start": 24,
     "end": 25,
     "scope": "number"
@@ -152,7 +147,7 @@
   {
     "start": 55,
     "end": 59,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 60,
@@ -172,7 +167,7 @@
   {
     "start": 67,
     "end": 72,
-    "scope": "property"
+    "scope": "variable"
   },
   {
     "start": 73,
