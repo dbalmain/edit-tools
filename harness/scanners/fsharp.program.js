@@ -35,24 +35,27 @@
 //
 // ## Mutants
 //
-// Dropping each of the 923 source calls one at a time, 338 removals leave
+// Dropping each of the 923 source calls one at a time, 336 removals leave
 // every trace unchanged. 9 more are not mutants at all: the sweep's call
-// matcher stops at the `)` inside `CH(')')`, and the cut fails to build. Every label is reached but three. `if_top`
-// and `top_empty` are dead upstream too: the first needs a PREPROC_IF that
-// no earlier test claims, and every caller of the second has checked the
-// stack. `tai_push` (TYPE_APP_INDENT) is reachable in the parse table only
-// at type-provider static arguments, and no input tried there, nor 55 others,
+// matcher stops at the `)` inside `CH(')')`, and the cut fails to build.
+// Every label is reached but three. `if_top` and `top_empty` are dead
+// upstream too: the first needs a PREPROC_IF that no earlier test claims,
+// and every caller of the second has checked the stack. `tai_push`
+// (TYPE_APP_INDENT) is reachable in the parse table only at type-provider
+// static arguments, and none of the 60 inputs, two of them written for it,
 // makes it valid outside error recovery. The survivors by kind:
 //
-// - 63 drop a constant. Most zero a transient the VM has already zeroed.
+// - 62 drop a constant. Most zero a transient the VM has already zeroed.
 //   The rest set the preprocessor kind pushed with a directive, or a helper's
 //   true result that a later test reads only on paths the inputs never take.
 // - 29 drop an advance, skip, mark_end or lookahead inside a walk to the end
 //   of a line or comment, where another branch consumes the same characters.
-// - 18 drop a stack or buffer op. The preprocessor stacks are the weakest
-//   part: dropping a push onto them is invisible because no input reads the
-//   pushed entry back, and the state check is a bijection, which a
-//   consistently missing entry satisfies.
+// - 16 drop a stack or buffer op. Seven are emptiness tests on the indent
+//   stack, which always holds the base, so the test always passes, as it
+//   does upstream. The preprocessor stacks are the weakest part: dropping a
+//   push of a preprocessor kind is invisible because no input reads that
+//   entry back, and the state check is a bijection, which a consistently
+//   missing entry satisfies.
 // - 222 drop a branch test or data move. These are not individually
 //   explained. Many guard cases a later test also rejects; some will be gaps
 //   in the fixtures. With the preprocessor stacks, this is the least verified
