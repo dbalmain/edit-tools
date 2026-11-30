@@ -51,9 +51,12 @@
 //
 // - 59 drop a constant. 42 zero a transient the VM has already zeroed or a
 //   later path overwrites. 17 set a value a later test reads only on paths
-//   the inputs never take, two of them in the dead `if_top`.
-// - 29 drop an advance, skip, mark_end or lookahead inside a walk to the end
-//   of a line or comment, where another branch consumes the same characters.
+//   the inputs never take, one of them in the dead `if_top`.
+// - 29 drop an advance, skip, mark_end or lookahead. Most sit inside a walk
+//   to the end of a line or comment, where another branch consumes the same
+//   characters. Four are mark_ends: one repeats a mark as upstream does, one
+//   is in the dead `if_top`, and two, ending a stray `#else` or `#endif`, are
+//   not explained.
 // - 16 drop a stack or buffer op. Seven are emptiness tests on the indent
 //   stack, which always passes; one is the dead `if_top`'s push; six clear
 //   or test the word buffer; two read a stack and are not explained.
