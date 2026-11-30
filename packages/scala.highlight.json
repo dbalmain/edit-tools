@@ -8,7 +8,7 @@
     "A word used as an infix operator (xs map f, 1 to n) is the operator field of infix_expression and paints operator, as tree-sitter-scala's own query does. With a colon argument, xs map: x => … parses as a postfix_expression whose operand and operator are both unfielded identifiers, so map stays variable there; idioms.scala freezes it.",
     "`end` is lexed by the scanner and is no node, so the end_marker background paints `end ` keyword. The ended name is its own child: a keyword (end while) paints keyword, and a name (_end_ident, end Box) paints variable.",
     "A using directive's value token starts at the blank after its key, so the string scope covers that blank.",
-    "_ is a leaf that paints keyword in patterns, lambdas and imports alike. A named given is a term, so its name paints variable, as implicit val does."
+    "_ is a leaf that paints keyword in patterns and lambdas; in an import a namespace_wildcard row paints it operator, like *. A named given is a term, so its name paints variable, as implicit val does."
   ],
   "scopes": [
     "comment",
