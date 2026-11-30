@@ -85,6 +85,7 @@ LINE_COMMENT = {
     "make": "#",
     "markdown": None,
     "objc": "//",
+    "ocaml": None,         # (* *) only
     "php": "//",          # also #
     "powershell": "#",
     "python": "#",

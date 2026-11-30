@@ -951,12 +951,13 @@ def wanted(symbol: str, grammars: list[str]) -> str | None:
         return grammars[0]
     # Most bindings spell a secondary export `language_<name>`, while
     # tree-sitter-markdown's Python binding spells it `inline_language`.
-    # Both select the final component of the generated grammar directory.
+    # Both select the final component of the generated grammar directory,
+    # which tree-sitter-ocaml nests a level down (`grammars/ocaml`).
     suffix = symbol.removeprefix("language").lstrip("_")
     if suffix == symbol and symbol.endswith("_language"):
         suffix = symbol.removesuffix("_language").rstrip("_")
     if suffix:
-        matches = [g for g in grammars if g.split("-")[-1] == suffix]
+        matches = [g for g in grammars if g.split("/")[-1].split("-")[-1] == suffix]
         return matches[0] if len(matches) == 1 else None
     return min(grammars, key=len)
 

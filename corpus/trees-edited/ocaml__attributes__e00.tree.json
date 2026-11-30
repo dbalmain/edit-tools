@@ -1,0 +1,86 @@
+{
+ "language": "ocaml",
+ "source_file": "corpus/src/ocaml/attributes.ml",
+ "source": "# 1erated.ml\"\ntype t = { id : int; name : string } [@@deriving show, eq]\n\nlet[@inline] fast x = x + 1\nlet slow x = (x [@inlined never]) + 1\n\n[@@@warning \"-32\"]\n\nlet unused = 0 [@@ocaml.deprecated \"use something else\"]\n\nlet ext = [%expr 1 + 2]\nlet%lwt result = Lwt.return 1\nlet poly : 'a. 'a -> 'a = fun x -> x\n\nmodule M = struct\n  type u = A | B [@@deriving ord]\nend [@@warning \"-37\"]\n\nexternal length : string -> int = \"%string_length\"\nlet open_local = M.(A)\n",
+ "base_source": "# 1 \"generated.ml\"\ntype t = { id : int; name : string } [@@deriving show, eq]\n\nlet[@inline] fast x = x + 1\nlet slow x = (x [@inlined never]) + 1\n\n[@@@warning \"-32\"]\n\nlet unused = 0 [@@ocaml.deprecated \"use something else\"]\n\nlet ext = [%expr 1 + 2]\nlet%lwt result = Lwt.return 1\nlet poly : 'a. 'a -> 'a = fun x -> x\n\nmodule M = struct\n  type u = A | B [@@deriving ord]\nend [@@warning \"-37\"]\n\nexternal length : string -> int = \"%string_length\"\nlet open_local = M.(A)\n",
+ "edit": {"kind": "delete", "label": "delete 5B", "start": 3, "old_end": 8, "new_end": 3, "removed": " \"gen", "inserted": ""},
+ "problems": {"error": 1, "missing": 1},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-ocaml==0.26.0",
+ "seed": 0,
+ "root":
+ {"type": "compilation_unit", "start": 0, "end": 460, "children": [
+  {"type": "ERROR", "start": 0, "end": 215, "children": [
+   {"type": "infix_expression", "start": 2, "end": 210, "children": [
+    {"type": "application_expression", "start": 2, "end": 154, "field": "left", "children": [
+     {"type": "number", "start": 2, "end": 3, "field": "function", "text": "1"},
+     {"type": "field_get_expression", "start": 3, "end": 12, "field": "argument", "children": [
+      {"type": "value_path", "start": 3, "end": 9, "field": "record", "children": [
+       {"type": "value_name", "start": 3, "end": 9, "text": "erated"}
+      ]},
+      {"type": ".", "start": 9, "end": 10, "text": "."},
+      {"type": "field_path", "start": 10, "end": 12, "field": "field", "children": [
+       {"type": "field_name", "start": 10, "end": 12, "text": "ml"}
+      ]}
+     ]},
+     {"type": "string", "start": 12, "end": 154, "field": "argument", "children": [
+      {"type": "\"", "start": 12, "end": 13, "text": "\""},
+      {"type": "string_content", "start": 13, "end": 153, "text": "\ntype t = { id : int; name : string } [@@deriving show, eq]\n\nlet[@inline] fast x = x + 1\nlet slow x = (x [@inlined never]) + 1\n\n[@@@warning "},
+      {"type": "\"", "start": 153, "end": 154, "text": "\""}
+     ]}
+    ]},
+    {"type": "add_operator", "start": 154, "end": 155, "field": "operator", "text": "-"},
+    {"type": "application_expression", "start": 155, "end": 210, "field": "right", "children": [
+     {"type": "number", "start": 155, "end": 157, "field": "function", "text": "32"},
+     {"type": "string", "start": 157, "end": 197, "field": "argument", "children": [
+      {"type": "\"", "start": 157, "end": 158, "text": "\""},
+      {"type": "string_content", "start": 158, "end": 196, "text": "]\n\nlet unused = 0 [@@ocaml.deprecated "},
+      {"type": "\"", "start": 196, "end": 197, "text": "\""}
+     ]},
+     {"type": "value_path", "start": 197, "end": 200, "field": "argument", "children": [
+      {"type": "value_name", "start": 197, "end": 200, "text": "use"}
+     ]},
+     {"type": "value_path", "start": 201, "end": 210, "field": "argument", "children": [
+      {"type": "value_name", "start": 201, "end": 210, "text": "something"}
+     ]}
+    ]}
+   ]},
+   {"type": "else", "start": 211, "end": 215, "text": "else"}
+  ]},
+  {"type": "expression_item", "start": 215, "end": 460, "children": [
+   {"type": "infix_expression", "start": 215, "end": 460, "children": [
+    {"type": "string", "start": 215, "end": 379, "field": "left", "children": [
+     {"type": "\"", "start": 215, "end": 216, "text": "\""},
+     {"type": "string_content", "start": 216, "end": 378, "children": [
+      {"type": "conversion_specification", "start": 230, "end": 232, "text": "%e"},
+      {"type": "conversion_specification", "start": 246, "end": 248, "text": "%l"}
+     ]},
+     {"type": "\"", "start": 378, "end": 379, "text": "\""}
+    ]},
+    {"type": "add_operator", "start": 379, "end": 380, "field": "operator", "text": "-"},
+    {"type": "infix_expression", "start": 380, "end": 460, "field": "right", "children": [
+     {"type": "application_expression", "start": 380, "end": 421, "field": "left", "children": [
+      {"type": "number", "start": 380, "end": 382, "field": "function", "text": "37"},
+      {"type": "string", "start": 382, "end": 421, "field": "argument", "children": [
+       {"type": "\"", "start": 382, "end": 383, "text": "\""},
+       {"type": "string_content", "start": 383, "end": 420, "text": "]\n\nexternal length : string -> int = "},
+       {"type": "\"", "start": 420, "end": 421, "text": "\""}
+      ]}
+     ]},
+     {"type": "mult_operator", "start": 421, "end": 422, "field": "operator", "text": "%"},
+     {"type": "application_expression", "start": 422, "end": 460, "field": "right", "children": [
+      {"type": "value_path", "start": 422, "end": 435, "field": "function", "children": [
+       {"type": "value_name", "start": 422, "end": 435, "text": "string_length"}
+      ]},
+      {"type": "string", "start": 435, "end": 460, "field": "argument", "children": [
+       {"type": "\"", "start": 435, "end": 436, "text": "\""},
+       {"type": "string_content", "start": 436, "end": 460, "text": "\nlet open_local = M.(A)\n"},
+       {"type": "\"", "start": 460, "end": 460, "text": "", "missing": true}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]}
+ ]}
+}

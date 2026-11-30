@@ -109,6 +109,23 @@ class WheelFetchTests(unittest.TestCase):
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "wheel_agree" / "src"
 
 
+class WantedTests(unittest.TestCase):
+    """Which generated grammar directory a binding symbol names."""
+
+    def test_secondary_symbol_names_the_last_component(self):
+        self.assertEqual(tg.wanted("language_typescript", ["tsx", "typescript"]), "typescript")
+        self.assertEqual(
+            tg.wanted("inline_language", ["tree-sitter-markdown", "tree-sitter-markdown-inline"]),
+            "tree-sitter-markdown-inline",
+        )
+
+    def test_nested_grammar_directories(self):
+        # tree-sitter-ocaml 0.26.0 keeps its three grammars under grammars/.
+        names = ["grammars/interface", "grammars/ocaml", "grammars/type"]
+        self.assertEqual(tg.wanted("language_ocaml", names), "grammars/ocaml")
+        self.assertEqual(tg.wanted("language_ocaml_interface", names), None)
+
+
 class AgreementTests(unittest.TestCase):
     """The fixture compiled once stands in for the wheel; each test compiles a
     copy of its parser.c, mutated or not, as the tag."""
