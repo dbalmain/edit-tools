@@ -12,7 +12,7 @@ const encoder = new TextEncoder();
 // byte offset into the re-encoded `text` should slice.
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
-/** Browser key names that have a vi spelling. Anything else of length 1 is itself. */
+/** Browser key names that have a vi spelling. */
 const NAMED = {
   Escape: "<Esc>",
   Enter: "<CR>",
@@ -54,7 +54,7 @@ export function keyOf(event) {
   if (named) return event.ctrlKey ? `<C-${named.slice(1, -1)}>` : named;
   if ([...event.key].length !== 1) return null;
   if (event.ctrlKey) return `<C-${event.key.toLowerCase()}>`;
-  return event.key;
+  return event.key === "<" ? "<lt>" : event.key;
 }
 
 /**

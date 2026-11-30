@@ -365,6 +365,18 @@ is known, which is the useful state for a question nobody has had to answer yet.
   approved house-style ones filterable rather than hidden — an approved
   divergence is deliberate, not absent.
 
+## Browser text commits
+
+Standalone text input and IME commits enter the vici insert or replace
+session as text. Committed newlines keep the supplied indentation. The host
+continues indentation and comments on keyboard Enter, `o` and `O`.
+The host sends a printable `<`, including Shift+Comma, using vici's `<lt>`
+spelling. The editor command line echoes it as `<`.
+
+The editable view cancels native paste, cut and drop. Copy uses the browser
+selection. Both shipped pages opt into restoring focus and leaving insert
+mode when a keyboard extension handles Escape by blurring the view.
+
 ## See also
 
 - `docs/parse-layer.md` — why the parser is the dependency, and route C3.

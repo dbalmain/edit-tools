@@ -465,9 +465,9 @@ export class MarkdownEditor extends VimEditor {
    * already sees them shifted. Overriding `handle` instead would draw the
    * document twice on every keystroke that changed it.
    */
-  dispatch(key) {
+  dispatch(key, options) {
     const before = this.editor.text();
-    super.dispatch(key);
+    super.dispatch(key, options);
     const after = this.editor.text();
     if (after === before) return;
     this.patch(before, after);
