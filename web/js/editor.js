@@ -21,11 +21,13 @@
 // hosts -- the discrepancy app and the markdown surface -- and anything either
 // of them needs from it should be visible in one place.
 
-import { Editor, keyText } from "../vendor/vici/index.js";
+import { Editor, keys, keyText } from "../vendor/vici/index.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "../vendor/vici/index.js";
 import { keyOf, continuation, sliceToByte, EDITABLE, extensionEscape } from "./host.js";
 
 export { keyOf, continuation };
+
+const lastPointerDown = new WeakMap();
 
 const MODE_NAME = new Map([
   [NORMAL, ""],
@@ -36,6 +38,9 @@ const MODE_NAME = new Map([
 ]);
 
 export class VimEditor {
+  #extensionEscapeTimer = null;
+  #suppressExtensionEscape = false;
+
   /**
    * @param {HTMLElement} host container to build the view in
    * @param {object} options
@@ -47,6 +52,7 @@ export class VimEditor {
    * @param {(text: string) => void} [options.onWrite] called after a successful `:w`
    * @param {(text: string) => void} [options.onChange] called whenever the buffer changes
    * @param {string} [options.leader]
+   * @param {boolean} [options.extensionEscapeFallback=false] handle a keyboard extension's Escape blur
    */
   constructor(host, options = {}) {
     this.options = { indent: 4, lineComment: null, leader: "\\", ...options };
@@ -61,6 +67,7 @@ export class VimEditor {
     this.leaderPending = false;
     /** True while `#feed` is replaying keys, so autoindent cannot recurse. */
     this.replaying = false;
+    this.composing = false;
     this.message = "";
     this.build(host);
     this.render();
@@ -117,67 +124,99 @@ export class VimEditor {
    * Make the view editable to the page without letting the browser edit it.
    * See `EDITABLE` in `host.js` for why, and for why not a hidden textarea.
    *
-   * Every mutation the browser would make on its own is refused: typed text
-   * that got past `onKeyDown` (an Alt or Cmd chord), paste, cut, drop, and the
-   * browser's own undo. Composition cannot be refused, so the view is redrawn
-   * from the buffer when it ends, and an `input` that slipped through anyway
-   * is redrawn over at once. Copy is left alone: the view's selection is
-   * still the native one, so Cmd-C copies it exactly as before.
+   * Cancel browser mutations. Standalone text commits are fed through vici
+   * in insert and replace modes. The browser draws live IME preedit and the
+   * editor redraws from the buffer when it ends or after a noncancelable edit.
+   * Copy uses the native selection.
    */
   guardEditable() {
     const view = this.view;
     for (const [name, value] of Object.entries(EDITABLE)) view.setAttribute(name, value);
     const refuse = (event) => event.preventDefault();
-    view.addEventListener("beforeinput", refuse);
+    view.addEventListener("beforeinput", (event) => {
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      if (event.cancelable && event.inputType === "insertText" &&
+          !event.isComposing && !this.composing && this.commitText(event.data)) {
+        this.render();
+      }
+    });
     view.addEventListener("paste", refuse);
     view.addEventListener("cut", refuse);
     view.addEventListener("drop", refuse);
     view.addEventListener("input", (event) => {
       if (!event.isComposing) this.render();
     });
-    view.addEventListener("compositionend", (event) => this.onComposition(event.data ?? ""));
+    view.addEventListener("compositionstart", () => {
+      this.composing = true;
+    });
+    view.addEventListener("compositionend", (event) => {
+      this.composing = false;
+      this.commitText(event.data);
+      this.render();
+    });
 
-    // A keyboard extension's Escape arrives as a blur; see `extensionEscape`.
-    let pointerAt = -Infinity;
+    if (this.options.extensionEscapeFallback) this.guardExtensionEscape();
+  }
+
+  // A keyboard extension's Escape arrives as a blur. Check the settled focus
+  // before taking it back, because the blur can precede a cross-frame handoff.
+  guardExtensionEscape() {
+    const view = this.view;
     const doc = view.ownerDocument;
-    doc.addEventListener("pointerdown", () => { pointerAt = performance.now(); }, true);
+    if (!lastPointerDown.has(doc)) {
+      lastPointerDown.set(doc, -Infinity);
+      doc.addEventListener("pointerdown", () => {
+        lastPointerDown.set(doc, performance.now());
+      }, true);
+    }
     view.addEventListener("blur", (event) => {
+      clearTimeout(this.#extensionEscapeTimer);
+      if (this.#suppressExtensionEscape) return;
       const escape = extensionEscape({
         relatedTarget: event.relatedTarget !== null,
         documentHasFocus: doc.hasFocus(),
         connected: view.isConnected,
-        sincePointer: performance.now() - pointerAt,
+        sincePointer: performance.now() - lastPointerDown.get(doc),
       });
       if (!escape) return;
-      // After the blur has finished, and only if nothing else took focus in
-      // the meantime. `preventScroll`, because focusing an editable element
-      // scrolls to its DOM selection, which is not where vici's cursor is.
-      setTimeout(() => {
+      this.#extensionEscapeTimer = setTimeout(() => {
+        if (!view.isConnected || view.ownerDocument !== doc || !doc.hasFocus()) return;
         const active = doc.activeElement;
         if (active !== null && active !== doc.body) return;
+        // The DOM selection and vici cursor can be at different positions.
         view.focus({ preventScroll: true });
-        this.handle("<Esc>");
+        if (view.isConnected && doc.hasFocus() && doc.activeElement === view) {
+          this.handle("<Esc>");
+        }
       }, 0);
     });
   }
 
   /**
-   * Text an IME composed. In insert and replace mode it is typed, one
-   * character at a time, as if each had been a key; in any other mode it is
-   * dropped, because a composed character is not a command anyone meant.
-   * Either way the view is redrawn from the buffer, which undoes whatever the
-   * browser drew while composing.
+   * Type committed browser text at the vici cursor in insert or replace
+   * mode. Return whether the text was accepted.
    */
-  onComposition(text) {
+  commitText(text) {
     const mode = this.editor.mode;
-    if (text !== "" && (mode === INSERT || mode === REPLACE) && this.ex === null) {
-      for (const ch of text) this.dispatch(ch);
-    }
-    this.render();
+    if (!text || this.ex !== null || (mode !== INSERT && mode !== REPLACE)) return false;
+    for (const key of keys(text.replaceAll("<", "<lt>"))) this.dispatch(key);
+    return true;
   }
 
   focus() {
     this.view.focus();
+  }
+
+  /** Release focus for a deliberate host handoff, bypassing the Escape fallback. */
+  blur() {
+    clearTimeout(this.#extensionEscapeTimer);
+    this.#suppressExtensionEscape = true;
+    try {
+      this.view.blur();
+    } finally {
+      this.#suppressExtensionEscape = false;
+    }
   }
 
   /** The block cursor, covering one character. */
@@ -231,6 +270,12 @@ export class VimEditor {
   }
 
   render() {
+    // The browser owns the preedit range until compositionend. Replacing
+    // its DOM, even from an idle reparse, can cancel the composition.
+    if (!this.composing) this.draw();
+  }
+
+  draw() {
     this.code.textContent = "";
     this.drawText(this.code, this.editor.text(), this.editor.cursor);
     this.drawStatus();

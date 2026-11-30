@@ -259,9 +259,8 @@ function shift(ranges, delta, cursor) {
 /**
  * A markdown editor: everything `VimEditor` does, drawn as blocks.
  *
- * Only `render` is overridden. The editing core, the ex line, `<leader>F` and
- * autoindent are all inherited unchanged, which is the point of the component
- * having two hosts.
+ * The editing core, the ex line, `<leader>F` and autoindent are inherited.
+ * Block drawing goes through the same `render` guard as the base editor.
  */
 export class MarkdownEditor extends VimEditor {
   constructor(host, options) {
@@ -388,7 +387,7 @@ export class MarkdownEditor extends VimEditor {
     super.handle(key);
   }
 
-  render() {
+  draw() {
     if (!this.code) return; // called from the base constructor, before blocks exist
     const text = this.editor.text();
     const bytes = encoder.encode(text);
@@ -396,7 +395,7 @@ export class MarkdownEditor extends VimEditor {
     const blocks = this.blocks;
 
     if (!blocks || blocks.length === 0) {
-      super.render();
+      super.draw();
       return;
     }
 

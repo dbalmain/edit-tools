@@ -164,6 +164,7 @@ async function main() {
   state.cases = cases;
 
   state.editor = new VimEditor(document.getElementById("editor"), {
+    extensionEscapeFallback: true,
     language: NAME,
     indent: entry.indent ?? 4,
     lineComment: entry.lineComment,
