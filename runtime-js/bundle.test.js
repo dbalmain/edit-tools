@@ -1321,7 +1321,7 @@ test("both runtimes refuse the same corrupt verbatim tree", () => {
   fs.mkdirSync(pkgDir);
   fs.writeFileSync(treePath, JSON.stringify({ language: "toy", source, root }));
   fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
-  const rust = path.join(__dirname, "..", "rust", "target", "release", "docfmt");
+  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "rust", "target"), "release", "docfmt");
   const result = spawnSync(rust, [treePath, "80"], {
     env: { ...process.env, FMT_PACKAGES: pkgDir },
     encoding: "utf8",
@@ -2495,7 +2495,7 @@ test("both runtimes refuse the same corrupt source partition", () => {
   fs.mkdirSync(pkgDir);
   fs.writeFileSync(treePath, JSON.stringify({ language: "toy", source, root }));
   fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
-  const rust = path.join(__dirname, "..", "rust", "target", "release", "docfmt");
+  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "rust", "target"), "release", "docfmt");
   const result = spawnSync(rust, [treePath, "80"], {
     env: { ...process.env, FMT_PACKAGES: pkgDir },
     encoding: "utf8",
