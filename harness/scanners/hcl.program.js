@@ -44,7 +44,19 @@
 // a zero count; the port writes R_GONE so the two stay apart. Upstream's
 // initial state is also "", the same as a discarded one, while the port's
 // initial state is "" and its discarded one is not: one upstream state, two
-// port states, which behave identically (both stacks empty). Any state
+// port states. scan() treats them alike (both stacks empty), but the parser
+// compares serialized bytes, both to tell whether a token changed the
+// scanner state (ts_lr.mjs's hasExternalScannerStateChange, which error
+// recovery reads) and to decide whether two GLR versions may merge. So a
+// first external token that discards the state reads as a change here and
+// not upstream, and an initial and a discarded version will not merge here
+// where upstream's would. The high-byte collapse runs the other way: two
+// versions holding different high-byte heredoc identifiers (`<<É`, `<<Ü`)
+// serialize alike and may merge here where upstream's may not. Both need an
+// input past a bound or with a high-byte identifier, inside error recovery.
+// The VM always writes its persistent registers, so it cannot serialize a
+// discarded state as "", which is what closing the first gap would take.
+// Any state
 // upstream keeps holds under 1024 identifier bytes. While opening a heredoc
 // the port stops storing bytes once the identifier passes 127 bytes or the
 // stack is full; either way the accept that follows discards the state, as

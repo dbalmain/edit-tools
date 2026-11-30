@@ -7,7 +7,7 @@
     "Every name reference is an identifier inside long_identifier or long_identifier_or_op, and application_expression gives its function no field, so a call target and an argument look the same to a leaf rule. Like upstream's own highlights query, which deliberately has no identifier fallback, this package leaves plain references and call targets variable and paints only what the tree marks: definitions, parameters, types, modules, record and union fields, and union cases.",
     "Type positions are found by ancestor (simple_type, atomic_type, generic_type, postfix_type, type_argument), so a measure annotation like 9.81<m / s ^ 2> paints m and s as types too. Attribute names come first, as decorators, because `[<Measure>]` wraps its name in a simple_type.",
     "String bodies are not nodes (only the quotes and interpolation holes are), so the string kinds are backgrounds. The `{ }` holes and the code inside them keep their own paints.",
-    "In a parameter pattern, a name starting with an upper-case letter paints constant, as a union case (`Some` in `let f (Some x) = x`); the grammar gives the case and its binding the same shape, so this reads the first byte, and an upper-case parameter name paints constant too. A qualified case (`Option.Some`) and a bare nullary one (`let f None = 0`) paint constant the same way. An attribute's arguments paint as ordinary expressions, dotted or not (`[<Example(Config)>]`)."
+    "In a parameter pattern, a name starting with an upper-case letter paints constant, as a union case (`Some` in `let f (Some x) = x`); the grammar gives the case and its binding the same shape, so this reads the first byte, and an upper-case parameter name paints constant too. A qualified case (`Option.Some`) and a bare nullary one (`let f None = 0`) paint constant the same way. An attribute's arguments paint as ordinary expressions, dotted or not (`[<Example(Config)>]`). A typed_pattern row ahead of them keeps a type annotation inside a constructor pattern a type (`let f (Some (x: System.String))`); a qualified case on the pattern side of a typed pattern (`(Option.Some x : T)`) paints type too."
   ],
   "scopes": [
     "comment",
@@ -226,6 +226,12 @@
     "decimal": "number"
   },
   "context": [
+    {
+      "ancestor": "typed_pattern",
+      "parent": "long_identifier",
+      "type": "identifier",
+      "scope": "type"
+    },
     {
       "ancestor": "identifier_pattern",
       "parent": "long_identifier",

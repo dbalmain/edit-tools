@@ -1,16 +1,16 @@
 {
  "language": "fsharp",
  "source_file": "corpus/src/fsharp/operators.fs",
- "source": "module Operators\n\nopen System\n\n[<Literal>]\nlet Answer = 42\n\ntype ExampleAttribute(value: string) =\n    inherit Attribute()\n\nmodule Constants =\n    [<Literal>]\n    let Config = \"config\"\n\n[<Example(Constants.Config)>]\nlet tagged x = x\n\nlet piped x = x |> id |> string\nlet power x = x ** 2.0\nlet composed = id >> string << id\nlet big = 42I\nlet money = 1.0M\nlet wide = 1UL\nlet small = 5uy\nlet unsigned = 3u\nlet longer = 7L\nlet single = 1.5f\nlet hex = 0xFFu\n\nlet f (Some x) = x\nlet g (a, b) = a + b\nlet h ((x: int), y) = x * y\n\n[<Example(Config)>]\nlet tagged = 1\n\nlet unwrap (Option.Some x) = x\nlet orZero None = 0\n",
+ "source": "module Operators\n\nopen System\n\n[<Literal>]\nlet Answer = 42\n\ntype ExampleAttribute(value: string) =\n    inherit Attribute()\n\nmodule Constants =\n    [<Literal>]\n    let Config = \"config\"\n\n[<Example(Constants.Config)>]\nlet tagged x = x\n\nlet piped x = x |> id |> string\nlet power x = x ** 2.0\nlet composed = id >> string << id\nlet big = 42I\nlet money = 1.0M\nlet wide = 1UL\nlet small = 5uy\nlet unsigned = 3u\nlet longer = 7L\nlet single = 1.5f\nlet hex = 0xFFu\n\nlet f (Some x) = x\nlet g (a, b) = a + b\nlet h ((x: int), y) = x * y\n\n[<Example(Config)>]\nlet tagged = 1\n\nlet unwrap (Option.Some x) = x\nlet orZero None = 0\nlet typedSome (Some (x: System.String)) = x\n",
  "root": {
   "type": "file",
   "start": 0,
-  "end": 610,
+  "end": 654,
   "children": [
    {
     "type": "named_module",
     "start": 0,
-    "end": 609,
+    "end": 653,
     "children": [
      {
       "type": "module",
@@ -2473,6 +2473,189 @@
             "start": 608,
             "end": 609,
             "text": "0"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 610,
+      "end": 653,
+      "children": [
+       {
+        "type": "function_or_value_defn",
+        "start": 610,
+        "end": 653,
+        "children": [
+         {
+          "type": "let",
+          "start": 610,
+          "end": 613,
+          "text": "let"
+         },
+         {
+          "type": "function_declaration_left",
+          "start": 614,
+          "end": 649,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 614,
+            "end": 623,
+            "text": "typedSome"
+           },
+           {
+            "type": "argument_patterns",
+            "start": 624,
+            "end": 649,
+            "children": [
+             {
+              "type": "(",
+              "start": 624,
+              "end": 625,
+              "text": "("
+             },
+             {
+              "type": "identifier_pattern",
+              "start": 625,
+              "end": 648,
+              "children": [
+               {
+                "type": "long_identifier_or_op",
+                "start": 625,
+                "end": 629,
+                "children": [
+                 {
+                  "type": "identifier",
+                  "start": 625,
+                  "end": 629,
+                  "text": "Some"
+                 }
+                ]
+               },
+               {
+                "type": "paren_pattern",
+                "start": 630,
+                "end": 648,
+                "children": [
+                 {
+                  "type": "(",
+                  "start": 630,
+                  "end": 631,
+                  "text": "("
+                 },
+                 {
+                  "type": "typed_pattern",
+                  "start": 631,
+                  "end": 647,
+                  "children": [
+                   {
+                    "type": "identifier_pattern",
+                    "start": 631,
+                    "end": 632,
+                    "children": [
+                     {
+                      "type": "long_identifier_or_op",
+                      "start": 631,
+                      "end": 632,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 631,
+                        "end": 632,
+                        "text": "x"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": ":",
+                    "start": 632,
+                    "end": 633,
+                    "text": ":"
+                   },
+                   {
+                    "type": "simple_type",
+                    "start": 634,
+                    "end": 647,
+                    "children": [
+                     {
+                      "type": "long_identifier",
+                      "start": 634,
+                      "end": 647,
+                      "children": [
+                       {
+                        "type": "identifier",
+                        "start": 634,
+                        "end": 640,
+                        "text": "System"
+                       },
+                       {
+                        "type": ".",
+                        "start": 640,
+                        "end": 641,
+                        "text": "."
+                       },
+                       {
+                        "type": "identifier",
+                        "start": 641,
+                        "end": 647,
+                        "text": "String"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": ")",
+                  "start": 647,
+                  "end": 648,
+                  "text": ")"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 648,
+              "end": 649,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 650,
+          "end": 651,
+          "text": "="
+         },
+         {
+          "type": "long_identifier_or_op",
+          "start": 652,
+          "end": 653,
+          "field": "body",
+          "children": [
+           {
+            "type": "long_identifier",
+            "start": 652,
+            "end": 653,
+            "children": [
+             {
+              "type": "identifier",
+              "start": 652,
+              "end": 653,
+              "text": "x"
+             }
+            ]
            }
           ]
          }

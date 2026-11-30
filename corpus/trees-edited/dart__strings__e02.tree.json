@@ -6,7 +6,7 @@
  "edit": {"kind": "replace", "label": "splice 483..572", "start": 136, "old_end": 138, "new_end": 225, "removed": " '", "inserted": ".writeAll(['b', 'c'], ',');\n  print([single, double, escaped, raw, multi, multiDouble, ra"},
  "problems": {"error": 4, "missing": 0},
  "parse": "scratch",
- "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "en_AU.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
  "grammar": "tree-sitter-dart==0.1.0",
  "seed": 0,
  "root":

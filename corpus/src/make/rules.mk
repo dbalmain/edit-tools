@@ -19,3 +19,7 @@ target: ; @echo inline recipe
 .SUFFIXES: .c .o
 .c.o:
 	$(CC) -c $<
+
+BUILD := out
+$(BUILD)/app: main.c
+	$(CC) -o $@ $<

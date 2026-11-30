@@ -36,3 +36,4 @@ let tagged = 1
 
 let unwrap (Option.Some x) = x
 let orZero None = 0
+let typedSome (Some (x: System.String)) = x

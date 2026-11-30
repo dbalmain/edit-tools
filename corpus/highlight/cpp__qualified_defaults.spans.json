@@ -368,5 +368,65 @@
     "start": 270,
     "end": 272,
     "scope": "punctuation"
+  },
+  {
+    "start": 273,
+    "end": 277,
+    "scope": "keyword"
+  },
+  {
+    "start": 278,
+    "end": 286,
+    "scope": "function"
+  },
+  {
+    "start": 286,
+    "end": 288,
+    "scope": "punctuation"
+  },
+  {
+    "start": 289,
+    "end": 291,
+    "scope": "operator"
+  },
+  {
+    "start": 292,
+    "end": 300,
+    "scope": "keyword"
+  },
+  {
+    "start": 300,
+    "end": 301,
+    "scope": "punctuation"
+  },
+  {
+    "start": 301,
+    "end": 304,
+    "scope": "namespace"
+  },
+  {
+    "start": 304,
+    "end": 306,
+    "scope": "punctuation"
+  },
+  {
+    "start": 306,
+    "end": 314,
+    "scope": "namespace"
+  },
+  {
+    "start": 314,
+    "end": 316,
+    "scope": "punctuation"
+  },
+  {
+    "start": 316,
+    "end": 321,
+    "scope": "variable"
+  },
+  {
+    "start": 321,
+    "end": 323,
+    "scope": "punctuation"
   }
 ]

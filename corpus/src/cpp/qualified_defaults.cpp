@@ -8,3 +8,4 @@ void g(int x = app::defaults::make());
 int app::defaults::make() { return value; }
 void sized(int a[app::defaults::size]);
 void guarded() noexcept(app::defaults::flag);
+auto declared() -> decltype(app::defaults::value);

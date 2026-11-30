@@ -1,11 +1,11 @@
 {
  "language": "make",
  "source_file": "corpus/src/make/rules.mk",
- "source": "build/%.o: src/%.c | build\n\t@mkdir -p $(@D)\n\t$(CC) -c $< -o $@\n\nbuild:\n\tmkdir -p $@\n\nlib.a(%.o): %.o\n\t$(AR) rcs $@ $<\n\nout1 out2 &: input\n\tgenerate $< $@\n\ndouble:: first\n\techo $(@F) $(<D)\n\ntarget: ; @echo inline recipe\n\n.SUFFIXES: .c .o\n.c.o:\n\t$(CC) -c $<\n",
+ "source": "build/%.o: src/%.c | build\n\t@mkdir -p $(@D)\n\t$(CC) -c $< -o $@\n\nbuild:\n\tmkdir -p $@\n\nlib.a(%.o): %.o\n\t$(AR) rcs $@ $<\n\nout1 out2 &: input\n\tgenerate $< $@\n\ndouble:: first\n\techo $(@F) $(<D)\n\ntarget: ; @echo inline recipe\n\n.SUFFIXES: .c .o\n.c.o:\n\t$(CC) -c $<\n\nBUILD := out\n$(BUILD)/app: main.c\n\t$(CC) -o $@ $<\n",
  "root": {
   "type": "makefile",
   "start": 0,
-  "end": 256,
+  "end": 307,
   "children": [
    {
     "type": "rule",
@@ -827,7 +827,7 @@
    {
     "type": "rule",
     "start": 237,
-    "end": 256,
+    "end": 257,
     "children": [
      {
       "type": "targets",
@@ -851,7 +851,7 @@
      {
       "type": "recipe",
       "start": 242,
-      "end": 256,
+      "end": 257,
       "children": [
        {
         "type": "\t",
@@ -915,6 +915,208 @@
               "type": "<",
               "start": 254,
               "end": 255,
+              "text": "<"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "variable_assignment",
+    "start": 257,
+    "end": 270,
+    "children": [
+     {
+      "type": "word",
+      "start": 257,
+      "end": 262,
+      "field": "name",
+      "text": "BUILD"
+     },
+     {
+      "type": ":=",
+      "start": 263,
+      "end": 265,
+      "field": "operator",
+      "text": ":="
+     },
+     {
+      "type": "text",
+      "start": 266,
+      "end": 269,
+      "field": "value",
+      "text": "out"
+     }
+    ]
+   },
+   {
+    "type": "rule",
+    "start": 270,
+    "end": 307,
+    "children": [
+     {
+      "type": "targets",
+      "start": 270,
+      "end": 282,
+      "children": [
+       {
+        "type": "concatenation",
+        "start": 270,
+        "end": 282,
+        "children": [
+         {
+          "type": "variable_reference",
+          "start": 270,
+          "end": 278,
+          "children": [
+           {
+            "type": "$",
+            "start": 270,
+            "end": 271,
+            "text": "$"
+           },
+           {
+            "type": "(",
+            "start": 271,
+            "end": 272,
+            "text": "("
+           },
+           {
+            "type": "word",
+            "start": 272,
+            "end": 277,
+            "text": "BUILD"
+           },
+           {
+            "type": ")",
+            "start": 277,
+            "end": 278,
+            "text": ")"
+           }
+          ]
+         },
+         {
+          "type": "word",
+          "start": 278,
+          "end": 282,
+          "text": "/app"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ":",
+      "start": 282,
+      "end": 283,
+      "text": ":"
+     },
+     {
+      "type": "prerequisites",
+      "start": 284,
+      "end": 290,
+      "field": "normal",
+      "children": [
+       {
+        "type": "word",
+        "start": 284,
+        "end": 290,
+        "text": "main.c"
+       }
+      ]
+     },
+     {
+      "type": "recipe",
+      "start": 290,
+      "end": 307,
+      "children": [
+       {
+        "type": "\t",
+        "start": 291,
+        "end": 292,
+        "text": "\t"
+       },
+       {
+        "type": "recipe_line",
+        "start": 292,
+        "end": 306,
+        "children": [
+         {
+          "type": "shell_text",
+          "start": 292,
+          "end": 306,
+          "children": [
+           {
+            "type": "variable_reference",
+            "start": 292,
+            "end": 297,
+            "children": [
+             {
+              "type": "$",
+              "start": 292,
+              "end": 293,
+              "text": "$"
+             },
+             {
+              "type": "(",
+              "start": 293,
+              "end": 294,
+              "text": "("
+             },
+             {
+              "type": "word",
+              "start": 294,
+              "end": 296,
+              "text": "CC"
+             },
+             {
+              "type": ")",
+              "start": 296,
+              "end": 297,
+              "text": ")"
+             }
+            ]
+           },
+           {
+            "type": "automatic_variable",
+            "start": 301,
+            "end": 303,
+            "children": [
+             {
+              "type": "$",
+              "start": 301,
+              "end": 302,
+              "text": "$"
+             },
+             {
+              "type": "@",
+              "start": 302,
+              "end": 303,
+              "text": "@"
+             }
+            ]
+           },
+           {
+            "type": "automatic_variable",
+            "start": 304,
+            "end": 306,
+            "children": [
+             {
+              "type": "$",
+              "start": 304,
+              "end": 305,
+              "text": "$"
+             },
+             {
+              "type": "<",
+              "start": 305,
+              "end": 306,
               "text": "<"
              }
             ]

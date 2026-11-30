@@ -180,7 +180,7 @@
       "scope": "function"
     },
     {
-      "parent": "targets",
+      "ancestor": "targets",
       "type": "word",
       "scope": "function"
     },

@@ -1,8 +1,8 @@
 {
  "language": "cpp",
  "source_file": "corpus/src/cpp/qualified_defaults.cpp",
- "source": "namespace app::defaults {\nconstexpr int value =;\nint make();\n}\n\nvoid f(int x = app::defaults::value);\nvoid g(int x = app::defaults::make());\nint app::defaults::make() { return value; }\nvoid sized(int a[app::defaults::size]);\nvoid guarded() noexcept(app::defaults::flag);\n",
- "base_source": "namespace app::defaults {\nconstexpr int value = 3;\nint make();\n}\n\nvoid f(int x = app::defaults::value);\nvoid g(int x = app::defaults::make());\nint app::defaults::make() { return value; }\nvoid sized(int a[app::defaults::size]);\nvoid guarded() noexcept(app::defaults::flag);\n",
+ "source": "namespace app::defaults {\nconstexpr int value =;\nint make();\n}\n\nvoid f(int x = app::defaults::value);\nvoid g(int x = app::defaults::make());\nint app::defaults::make() { return value; }\nvoid sized(int a[app::defaults::size]);\nvoid guarded() noexcept(app::defaults::flag);\nauto declared() -> decltype(app::defaults::value);\n",
+ "base_source": "namespace app::defaults {\nconstexpr int value = 3;\nint make();\n}\n\nvoid f(int x = app::defaults::value);\nvoid g(int x = app::defaults::make());\nint app::defaults::make() { return value; }\nvoid sized(int a[app::defaults::size]);\nvoid guarded() noexcept(app::defaults::flag);\nauto declared() -> decltype(app::defaults::value);\n",
  "edit": {"kind": "delete", "label": "delete 2B", "start": 47, "old_end": 49, "new_end": 47, "removed": " 3", "inserted": ""},
  "problems": {"error": 1, "missing": 0},
  "parse": "scratch",
@@ -10,7 +10,7 @@
  "grammar": "tree-sitter-cpp==0.23.4",
  "seed": 0,
  "root":
- {"type": "translation_unit", "start": 0, "end": 271, "children": [
+ {"type": "translation_unit", "start": 0, "end": 322, "children": [
   {"type": "namespace_definition", "start": 0, "end": 62, "children": [
    {"type": "namespace", "start": 0, "end": 9, "text": "namespace"},
    {"type": "nested_namespace_specifier", "start": 10, "end": 23, "field": "name", "children": [
@@ -180,6 +180,38 @@
     ]}
    ]},
    {"type": ";", "start": 269, "end": 270, "text": ";"}
+  ]},
+  {"type": "declaration", "start": 271, "end": 321, "children": [
+   {"type": "placeholder_type_specifier", "start": 271, "end": 275, "field": "type", "children": [
+    {"type": "auto", "start": 271, "end": 275, "text": "auto"}
+   ]},
+   {"type": "function_declarator", "start": 276, "end": 320, "field": "declarator", "children": [
+    {"type": "identifier", "start": 276, "end": 284, "field": "declarator", "text": "declared"},
+    {"type": "parameter_list", "start": 284, "end": 286, "field": "parameters", "children": [
+     {"type": "(", "start": 284, "end": 285, "text": "("},
+     {"type": ")", "start": 285, "end": 286, "text": ")"}
+    ]},
+    {"type": "trailing_return_type", "start": 287, "end": 320, "children": [
+     {"type": "->", "start": 287, "end": 289, "text": "->"},
+     {"type": "type_descriptor", "start": 290, "end": 320, "children": [
+      {"type": "decltype", "start": 290, "end": 320, "field": "type", "children": [
+       {"type": "decltype", "start": 290, "end": 298, "text": "decltype"},
+       {"type": "(", "start": 298, "end": 299, "text": "("},
+       {"type": "qualified_identifier", "start": 299, "end": 319, "children": [
+        {"type": "namespace_identifier", "start": 299, "end": 302, "field": "scope", "text": "app"},
+        {"type": "::", "start": 302, "end": 304, "text": "::"},
+        {"type": "qualified_identifier", "start": 304, "end": 319, "field": "name", "children": [
+         {"type": "namespace_identifier", "start": 304, "end": 312, "field": "scope", "text": "defaults"},
+         {"type": "::", "start": 312, "end": 314, "text": "::"},
+         {"type": "identifier", "start": 314, "end": 319, "field": "name", "text": "value"}
+        ]}
+       ]},
+       {"type": ")", "start": 319, "end": 320, "text": ")"}
+      ]}
+     ]}
+    ]}
+   ]},
+   {"type": ";", "start": 320, "end": 321, "text": ";"}
   ]}
  ]}
 }

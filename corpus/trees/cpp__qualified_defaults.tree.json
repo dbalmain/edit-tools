@@ -1,11 +1,11 @@
 {
  "language": "cpp",
  "source_file": "corpus/src/cpp/qualified_defaults.cpp",
- "source": "namespace app::defaults {\nconstexpr int value = 3;\nint make();\n}\n\nvoid f(int x = app::defaults::value);\nvoid g(int x = app::defaults::make());\nint app::defaults::make() { return value; }\nvoid sized(int a[app::defaults::size]);\nvoid guarded() noexcept(app::defaults::flag);\n",
+ "source": "namespace app::defaults {\nconstexpr int value = 3;\nint make();\n}\n\nvoid f(int x = app::defaults::value);\nvoid g(int x = app::defaults::make());\nint app::defaults::make() { return value; }\nvoid sized(int a[app::defaults::size]);\nvoid guarded() noexcept(app::defaults::flag);\nauto declared() -> decltype(app::defaults::value);\n",
  "root": {
   "type": "translation_unit",
   "start": 0,
-  "end": 273,
+  "end": 324,
   "children": [
    {
     "type": "namespace_definition",
@@ -877,6 +877,162 @@
       "type": ";",
       "start": 271,
       "end": 272,
+      "text": ";"
+     }
+    ]
+   },
+   {
+    "type": "declaration",
+    "start": 273,
+    "end": 323,
+    "children": [
+     {
+      "type": "placeholder_type_specifier",
+      "start": 273,
+      "end": 277,
+      "field": "type",
+      "children": [
+       {
+        "type": "auto",
+        "start": 273,
+        "end": 277,
+        "text": "auto"
+       }
+      ]
+     },
+     {
+      "type": "function_declarator",
+      "start": 278,
+      "end": 322,
+      "field": "declarator",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 278,
+        "end": 286,
+        "field": "declarator",
+        "text": "declared"
+       },
+       {
+        "type": "parameter_list",
+        "start": 286,
+        "end": 288,
+        "field": "parameters",
+        "children": [
+         {
+          "type": "(",
+          "start": 286,
+          "end": 287,
+          "text": "("
+         },
+         {
+          "type": ")",
+          "start": 287,
+          "end": 288,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "trailing_return_type",
+        "start": 289,
+        "end": 322,
+        "children": [
+         {
+          "type": "->",
+          "start": 289,
+          "end": 291,
+          "text": "->"
+         },
+         {
+          "type": "type_descriptor",
+          "start": 292,
+          "end": 322,
+          "children": [
+           {
+            "type": "decltype",
+            "start": 292,
+            "end": 322,
+            "field": "type",
+            "children": [
+             {
+              "type": "decltype",
+              "start": 292,
+              "end": 300,
+              "text": "decltype"
+             },
+             {
+              "type": "(",
+              "start": 300,
+              "end": 301,
+              "text": "("
+             },
+             {
+              "type": "qualified_identifier",
+              "start": 301,
+              "end": 321,
+              "children": [
+               {
+                "type": "namespace_identifier",
+                "start": 301,
+                "end": 304,
+                "field": "scope",
+                "text": "app"
+               },
+               {
+                "type": "::",
+                "start": 304,
+                "end": 306,
+                "text": "::"
+               },
+               {
+                "type": "qualified_identifier",
+                "start": 306,
+                "end": 321,
+                "field": "name",
+                "children": [
+                 {
+                  "type": "namespace_identifier",
+                  "start": 306,
+                  "end": 314,
+                  "field": "scope",
+                  "text": "defaults"
+                 },
+                 {
+                  "type": "::",
+                  "start": 314,
+                  "end": 316,
+                  "text": "::"
+                 },
+                 {
+                  "type": "identifier",
+                  "start": 316,
+                  "end": 321,
+                  "field": "name",
+                  "text": "value"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 321,
+              "end": 322,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ";",
+      "start": 322,
+      "end": 323,
       "text": ";"
      }
     ]
