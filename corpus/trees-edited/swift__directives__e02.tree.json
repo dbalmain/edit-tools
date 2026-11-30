@@ -6,7 +6,7 @@
  "edit": {"kind": "delete", "label": "delete 4B", "start": 623, "old_end": 627, "new_end": 623, "removed": "0 ==", "inserted": ""},
  "problems": {"error": 2, "missing": 0},
  "parse": "scratch",
- "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "en_AU.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
  "grammar": "tree-sitter-swift==0.7.4",
  "seed": 0,
  "root":
