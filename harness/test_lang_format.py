@@ -12,7 +12,7 @@ import node_suite
 
 class LangFormatInjectionsTest(unittest.TestCase):
     def test_lang_format_injections_off(self):
-        node_suite.assert_passed(self, "lang_format.test.mjs", 20)
+        node_suite.assert_passed(self, "lang_format.test.mjs", 24)
 
 
 if __name__ == "__main__":

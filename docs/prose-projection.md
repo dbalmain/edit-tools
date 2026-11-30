@@ -401,8 +401,10 @@ An inline bare colon uses the same two-gap protection. A source line starting
 with a definition marker also depends on the previous paragraph's line
 structure. Both producers keep the paragraph containing the marker verbatim.
 When the marker starts its paragraph, they also keep a preceding candidate
-term and the intervening blank lines verbatim. The formatter tests compare the
-rendered structure using markdown-it-deflist.
+term and the intervening blank lines verbatim. A following continuation
+prefix stays with the protected span so a quoted list keeps the boundary
+before its next block. The formatter tests compare the rendered structure
+using markdown-it-deflist.
 
 **The first-atom policy, stated because nothing stated it.** A hazardous first
 atom is *not* refused. `refusal()` has always refused a match in any atom

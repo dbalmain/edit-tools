@@ -887,6 +887,11 @@ def project(doc: dict) -> dict:
         child_in_list_item = in_list_item or node["type"] == "list_item"
         children = node.get("children", [])
         for first, last in reversed(_definition_groups(children, source)):
+            # A quoted list can put a blank quote line inside the paragraph
+            # and the next line's prefix in a sibling token. Keep that prefix
+            # with the verbatim text so the separator cannot spend the blank.
+            while last + 1 < len(children) and children[last + 1]["type"] == "block_continuation":
+                last += 1
             children[first : last + 1] = [{
                 "type": "paragraph",
                 "start": children[first]["start"],

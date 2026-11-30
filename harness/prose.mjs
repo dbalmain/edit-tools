@@ -511,7 +511,11 @@ export function project(doc) {
     }
     const childInListItem = inListItem || node.type === "list_item";
     const children = node.children ?? [];
-    for (const [first, last] of definitionGroups(children, source).reverse()) {
+    for (const [first, lastParagraph] of definitionGroups(children, source).reverse()) {
+      let last = lastParagraph;
+      // A quoted list's following prefix can be a sibling token. Keep it
+      // with the verbatim text so the separator cannot spend the blank.
+      while (children[last + 1]?.type === "block_continuation") last += 1;
       children.splice(first, last - first + 1, {
         type: "paragraph",
         start: children[first].start,

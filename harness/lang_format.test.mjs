@@ -172,17 +172,21 @@ test("an unfinished opener reported as a host syntax error still refuses", async
 const markdownIt = new MarkdownIt().use(deflist);
 const rendered = (text) => markdownIt.render(text).replace(/\s+/g, " ");
 const exec = promisify(execFile);
-for (const [label, source, width, definitions] of [
+for (const [label, source, width, definitions, wraps = false] of [
   ["long term", "A long term with many words\n: a long definition with many words\n", 16, 1],
   ["two preceding lines", "First term\nSecond term\n: a long definition with many words\n", 80, 0],
   ["blank before definition", "A long term with many words\n\n: a long definition with many words\n", 16, 1],
   ["two blanks before marker", "First term\n\n\n: a long definition with many words\n", 80, 0],
   ["quoted loose term", "> A long term with many words\n>\n> : a long definition with many words\n", 16, 1],
   ["list with a loose term", "- A long term with many words\n\n  : a long definition with many words\n", 16, 1],
+  ["quoted list with two terms", "> - A long term with many words\n>   : first definition\n> \n>   Another term\n>   : second definition\n", 16, 2],
+  ["quoted list with ordinary prose after the definition", "> - A long term with many words\n>   : first definition\n> \n>   More prose to reflow across this paragraph\n", 16, 1, true],
+  ["quoted list with a second definition paragraph", "> - A long term with many words\n>   : first definition\n> \n>     Second paragraph within the definition\n", 16, 1],
+  ["quoted list inside a definition", "> - A long term with many words\n>   : first definition\n> \n>     - A list within this definition\n", 16, 1],
   ["second term and repeated definitions", "A long term with many words\n: first definition with many words\n: second definition\n\nAnother long term with many words\n: another definition\n", 16, 3],
   ["tilde after blank", "Another long term with many words\n\n~ a long definition\n", 16, 1],
   ["indented definition marker", "A long term with many words\n  : a long definition\n", 16, 1],
-  ["inline colon", "Some ordinary prose : with another word\n", 16, 0],
+  ["inline colon", "Some ordinary prose : with another word\n", 16, 0, true],
 ]) {
   test(`both prose producers preserve rendered definition-list structure: ${label}`, async () => {
     prepare();
@@ -203,6 +207,6 @@ for (const [label, source, width, definitions] of [
     assert.equal(rendered(python), expected, "Python projection");
     assert.equal(rendered(js), expected, "JavaScript projection");
     assert.equal(js, python, "matching layout");
-    if (label === "inline colon") assert.notEqual(js, source, "ordinary prose still wraps");
+    if (wraps) assert.notEqual(js, source, "ordinary prose still wraps");
   });
 }
