@@ -1,11 +1,11 @@
 {
  "language": "elixir",
  "source_file": "corpus/src/elixir/binaries.exs",
- "source": "bin = <<1, 2, 3>>\nsized = <<x::size(8), rest::binary>>\nutf = <<\"héllo\"::utf8>>\n<<head, tail::binary>> = bin\npinned = ^head\ncaptured = &(&1 + &2)\ncaptured_fun = &String.upcase/1\nstruct = %Geometry.Shape{name: \"sq\", sides: 4}\nupdated = %{struct | sides: 5}\naccess = map[:key]\ndot = map.key\ncall = Mod.fun(arg)\nremote = :erlang.term_to_binary(bin)\nanon = fn x, y -> x + y end\ndefault = fn x \\\\ 1 -> x end\n",
+ "source": "bin = <<1, 2, 3>>\nsized = <<x::size(8), rest::binary>>\nutf = <<\"héllo\"::utf8>>\n<<head, tail::binary>> = bin\npinned = ^head\ncaptured = &(&1 + &2)\ncaptured_fun = &String.upcase/1\nstruct = %Geometry.Shape{name: \"sq\", sides: 4}\nupdated = %{struct | sides: 5}\naccess = map[:key]\ndot = map.key\ncall = Mod.fun(arg)\nremote = :erlang.term_to_binary(bin)\nanon = fn x, y -> x + y end\ndefault = fn x \\\\ 1 -> x end\n\nempty = <<>>\n<<len::unsigned-big-size(16), rest::binary>> = packet\n",
  "root": {
   "type": "source",
   "start": 0,
-  "end": 403,
+  "end": 471,
   "children": [
    {
     "type": "binary_operator",
@@ -1377,6 +1377,227 @@
         "text": "end"
        }
       ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 404,
+    "end": 416,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 404,
+      "end": 409,
+      "field": "left",
+      "text": "empty"
+     },
+     {
+      "type": "=",
+      "start": 410,
+      "end": 411,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "bitstring",
+      "start": 412,
+      "end": 416,
+      "field": "right",
+      "children": [
+       {
+        "type": "<<",
+        "start": 412,
+        "end": 414,
+        "text": "<<"
+       },
+       {
+        "type": ">>",
+        "start": 414,
+        "end": 416,
+        "text": ">>"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 417,
+    "end": 470,
+    "children": [
+     {
+      "type": "bitstring",
+      "start": 417,
+      "end": 461,
+      "field": "left",
+      "children": [
+       {
+        "type": "<<",
+        "start": 417,
+        "end": 419,
+        "text": "<<"
+       },
+       {
+        "type": "binary_operator",
+        "start": 419,
+        "end": 445,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 419,
+          "end": 422,
+          "field": "left",
+          "text": "len"
+         },
+         {
+          "type": "::",
+          "start": 422,
+          "end": 424,
+          "field": "operator",
+          "text": "::"
+         },
+         {
+          "type": "binary_operator",
+          "start": 424,
+          "end": 445,
+          "field": "right",
+          "children": [
+           {
+            "type": "binary_operator",
+            "start": 424,
+            "end": 436,
+            "field": "left",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 424,
+              "end": 432,
+              "field": "left",
+              "text": "unsigned"
+             },
+             {
+              "type": "-",
+              "start": 432,
+              "end": 433,
+              "field": "operator",
+              "text": "-"
+             },
+             {
+              "type": "identifier",
+              "start": 433,
+              "end": 436,
+              "field": "right",
+              "text": "big"
+             }
+            ]
+           },
+           {
+            "type": "-",
+            "start": 436,
+            "end": 437,
+            "field": "operator",
+            "text": "-"
+           },
+           {
+            "type": "call",
+            "start": 437,
+            "end": 445,
+            "field": "right",
+            "children": [
+             {
+              "type": "identifier",
+              "start": 437,
+              "end": 441,
+              "field": "target",
+              "text": "size"
+             },
+             {
+              "type": "arguments",
+              "start": 441,
+              "end": 445,
+              "children": [
+               {
+                "type": "(",
+                "start": 441,
+                "end": 442,
+                "text": "("
+               },
+               {
+                "type": "integer",
+                "start": 442,
+                "end": 444,
+                "text": "16"
+               },
+               {
+                "type": ")",
+                "start": 444,
+                "end": 445,
+                "text": ")"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": ",",
+        "start": 445,
+        "end": 446,
+        "text": ","
+       },
+       {
+        "type": "binary_operator",
+        "start": 447,
+        "end": 459,
+        "children": [
+         {
+          "type": "identifier",
+          "start": 447,
+          "end": 451,
+          "field": "left",
+          "text": "rest"
+         },
+         {
+          "type": "::",
+          "start": 451,
+          "end": 453,
+          "field": "operator",
+          "text": "::"
+         },
+         {
+          "type": "identifier",
+          "start": 453,
+          "end": 459,
+          "field": "right",
+          "text": "binary"
+         }
+        ]
+       },
+       {
+        "type": ">>",
+        "start": 459,
+        "end": 461,
+        "text": ">>"
+       }
+      ]
+     },
+     {
+      "type": "=",
+      "start": 462,
+      "end": 463,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "identifier",
+      "start": 464,
+      "end": 470,
+      "field": "right",
+      "text": "packet"
      }
     ]
    }

@@ -1,8 +1,8 @@
 {
  "language": "elixir",
  "source_file": "corpus/src/elixir/binaries.exs",
- "source": "bin1, 2, 3>>\nsized = <<x::size(8), rest::binary>>\nutf = <<\"héllo\"::utf8>>\n<<head, tail::binary>> = bin\npinned = ^head\ncaptured = &(&1 + &2)\ncaptured_fun = &String.upcase/1\nstruct = %Geometry.Shape{name: \"sq\", sides: 4}\nupdated = %{struct | sides: 5}\naccess = map[:key]\ndot = map.key\ncall = Mod.fun(arg)\nremote = :erlang.term_to_binary(bin)\nanon = fn x, y -> x + y end\ndefault = fn x \\\\ 1 -> x end\n",
- "base_source": "bin = <<1, 2, 3>>\nsized = <<x::size(8), rest::binary>>\nutf = <<\"héllo\"::utf8>>\n<<head, tail::binary>> = bin\npinned = ^head\ncaptured = &(&1 + &2)\ncaptured_fun = &String.upcase/1\nstruct = %Geometry.Shape{name: \"sq\", sides: 4}\nupdated = %{struct | sides: 5}\naccess = map[:key]\ndot = map.key\ncall = Mod.fun(arg)\nremote = :erlang.term_to_binary(bin)\nanon = fn x, y -> x + y end\ndefault = fn x \\\\ 1 -> x end\n",
+ "source": "bin1, 2, 3>>\nsized = <<x::size(8), rest::binary>>\nutf = <<\"héllo\"::utf8>>\n<<head, tail::binary>> = bin\npinned = ^head\ncaptured = &(&1 + &2)\ncaptured_fun = &String.upcase/1\nstruct = %Geometry.Shape{name: \"sq\", sides: 4}\nupdated = %{struct | sides: 5}\naccess = map[:key]\ndot = map.key\ncall = Mod.fun(arg)\nremote = :erlang.term_to_binary(bin)\nanon = fn x, y -> x + y end\ndefault = fn x \\\\ 1 -> x end\n\nempty = <<>>\n<<len::unsigned-big-size(16), rest::binary>> = packet\n",
+ "base_source": "bin = <<1, 2, 3>>\nsized = <<x::size(8), rest::binary>>\nutf = <<\"héllo\"::utf8>>\n<<head, tail::binary>> = bin\npinned = ^head\ncaptured = &(&1 + &2)\ncaptured_fun = &String.upcase/1\nstruct = %Geometry.Shape{name: \"sq\", sides: 4}\nupdated = %{struct | sides: 5}\naccess = map[:key]\ndot = map.key\ncall = Mod.fun(arg)\nremote = :erlang.term_to_binary(bin)\nanon = fn x, y -> x + y end\ndefault = fn x \\\\ 1 -> x end\n\nempty = <<>>\n<<len::unsigned-big-size(16), rest::binary>> = packet\n",
  "edit": {"kind": "delete", "label": "delete 5B", "start": 3, "old_end": 8, "new_end": 3, "removed": " = <<", "inserted": ""},
  "problems": {"error": 2, "missing": 0},
  "parse": "scratch",
@@ -10,7 +10,7 @@
  "grammar": "tree-sitter-elixir==0.3.5",
  "seed": 0,
  "root":
- {"type": "source", "start": 0, "end": 398, "children": [
+ {"type": "source", "start": 0, "end": 466, "children": [
   {"type": "ERROR", "start": 0, "end": 8, "children": [
    {"type": "identifier", "start": 0, "end": 4, "text": "bin1"},
    {"type": ",", "start": 4, "end": 5, "text": ","},
@@ -276,6 +276,48 @@
     ]},
     {"type": "end", "start": 394, "end": 397, "text": "end"}
    ]}
+  ]},
+  {"type": "binary_operator", "start": 399, "end": 411, "children": [
+   {"type": "identifier", "start": 399, "end": 404, "field": "left", "text": "empty"},
+   {"type": "=", "start": 405, "end": 406, "field": "operator", "text": "="},
+   {"type": "bitstring", "start": 407, "end": 411, "field": "right", "children": [
+    {"type": "<<", "start": 407, "end": 409, "text": "<<"},
+    {"type": ">>", "start": 409, "end": 411, "text": ">>"}
+   ]}
+  ]},
+  {"type": "binary_operator", "start": 412, "end": 465, "children": [
+   {"type": "bitstring", "start": 412, "end": 456, "field": "left", "children": [
+    {"type": "<<", "start": 412, "end": 414, "text": "<<"},
+    {"type": "binary_operator", "start": 414, "end": 440, "children": [
+     {"type": "identifier", "start": 414, "end": 417, "field": "left", "text": "len"},
+     {"type": "::", "start": 417, "end": 419, "field": "operator", "text": "::"},
+     {"type": "binary_operator", "start": 419, "end": 440, "field": "right", "children": [
+      {"type": "binary_operator", "start": 419, "end": 431, "field": "left", "children": [
+       {"type": "identifier", "start": 419, "end": 427, "field": "left", "text": "unsigned"},
+       {"type": "-", "start": 427, "end": 428, "field": "operator", "text": "-"},
+       {"type": "identifier", "start": 428, "end": 431, "field": "right", "text": "big"}
+      ]},
+      {"type": "-", "start": 431, "end": 432, "field": "operator", "text": "-"},
+      {"type": "call", "start": 432, "end": 440, "field": "right", "children": [
+       {"type": "identifier", "start": 432, "end": 436, "field": "target", "text": "size"},
+       {"type": "arguments", "start": 436, "end": 440, "children": [
+        {"type": "(", "start": 436, "end": 437, "text": "("},
+        {"type": "integer", "start": 437, "end": 439, "text": "16"},
+        {"type": ")", "start": 439, "end": 440, "text": ")"}
+       ]}
+      ]}
+     ]}
+    ]},
+    {"type": ",", "start": 440, "end": 441, "text": ","},
+    {"type": "binary_operator", "start": 442, "end": 454, "children": [
+     {"type": "identifier", "start": 442, "end": 446, "field": "left", "text": "rest"},
+     {"type": "::", "start": 446, "end": 448, "field": "operator", "text": "::"},
+     {"type": "identifier", "start": 448, "end": 454, "field": "right", "text": "binary"}
+    ]},
+    {"type": ">>", "start": 454, "end": 456, "text": ">>"}
+   ]},
+   {"type": "=", "start": 457, "end": 458, "field": "operator", "text": "="},
+   {"type": "identifier", "start": 459, "end": 465, "field": "right", "text": "packet"}
   ]}
  ]}
 }

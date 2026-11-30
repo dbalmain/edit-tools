@@ -628,5 +628,105 @@
     "start": 399,
     "end": 402,
     "scope": "keyword"
+  },
+  {
+    "start": 404,
+    "end": 409,
+    "scope": "variable"
+  },
+  {
+    "start": 410,
+    "end": 411,
+    "scope": "operator"
+  },
+  {
+    "start": 412,
+    "end": 416,
+    "scope": "punctuation"
+  },
+  {
+    "start": 417,
+    "end": 419,
+    "scope": "punctuation"
+  },
+  {
+    "start": 419,
+    "end": 422,
+    "scope": "variable"
+  },
+  {
+    "start": 422,
+    "end": 424,
+    "scope": "operator"
+  },
+  {
+    "start": 424,
+    "end": 432,
+    "scope": "variable"
+  },
+  {
+    "start": 432,
+    "end": 433,
+    "scope": "operator"
+  },
+  {
+    "start": 433,
+    "end": 436,
+    "scope": "variable"
+  },
+  {
+    "start": 436,
+    "end": 437,
+    "scope": "operator"
+  },
+  {
+    "start": 437,
+    "end": 441,
+    "scope": "function"
+  },
+  {
+    "start": 441,
+    "end": 442,
+    "scope": "punctuation"
+  },
+  {
+    "start": 442,
+    "end": 444,
+    "scope": "number"
+  },
+  {
+    "start": 444,
+    "end": 446,
+    "scope": "punctuation"
+  },
+  {
+    "start": 447,
+    "end": 451,
+    "scope": "variable"
+  },
+  {
+    "start": 451,
+    "end": 453,
+    "scope": "operator"
+  },
+  {
+    "start": 453,
+    "end": 459,
+    "scope": "variable"
+  },
+  {
+    "start": 459,
+    "end": 461,
+    "scope": "punctuation"
+  },
+  {
+    "start": 462,
+    "end": 463,
+    "scope": "operator"
+  },
+  {
+    "start": 464,
+    "end": 470,
+    "scope": "variable"
   }
 ]

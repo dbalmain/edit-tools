@@ -1,11 +1,11 @@
 {
  "language": "elixir",
  "source_file": "corpus/src/elixir/sigils.exs",
- "source": "regex = ~r/a+b/i\nregex_escape = ~r/a\\/b/\nparen = ~s(with [brackets] and #{interp})\ncurly = ~w{one two three}a\nsquare = ~s[square]\nangle = ~s<angle>\nbar = ~s|bar|\ndouble = ~s\"double\"\nsingle = ~s'single'\nheredoc_sigil = ~s\"\"\"\n  heredoc sigil\n  \"\"\"\nraw_paren = ~S(no #{interp} here)\nraw_curly = ~S{raw}\nraw_square = ~S[raw]\nraw_angle = ~S<raw>\nraw_bar = ~S|raw \\| bar|\nraw_slash = ~S/raw/\nraw_double = ~S\"raw \\\" double\"\nraw_single = ~S'raw'\nraw_heredoc = ~S\"\"\"\n  raw heredoc\n  \"\"\"\nraw_single_heredoc = ~S'''\n  raw single heredoc\n  '''\ndate = ~D[2026-11-30]\ncustom = ~x/custom/\n",
+ "source": "regex = ~r/a+b/i\nregex_escape = ~r/a\\/b/\nparen = ~s(with [brackets] and #{interp})\ncurly = ~w{one two three}a\nsquare = ~s[square]\nangle = ~s<angle>\nbar = ~s|bar|\ndouble = ~s\"double\"\nsingle = ~s'single'\nheredoc_sigil = ~s\"\"\"\n  heredoc sigil\n  \"\"\"\nraw_paren = ~S(no #{interp} here)\nraw_curly = ~S{raw}\nraw_square = ~S[raw]\nraw_angle = ~S<raw>\nraw_bar = ~S|raw \\| bar|\nraw_slash = ~S/raw/\nraw_double = ~S\"raw \\\" double\"\nraw_single = ~S'raw'\nraw_heredoc = ~S\"\"\"\n  raw heredoc\n  \"\"\"\nraw_single_heredoc = ~S'''\n  raw single heredoc\n  '''\ndate = ~D[2026-11-30]\ncustom = ~x/custom/\n\npage = ~H\"\"\"\n<p>#{@name}</p>\n\"\"\"\nhtml = ~HTML\"\"\"\n<b>bold</b>\n\"\"\"\njson = ~JSON\"{\\\"a\\\": 1}\"\n",
  "root": {
   "type": "source",
   "start": 0,
-  "end": 574,
+  "end": 665,
   "children": [
    {
     "type": "binary_operator",
@@ -1417,6 +1417,213 @@
         "end": 573,
         "field": "quoted_end",
         "text": "/"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 575,
+    "end": 607,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 575,
+      "end": 579,
+      "field": "left",
+      "text": "page"
+     },
+     {
+      "type": "=",
+      "start": 580,
+      "end": 581,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "sigil",
+      "start": 582,
+      "end": 607,
+      "field": "right",
+      "children": [
+       {
+        "type": "~",
+        "start": 582,
+        "end": 583,
+        "text": "~"
+       },
+       {
+        "type": "sigil_name",
+        "start": 583,
+        "end": 584,
+        "text": "H"
+       },
+       {
+        "type": "\"\"\"",
+        "start": 584,
+        "end": 587,
+        "field": "quoted_start",
+        "text": "\"\"\""
+       },
+       {
+        "type": "quoted_content",
+        "start": 587,
+        "end": 604,
+        "text": "\n<p>#{@name}</p>\n"
+       },
+       {
+        "type": "\"\"\"",
+        "start": 604,
+        "end": 607,
+        "field": "quoted_end",
+        "text": "\"\"\""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 608,
+    "end": 639,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 608,
+      "end": 612,
+      "field": "left",
+      "text": "html"
+     },
+     {
+      "type": "=",
+      "start": 613,
+      "end": 614,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "sigil",
+      "start": 615,
+      "end": 639,
+      "field": "right",
+      "children": [
+       {
+        "type": "~",
+        "start": 615,
+        "end": 616,
+        "text": "~"
+       },
+       {
+        "type": "sigil_name",
+        "start": 616,
+        "end": 620,
+        "text": "HTML"
+       },
+       {
+        "type": "\"\"\"",
+        "start": 620,
+        "end": 623,
+        "field": "quoted_start",
+        "text": "\"\"\""
+       },
+       {
+        "type": "quoted_content",
+        "start": 623,
+        "end": 636,
+        "text": "\n<b>bold</b>\n"
+       },
+       {
+        "type": "\"\"\"",
+        "start": 636,
+        "end": 639,
+        "field": "quoted_end",
+        "text": "\"\"\""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 640,
+    "end": 664,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 640,
+      "end": 644,
+      "field": "left",
+      "text": "json"
+     },
+     {
+      "type": "=",
+      "start": 645,
+      "end": 646,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "sigil",
+      "start": 647,
+      "end": 664,
+      "field": "right",
+      "children": [
+       {
+        "type": "~",
+        "start": 647,
+        "end": 648,
+        "text": "~"
+       },
+       {
+        "type": "sigil_name",
+        "start": 648,
+        "end": 652,
+        "text": "JSON"
+       },
+       {
+        "type": "\"",
+        "start": 652,
+        "end": 653,
+        "field": "quoted_start",
+        "text": "\""
+       },
+       {
+        "type": "quoted_content",
+        "start": 653,
+        "end": 654,
+        "text": "{"
+       },
+       {
+        "type": "escape_sequence",
+        "start": 654,
+        "end": 656,
+        "text": "\\\""
+       },
+       {
+        "type": "quoted_content",
+        "start": 656,
+        "end": 657,
+        "text": "a"
+       },
+       {
+        "type": "escape_sequence",
+        "start": 657,
+        "end": 659,
+        "text": "\\\""
+       },
+       {
+        "type": "quoted_content",
+        "start": 659,
+        "end": 663,
+        "text": ": 1}"
+       },
+       {
+        "type": "\"",
+        "start": 663,
+        "end": 664,
+        "field": "quoted_end",
+        "text": "\""
        }
       ]
      }

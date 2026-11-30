@@ -1,11 +1,11 @@
 {
  "language": "elixir",
  "source_file": "corpus/src/elixir/basics.exs",
- "source": "# Values, atoms and operators.\nanswer = 42\npi = 3.14159\nbig = 1_000_000\nhex = 0xFF\nchar = ?a\nflag = true and not false\nnothing = nil\natom = :ok\nquoted_atom = :\"with spaces\"\nsingle_atom = :'single'\ntuple = {:ok, \"value\"}\nlist = [1, 2, 3]\nkeyword = [name: \"Ada\", age: 36]\nmap = %{\"key\" => 1, other: 2}\nrange = 1..10\nstepped = 1..10//2\nconcat = \"a\" <> \"b\"\njoined = [1] ++ [2] -- [1]\npiped = list |> Enum.map(&(&1 * 2)) |> Enum.sum()\nnegative = -1\npositive = +1\nspaced = answer - 1\nunary = answer + -1\nin_list = 1 in list\nnot_in_list = 4 not in list\nnot_in_spaced = 4 not   in list\ncmp = answer >= 1 and answer <= 100 or answer != 7\nstrict = answer === 42 and answer !== 41\nbits = Bitwise.band(1, 3) ||| 4\n",
+ "source": "# Values, atoms and operators.\nanswer = 42\npi = 3.14159\nbig = 1_000_000\nhex = 0xFF\nchar = ?a\nflag = true and not false\nnothing = nil\natom = :ok\nquoted_atom = :\"with spaces\"\nsingle_atom = :'single'\ntuple = {:ok, \"value\"}\nlist = [1, 2, 3]\nkeyword = [name: \"Ada\", age: 36]\nmap = %{\"key\" => 1, other: 2}\nrange = 1..10\nstepped = 1..10//2\nconcat = \"a\" <> \"b\"\njoined = [1] ++ [2] -- [1]\npiped = list |> Enum.map(&(&1 * 2)) |> Enum.sum()\nnegative = -1\npositive = +1\nspaced = answer - 1\nunary = answer + -1\nin_list = 1 in list\nnot_in_list = 4 not in list\nnot_in_spaced = 4 not   in list\ncmp = answer >= 1 and answer <= 100 or answer != 7\nstrict = answer === 42 and answer !== 41\nbits = Bitwise.band(1, 3) ||| 4\n\nkey_atom = :\"user_#{id + 1}\"\nescaped_atom = :\"a\\nb\"\nopts = [\"key\": 1, \"k_#{id}\": 2, \"a\\nb\": 3]\nnegated = not is_nil(x)\nbang = !valid?(x)\nneg = -abs(x)\ncaptured = &foo(&1)\nmask = ~~~flags\n",
  "root": {
   "type": "source",
   "start": 0,
-  "end": 702,
+  "end": 890,
   "children": [
    {
     "type": "comment",
@@ -2090,6 +2090,760 @@
         "end": 701,
         "field": "right",
         "text": "4"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 703,
+    "end": 731,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 703,
+      "end": 711,
+      "field": "left",
+      "text": "key_atom"
+     },
+     {
+      "type": "=",
+      "start": 712,
+      "end": 713,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "quoted_atom",
+      "start": 714,
+      "end": 731,
+      "field": "right",
+      "children": [
+       {
+        "type": ":",
+        "start": 714,
+        "end": 715,
+        "text": ":"
+       },
+       {
+        "type": "\"",
+        "start": 715,
+        "end": 716,
+        "field": "quoted_start",
+        "text": "\""
+       },
+       {
+        "type": "quoted_content",
+        "start": 716,
+        "end": 721,
+        "text": "user_"
+       },
+       {
+        "type": "interpolation",
+        "start": 721,
+        "end": 730,
+        "children": [
+         {
+          "type": "#{",
+          "start": 721,
+          "end": 723,
+          "text": "#{"
+         },
+         {
+          "type": "binary_operator",
+          "start": 723,
+          "end": 729,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 723,
+            "end": 725,
+            "field": "left",
+            "text": "id"
+           },
+           {
+            "type": "+",
+            "start": 726,
+            "end": 727,
+            "field": "operator",
+            "text": "+"
+           },
+           {
+            "type": "integer",
+            "start": 728,
+            "end": 729,
+            "field": "right",
+            "text": "1"
+           }
+          ]
+         },
+         {
+          "type": "}",
+          "start": 729,
+          "end": 730,
+          "text": "}"
+         }
+        ]
+       },
+       {
+        "type": "\"",
+        "start": 730,
+        "end": 731,
+        "field": "quoted_end",
+        "text": "\""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 732,
+    "end": 754,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 732,
+      "end": 744,
+      "field": "left",
+      "text": "escaped_atom"
+     },
+     {
+      "type": "=",
+      "start": 745,
+      "end": 746,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "quoted_atom",
+      "start": 747,
+      "end": 754,
+      "field": "right",
+      "children": [
+       {
+        "type": ":",
+        "start": 747,
+        "end": 748,
+        "text": ":"
+       },
+       {
+        "type": "\"",
+        "start": 748,
+        "end": 749,
+        "field": "quoted_start",
+        "text": "\""
+       },
+       {
+        "type": "quoted_content",
+        "start": 749,
+        "end": 750,
+        "text": "a"
+       },
+       {
+        "type": "escape_sequence",
+        "start": 750,
+        "end": 752,
+        "text": "\\n"
+       },
+       {
+        "type": "quoted_content",
+        "start": 752,
+        "end": 753,
+        "text": "b"
+       },
+       {
+        "type": "\"",
+        "start": 753,
+        "end": 754,
+        "field": "quoted_end",
+        "text": "\""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 755,
+    "end": 797,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 755,
+      "end": 759,
+      "field": "left",
+      "text": "opts"
+     },
+     {
+      "type": "=",
+      "start": 760,
+      "end": 761,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "list",
+      "start": 762,
+      "end": 797,
+      "field": "right",
+      "children": [
+       {
+        "type": "[",
+        "start": 762,
+        "end": 763,
+        "text": "["
+       },
+       {
+        "type": "keywords",
+        "start": 763,
+        "end": 796,
+        "children": [
+         {
+          "type": "pair",
+          "start": 763,
+          "end": 771,
+          "children": [
+           {
+            "type": "quoted_keyword",
+            "start": 763,
+            "end": 770,
+            "field": "key",
+            "children": [
+             {
+              "type": "\"",
+              "start": 763,
+              "end": 764,
+              "field": "quoted_start",
+              "text": "\""
+             },
+             {
+              "type": "quoted_content",
+              "start": 764,
+              "end": 767,
+              "text": "key"
+             },
+             {
+              "type": "\"",
+              "start": 767,
+              "end": 768,
+              "field": "quoted_end",
+              "text": "\""
+             }
+            ]
+           },
+           {
+            "type": "integer",
+            "start": 770,
+            "end": 771,
+            "field": "value",
+            "text": "1"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 771,
+          "end": 772,
+          "text": ","
+         },
+         {
+          "type": "pair",
+          "start": 773,
+          "end": 785,
+          "children": [
+           {
+            "type": "quoted_keyword",
+            "start": 773,
+            "end": 784,
+            "field": "key",
+            "children": [
+             {
+              "type": "\"",
+              "start": 773,
+              "end": 774,
+              "field": "quoted_start",
+              "text": "\""
+             },
+             {
+              "type": "quoted_content",
+              "start": 774,
+              "end": 776,
+              "text": "k_"
+             },
+             {
+              "type": "interpolation",
+              "start": 776,
+              "end": 781,
+              "children": [
+               {
+                "type": "#{",
+                "start": 776,
+                "end": 778,
+                "text": "#{"
+               },
+               {
+                "type": "identifier",
+                "start": 778,
+                "end": 780,
+                "text": "id"
+               },
+               {
+                "type": "}",
+                "start": 780,
+                "end": 781,
+                "text": "}"
+               }
+              ]
+             },
+             {
+              "type": "\"",
+              "start": 781,
+              "end": 782,
+              "field": "quoted_end",
+              "text": "\""
+             }
+            ]
+           },
+           {
+            "type": "integer",
+            "start": 784,
+            "end": 785,
+            "field": "value",
+            "text": "2"
+           }
+          ]
+         },
+         {
+          "type": ",",
+          "start": 785,
+          "end": 786,
+          "text": ","
+         },
+         {
+          "type": "pair",
+          "start": 787,
+          "end": 796,
+          "children": [
+           {
+            "type": "quoted_keyword",
+            "start": 787,
+            "end": 795,
+            "field": "key",
+            "children": [
+             {
+              "type": "\"",
+              "start": 787,
+              "end": 788,
+              "field": "quoted_start",
+              "text": "\""
+             },
+             {
+              "type": "quoted_content",
+              "start": 788,
+              "end": 789,
+              "text": "a"
+             },
+             {
+              "type": "escape_sequence",
+              "start": 789,
+              "end": 791,
+              "text": "\\n"
+             },
+             {
+              "type": "quoted_content",
+              "start": 791,
+              "end": 792,
+              "text": "b"
+             },
+             {
+              "type": "\"",
+              "start": 792,
+              "end": 793,
+              "field": "quoted_end",
+              "text": "\""
+             }
+            ]
+           },
+           {
+            "type": "integer",
+            "start": 795,
+            "end": 796,
+            "field": "value",
+            "text": "3"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "]",
+        "start": 796,
+        "end": 797,
+        "text": "]"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 798,
+    "end": 821,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 798,
+      "end": 805,
+      "field": "left",
+      "text": "negated"
+     },
+     {
+      "type": "=",
+      "start": 806,
+      "end": 807,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "unary_operator",
+      "start": 808,
+      "end": 821,
+      "field": "right",
+      "children": [
+       {
+        "type": "not",
+        "start": 808,
+        "end": 811,
+        "field": "operator",
+        "text": "not"
+       },
+       {
+        "type": "call",
+        "start": 812,
+        "end": 821,
+        "field": "operand",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 812,
+          "end": 818,
+          "field": "target",
+          "text": "is_nil"
+         },
+         {
+          "type": "arguments",
+          "start": 818,
+          "end": 821,
+          "children": [
+           {
+            "type": "(",
+            "start": 818,
+            "end": 819,
+            "text": "("
+           },
+           {
+            "type": "identifier",
+            "start": 819,
+            "end": 820,
+            "text": "x"
+           },
+           {
+            "type": ")",
+            "start": 820,
+            "end": 821,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 822,
+    "end": 839,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 822,
+      "end": 826,
+      "field": "left",
+      "text": "bang"
+     },
+     {
+      "type": "=",
+      "start": 827,
+      "end": 828,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "unary_operator",
+      "start": 829,
+      "end": 839,
+      "field": "right",
+      "children": [
+       {
+        "type": "!",
+        "start": 829,
+        "end": 830,
+        "field": "operator",
+        "text": "!"
+       },
+       {
+        "type": "call",
+        "start": 830,
+        "end": 839,
+        "field": "operand",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 830,
+          "end": 836,
+          "field": "target",
+          "text": "valid?"
+         },
+         {
+          "type": "arguments",
+          "start": 836,
+          "end": 839,
+          "children": [
+           {
+            "type": "(",
+            "start": 836,
+            "end": 837,
+            "text": "("
+           },
+           {
+            "type": "identifier",
+            "start": 837,
+            "end": 838,
+            "text": "x"
+           },
+           {
+            "type": ")",
+            "start": 838,
+            "end": 839,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 840,
+    "end": 853,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 840,
+      "end": 843,
+      "field": "left",
+      "text": "neg"
+     },
+     {
+      "type": "=",
+      "start": 844,
+      "end": 845,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "unary_operator",
+      "start": 846,
+      "end": 853,
+      "field": "right",
+      "children": [
+       {
+        "type": "-",
+        "start": 846,
+        "end": 847,
+        "field": "operator",
+        "text": "-"
+       },
+       {
+        "type": "call",
+        "start": 847,
+        "end": 853,
+        "field": "operand",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 847,
+          "end": 850,
+          "field": "target",
+          "text": "abs"
+         },
+         {
+          "type": "arguments",
+          "start": 850,
+          "end": 853,
+          "children": [
+           {
+            "type": "(",
+            "start": 850,
+            "end": 851,
+            "text": "("
+           },
+           {
+            "type": "identifier",
+            "start": 851,
+            "end": 852,
+            "text": "x"
+           },
+           {
+            "type": ")",
+            "start": 852,
+            "end": 853,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 854,
+    "end": 873,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 854,
+      "end": 862,
+      "field": "left",
+      "text": "captured"
+     },
+     {
+      "type": "=",
+      "start": 863,
+      "end": 864,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "unary_operator",
+      "start": 865,
+      "end": 873,
+      "field": "right",
+      "children": [
+       {
+        "type": "&",
+        "start": 865,
+        "end": 866,
+        "field": "operator",
+        "text": "&"
+       },
+       {
+        "type": "call",
+        "start": 866,
+        "end": 873,
+        "field": "operand",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 866,
+          "end": 869,
+          "field": "target",
+          "text": "foo"
+         },
+         {
+          "type": "arguments",
+          "start": 869,
+          "end": 873,
+          "children": [
+           {
+            "type": "(",
+            "start": 869,
+            "end": 870,
+            "text": "("
+           },
+           {
+            "type": "unary_operator",
+            "start": 870,
+            "end": 872,
+            "children": [
+             {
+              "type": "&",
+              "start": 870,
+              "end": 871,
+              "field": "operator",
+              "text": "&"
+             },
+             {
+              "type": "integer",
+              "start": 871,
+              "end": 872,
+              "field": "operand",
+              "text": "1"
+             }
+            ]
+           },
+           {
+            "type": ")",
+            "start": 872,
+            "end": 873,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 874,
+    "end": 889,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 874,
+      "end": 878,
+      "field": "left",
+      "text": "mask"
+     },
+     {
+      "type": "=",
+      "start": 879,
+      "end": 880,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "unary_operator",
+      "start": 881,
+      "end": 889,
+      "field": "right",
+      "children": [
+       {
+        "type": "~~~",
+        "start": 881,
+        "end": 884,
+        "field": "operator",
+        "text": "~~~"
+       },
+       {
+        "type": "identifier",
+        "start": 884,
+        "end": 889,
+        "field": "operand",
+        "text": "flags"
        }
       ]
      }

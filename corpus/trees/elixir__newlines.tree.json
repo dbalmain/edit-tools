@@ -1,11 +1,11 @@
 {
  "language": "elixir",
  "source_file": "corpus/src/elixir/newlines.exs",
- "source": "# Operators that begin a continuation line.\ntotal =\n  1\n  + 2\n  - 3\n  * 4\n  / 5\n\njoined = left\n  <> right\n  ++ more\n  -- less\n  |> process()\n  && check\n  || fallback\n  == other\n  != other\n  =~ ~r/x/\n  <= limit\n  >= floor\n  .. stop\n\nword_ops = a\n  and b\n  or c\n  in d\n  not in e\n  when f\n\narrows = a\n  <- c\n  <~ d\n  <~> e\n  <|> f\n  <<< g\n  <<~ h\n  >>> i\n  ~> j\n  ~>> k\n  ||| l\n  &&& m\n  ^^^ n\n  ** o\n  // p\n  \\\\ q\n  === r\n  !== s\n  => t\n  :: u\n  ...w\n  +++ x\n  --- y\n  < z\n  > zz\n  | yy\n  = xx\n\nkeyword_after = [\n  in: 1,\n  and: 2\n]\n\narity = &Kernel.+/2\nop_arity = a\n  + / 2\n\nfunc(1, 2)\ndo_block = foo\ndo\n  :ok\nend\n\nclause = case a do\n  x\n  -> x\nend\n\ndef guarded(x)\n    when x > 0 do\n  x\nend\n\ntriple_colon = :::\n",
+ "source": "# Operators that begin a continuation line.\ntotal =\n  1\n  + 2\n  - 3\n  * 4\n  / 5\n\njoined = left\n  <> right\n  ++ more\n  -- less\n  |> process()\n  && check\n  || fallback\n  == other\n  != other\n  =~ ~r/x/\n  <= limit\n  >= floor\n  .. stop\n\nword_ops = a\n  and b\n  or c\n  in d\n  not in e\n  when f\n\narrows = a\n  <- c\n  <~ d\n  <~> e\n  <|> f\n  <<< g\n  <<~ h\n  >>> i\n  ~> j\n  ~>> k\n  ||| l\n  &&& m\n  ^^^ n\n  ** o\n  // p\n  \\\\ q\n  === r\n  !== s\n  => t\n  :: u\n  ...w\n  +++ x\n  --- y\n  < z\n  > zz\n  | yy\n  = xx\n\nkeyword_after = [\n  in: 1,\n  and: 2\n]\n\narity = &Kernel.+/2\nplus_slash = a\n  + / 2\n\nfunc(1, 2)\ndo_block = foo()\ndo\n  :ok\nend\n\nclause = case a do\n  x\n  -> x\nend\n\ndef guarded(x)\n    when x > 0 do\n  x\nend\n\ntriple_colon = :::\n\nchained = list\n  .first()\n",
  "root": {
   "type": "source",
   "start": 0,
-  "end": 711,
+  "end": 742,
   "children": [
    {
     "type": "comment",
@@ -1430,26 +1430,26 @@
    {
     "type": "binary_operator",
     "start": 553,
-    "end": 565,
+    "end": 567,
     "children": [
      {
       "type": "identifier",
       "start": 553,
-      "end": 561,
+      "end": 563,
       "field": "left",
-      "text": "op_arity"
+      "text": "plus_slash"
      },
      {
       "type": "=",
-      "start": 562,
-      "end": 563,
+      "start": 564,
+      "end": 565,
       "field": "operator",
       "text": "="
      },
      {
       "type": "identifier",
-      "start": 564,
-      "end": 565,
+      "start": 566,
+      "end": 567,
       "field": "right",
       "text": "a"
      }
@@ -1457,34 +1457,34 @@
    },
    {
     "type": "binary_operator",
-    "start": 568,
-    "end": 573,
+    "start": 570,
+    "end": 575,
     "children": [
      {
       "type": "operator_identifier",
-      "start": 568,
-      "end": 569,
+      "start": 570,
+      "end": 571,
       "field": "left",
       "children": [
        {
         "type": "+",
-        "start": 568,
-        "end": 569,
+        "start": 570,
+        "end": 571,
         "text": "+"
        }
       ]
      },
      {
       "type": "/",
-      "start": 570,
-      "end": 571,
+      "start": 572,
+      "end": 573,
       "field": "operator",
       "text": "/"
      },
      {
       "type": "integer",
-      "start": 572,
-      "end": 573,
+      "start": 574,
+      "end": 575,
       "field": "right",
       "text": "2"
      }
@@ -1492,49 +1492,49 @@
    },
    {
     "type": "call",
-    "start": 575,
-    "end": 585,
+    "start": 577,
+    "end": 587,
     "children": [
      {
       "type": "identifier",
-      "start": 575,
-      "end": 579,
+      "start": 577,
+      "end": 581,
       "field": "target",
       "text": "func"
      },
      {
       "type": "arguments",
-      "start": 579,
-      "end": 585,
+      "start": 581,
+      "end": 587,
       "children": [
        {
         "type": "(",
-        "start": 579,
-        "end": 580,
+        "start": 581,
+        "end": 582,
         "text": "("
        },
        {
         "type": "integer",
-        "start": 580,
-        "end": 581,
+        "start": 582,
+        "end": 583,
         "text": "1"
        },
        {
         "type": ",",
-        "start": 581,
-        "end": 582,
+        "start": 583,
+        "end": 584,
         "text": ","
        },
        {
         "type": "integer",
-        "start": 583,
-        "end": 584,
+        "start": 585,
+        "end": 586,
         "text": "2"
        },
        {
         "type": ")",
-        "start": 584,
-        "end": 585,
+        "start": 586,
+        "end": 587,
         "text": ")"
        }
       ]
@@ -1543,142 +1543,176 @@
    },
    {
     "type": "binary_operator",
-    "start": 586,
-    "end": 600,
+    "start": 588,
+    "end": 617,
     "children": [
      {
       "type": "identifier",
-      "start": 586,
-      "end": 594,
+      "start": 588,
+      "end": 596,
       "field": "left",
       "text": "do_block"
      },
      {
       "type": "=",
-      "start": 595,
-      "end": 596,
-      "field": "operator",
-      "text": "="
-     },
-     {
-      "type": "identifier",
       "start": 597,
-      "end": 600,
-      "field": "right",
-      "text": "foo"
-     }
-    ]
-   },
-   {
-    "type": "identifier",
-    "start": 601,
-    "end": 603,
-    "text": "do"
-   },
-   {
-    "type": "atom",
-    "start": 606,
-    "end": 609,
-    "text": ":ok"
-   },
-   {
-    "type": "identifier",
-    "start": 610,
-    "end": 613,
-    "text": "end"
-   },
-   {
-    "type": "binary_operator",
-    "start": 615,
-    "end": 648,
-    "children": [
-     {
-      "type": "identifier",
-      "start": 615,
-      "end": 621,
-      "field": "left",
-      "text": "clause"
-     },
-     {
-      "type": "=",
-      "start": 622,
-      "end": 623,
+      "end": 598,
       "field": "operator",
       "text": "="
      },
      {
       "type": "call",
-      "start": 624,
-      "end": 648,
+      "start": 599,
+      "end": 617,
       "field": "right",
       "children": [
        {
         "type": "identifier",
-        "start": 624,
-        "end": 628,
+        "start": 599,
+        "end": 602,
+        "field": "target",
+        "text": "foo"
+       },
+       {
+        "type": "arguments",
+        "start": 602,
+        "end": 604,
+        "children": [
+         {
+          "type": "(",
+          "start": 602,
+          "end": 603,
+          "text": "("
+         },
+         {
+          "type": ")",
+          "start": 603,
+          "end": 604,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "do_block",
+        "start": 605,
+        "end": 617,
+        "children": [
+         {
+          "type": "do",
+          "start": 605,
+          "end": 607,
+          "text": "do"
+         },
+         {
+          "type": "atom",
+          "start": 610,
+          "end": 613,
+          "text": ":ok"
+         },
+         {
+          "type": "end",
+          "start": 614,
+          "end": 617,
+          "text": "end"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 619,
+    "end": 652,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 619,
+      "end": 625,
+      "field": "left",
+      "text": "clause"
+     },
+     {
+      "type": "=",
+      "start": 626,
+      "end": 627,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "call",
+      "start": 628,
+      "end": 652,
+      "field": "right",
+      "children": [
+       {
+        "type": "identifier",
+        "start": 628,
+        "end": 632,
         "field": "target",
         "text": "case"
        },
        {
         "type": "arguments",
-        "start": 629,
-        "end": 630,
+        "start": 633,
+        "end": 634,
         "children": [
          {
           "type": "identifier",
-          "start": 629,
-          "end": 630,
+          "start": 633,
+          "end": 634,
           "text": "a"
          }
         ]
        },
        {
         "type": "do_block",
-        "start": 631,
-        "end": 648,
+        "start": 635,
+        "end": 652,
         "children": [
          {
           "type": "do",
-          "start": 631,
-          "end": 633,
+          "start": 635,
+          "end": 637,
           "text": "do"
          },
          {
           "type": "stab_clause",
-          "start": 636,
-          "end": 645,
+          "start": 640,
+          "end": 649,
           "children": [
            {
             "type": "arguments",
-            "start": 636,
-            "end": 637,
+            "start": 640,
+            "end": 641,
             "field": "left",
             "children": [
              {
               "type": "identifier",
-              "start": 636,
-              "end": 637,
+              "start": 640,
+              "end": 641,
               "text": "x"
              }
             ]
            },
            {
             "type": "->",
-            "start": 640,
-            "end": 642,
+            "start": 644,
+            "end": 646,
             "field": "operator",
             "text": "->"
            },
            {
             "type": "body",
-            "start": 643,
-            "end": 645,
+            "start": 647,
+            "end": 649,
             "field": "right",
             "children": [
              {
               "type": "identifier",
-              "start": 643,
-              "end": 644,
+              "start": 647,
+              "end": 648,
               "text": "x"
              }
             ]
@@ -1687,8 +1721,8 @@
          },
          {
           "type": "end",
-          "start": 645,
-          "end": 648,
+          "start": 649,
+          "end": 652,
           "text": "end"
          }
         ]
@@ -1699,60 +1733,60 @@
    },
    {
     "type": "call",
-    "start": 650,
-    "end": 690,
+    "start": 654,
+    "end": 694,
     "children": [
      {
       "type": "identifier",
-      "start": 650,
-      "end": 653,
+      "start": 654,
+      "end": 657,
       "field": "target",
       "text": "def"
      },
      {
       "type": "arguments",
-      "start": 654,
-      "end": 679,
+      "start": 658,
+      "end": 683,
       "children": [
        {
         "type": "binary_operator",
-        "start": 654,
-        "end": 679,
+        "start": 658,
+        "end": 683,
         "children": [
          {
           "type": "call",
-          "start": 654,
-          "end": 664,
+          "start": 658,
+          "end": 668,
           "field": "left",
           "children": [
            {
             "type": "identifier",
-            "start": 654,
-            "end": 661,
+            "start": 658,
+            "end": 665,
             "field": "target",
             "text": "guarded"
            },
            {
             "type": "arguments",
-            "start": 661,
-            "end": 664,
+            "start": 665,
+            "end": 668,
             "children": [
              {
               "type": "(",
-              "start": 661,
-              "end": 662,
+              "start": 665,
+              "end": 666,
               "text": "("
              },
              {
               "type": "identifier",
-              "start": 662,
-              "end": 663,
+              "start": 666,
+              "end": 667,
               "text": "x"
              },
              {
               "type": ")",
-              "start": 663,
-              "end": 664,
+              "start": 667,
+              "end": 668,
               "text": ")"
              }
             ]
@@ -1761,35 +1795,35 @@
          },
          {
           "type": "when",
-          "start": 669,
-          "end": 673,
+          "start": 673,
+          "end": 677,
           "field": "operator",
           "text": "when"
          },
          {
           "type": "binary_operator",
-          "start": 674,
-          "end": 679,
+          "start": 678,
+          "end": 683,
           "field": "right",
           "children": [
            {
             "type": "identifier",
-            "start": 674,
-            "end": 675,
+            "start": 678,
+            "end": 679,
             "field": "left",
             "text": "x"
            },
            {
             "type": ">",
-            "start": 676,
-            "end": 677,
+            "start": 680,
+            "end": 681,
             "field": "operator",
             "text": ">"
            },
            {
             "type": "integer",
-            "start": 678,
-            "end": 679,
+            "start": 682,
+            "end": 683,
             "field": "right",
             "text": "0"
            }
@@ -1801,25 +1835,25 @@
      },
      {
       "type": "do_block",
-      "start": 680,
-      "end": 690,
+      "start": 684,
+      "end": 694,
       "children": [
        {
         "type": "do",
-        "start": 680,
-        "end": 682,
+        "start": 684,
+        "end": 686,
         "text": "do"
        },
        {
         "type": "identifier",
-        "start": 685,
-        "end": 686,
+        "start": 689,
+        "end": 690,
         "text": "x"
        },
        {
         "type": "end",
-        "start": 687,
-        "end": 690,
+        "start": 691,
+        "end": 694,
         "text": "end"
        }
       ]
@@ -1828,29 +1862,106 @@
    },
    {
     "type": "binary_operator",
-    "start": 692,
-    "end": 710,
+    "start": 696,
+    "end": 714,
     "children": [
      {
       "type": "identifier",
-      "start": 692,
-      "end": 704,
+      "start": 696,
+      "end": 708,
       "field": "left",
       "text": "triple_colon"
      },
      {
       "type": "=",
-      "start": 705,
-      "end": 706,
+      "start": 709,
+      "end": 710,
       "field": "operator",
       "text": "="
      },
      {
       "type": "atom",
-      "start": 707,
-      "end": 710,
+      "start": 711,
+      "end": 714,
       "field": "right",
       "text": ":::"
+     }
+    ]
+   },
+   {
+    "type": "binary_operator",
+    "start": 716,
+    "end": 741,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 716,
+      "end": 723,
+      "field": "left",
+      "text": "chained"
+     },
+     {
+      "type": "=",
+      "start": 724,
+      "end": 725,
+      "field": "operator",
+      "text": "="
+     },
+     {
+      "type": "call",
+      "start": 726,
+      "end": 741,
+      "field": "right",
+      "children": [
+       {
+        "type": "dot",
+        "start": 726,
+        "end": 739,
+        "field": "target",
+        "children": [
+         {
+          "type": "identifier",
+          "start": 726,
+          "end": 730,
+          "field": "left",
+          "text": "list"
+         },
+         {
+          "type": ".",
+          "start": 733,
+          "end": 734,
+          "field": "operator",
+          "text": "."
+         },
+         {
+          "type": "identifier",
+          "start": 734,
+          "end": 739,
+          "field": "right",
+          "text": "first"
+         }
+        ]
+       },
+       {
+        "type": "arguments",
+        "start": 739,
+        "end": 741,
+        "children": [
+         {
+          "type": "(",
+          "start": 739,
+          "end": 740,
+          "text": "("
+         },
+         {
+          "type": ")",
+          "start": 740,
+          "end": 741,
+          "text": ")"
+         }
+        ]
+       }
+      ]
      }
     ]
    }

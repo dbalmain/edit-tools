@@ -28,3 +28,12 @@ not_in_spaced = 4 not   in list
 cmp = answer >= 1 and answer <= 100 or answer != 7
 strict = answer === 42 and answer !== 41
 bits = Bitwise.band(1, 3) ||| 4
+
+key_atom = :"user_#{id + 1}"
+escaped_atom = :"a\nb"
+opts = ["key": 1, "k_#{id}": 2, "a\nb": 3]
+negated = not is_nil(x)
+bang = !valid?(x)
+neg = -abs(x)
+captured = &foo(&1)
+mask = ~~~flags

@@ -378,5 +378,70 @@
     "start": 563,
     "end": 573,
     "scope": "string"
+  },
+  {
+    "start": 575,
+    "end": 579,
+    "scope": "variable"
+  },
+  {
+    "start": 580,
+    "end": 581,
+    "scope": "operator"
+  },
+  {
+    "start": 582,
+    "end": 607,
+    "scope": "string"
+  },
+  {
+    "start": 608,
+    "end": 612,
+    "scope": "variable"
+  },
+  {
+    "start": 613,
+    "end": 614,
+    "scope": "operator"
+  },
+  {
+    "start": 615,
+    "end": 639,
+    "scope": "string"
+  },
+  {
+    "start": 640,
+    "end": 644,
+    "scope": "variable"
+  },
+  {
+    "start": 645,
+    "end": 646,
+    "scope": "operator"
+  },
+  {
+    "start": 647,
+    "end": 654,
+    "scope": "string"
+  },
+  {
+    "start": 654,
+    "end": 656,
+    "scope": "string.escape"
+  },
+  {
+    "start": 656,
+    "end": 657,
+    "scope": "string"
+  },
+  {
+    "start": 657,
+    "end": 659,
+    "scope": "string.escape"
+  },
+  {
+    "start": 659,
+    "end": 664,
+    "scope": "string"
   }
 ]

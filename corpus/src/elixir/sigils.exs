@@ -26,3 +26,11 @@ raw_single_heredoc = ~S'''
   '''
 date = ~D[2026-11-30]
 custom = ~x/custom/
+
+page = ~H"""
+<p>#{@name}</p>
+"""
+html = ~HTML"""
+<b>bold</b>
+"""
+json = ~JSON"{\"a\": 1}"

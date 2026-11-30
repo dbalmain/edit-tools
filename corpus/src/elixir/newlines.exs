@@ -61,11 +61,11 @@ keyword_after = [
 ]
 
 arity = &Kernel.+/2
-op_arity = a
+plus_slash = a
   + / 2
 
 func(1, 2)
-do_block = foo
+do_block = foo()
 do
   :ok
 end
@@ -81,3 +81,6 @@ def guarded(x)
 end
 
 triple_colon = :::
+
+chained = list
+  .first()

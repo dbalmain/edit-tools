@@ -13,3 +13,6 @@ call = Mod.fun(arg)
 remote = :erlang.term_to_binary(bin)
 anon = fn x, y -> x + y end
 default = fn x \\ 1 -> x end
+
+empty = <<>>
+<<len::unsigned-big-size(16), rest::binary>> = packet
