@@ -280,12 +280,10 @@ class Refusal(unittest.TestCase):
         ("a time of day", "alpha 10:30 beta gamma", (":",),
          ((":", ":"),), None),
 
-        # A definition-list marker (markdown-it-deflist) coalesces like any
-        # other hazard rather than refusing; `BILATERAL` and `Definitions`
-        # below assert the partition. Only the bare `:` is a marker, so a colon glued to a word
-        # is ordinary prose.
-        ("definition marker coalesces", "Term\n: definition text", (":",),
-         ((":", ":"),), None),
+        # A line-start definition marker protects the candidate term's lines.
+        # A colon glued to a word is ordinary prose.
+        ("definition marker preserves the whole paragraph", "Term\n: definition text",
+         (":",), ((":", ":"),), "definition list"),
         ("colon glued to a word is not a marker", "alpha :beta gamma",
          (":",), ((":", ":"),), None),
     )
@@ -339,9 +337,8 @@ class Definitions(unittest.TestCase):
                 self.assertIsNone(verdict(d))
                 self.assertEqual(atom_texts(d), want)
 
-    def test_a_term_with_only_a_marker_and_one_word_is_one_atom(self):
-        """Nothing left to break, so it stays as written rather than joining."""
-        self.assertEqual(verdict(doc("Term\n: definition", inline=())), "single atom")
+    def test_a_term_with_one_word_still_stays_verbatim(self):
+        self.assertEqual(verdict(doc("Term\n: definition")), "definition list")
 
 
 class FenceAndDelimiterRow(unittest.TestCase):
@@ -520,17 +517,8 @@ BILATERAL = (
     ("three adjacent hazards cascade", "alpha -- :- -: beta gamma", (),
      ["alpha -- :- -: beta", "gamma"]),
 
-    # 6. A definition-list marker after a source newline. Without the bare-`:`
-    #    clause of `_ACQUIRES` this partitions as `Term`, `:`, `definition`,
-    #    ..., and `fill` joins it into `Term : definition`, which is no longer
-    #    a definition. Both gaps must hold: the left keeps the term, the right
-    #    stops the marker being stranded on a line of its own.
-    ("definition marker after a source newline",
-     "Term\n: definition text here", (),
-     ["Term\n: definition", "text", "here"]),
-    #    The reverse direction: a mid-line ` : ` binds to its neighbours, so
-    #    reflow cannot break before it and make the line above a term. The
-    #    rest of the paragraph still wraps.
+    # 6. A mid-line ` : ` binds to its neighbours, so reflow cannot break
+    #    before it and make the line above a term. The rest still wraps.
     ("mid-line colon binds to its neighbours", "alpha beta : gamma delta", (),
      ["alpha", "beta : gamma", "delta"]),
 )
@@ -614,7 +602,6 @@ class MutationControl(unittest.TestCase):
         "adjacent hazards cascade": "atoms",
         "three adjacent hazards cascade": "atoms",
         "first atom, three atoms": "atoms",
-        "definition marker after a source newline": "atoms",
         "mid-line colon binds to its neighbours": "atoms",
         # This one fails differently, and the difference is the point:
         # predecessor-only binding has no left gap to drop for atom 0, so `---`
@@ -852,7 +839,8 @@ class Project(unittest.TestCase):
         for name, text, tokens, inline, want in Refusal.CASES:
             with self.subTest(name):
                 d = doc(text, tokens=tokens, inline=inline)
-                projected = paragraph(prose.project(d))["children"][0]["type"]
+                children = paragraph(prose.project(d)).get("children", [])
+                projected = children[0]["type"] if children else None
                 self.assertEqual(
                     projected == prose.RUN, verdict(d) is None, name
                 )

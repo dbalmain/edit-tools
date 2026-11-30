@@ -21,6 +21,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import MarkdownIt from "markdown-it";
+import deflist from "markdown-it-deflist";
+import runtime from "../runtime-js/bundle.js";
 
 const ROOT = new URL("../", import.meta.url);
 const HARNESS = new URL("harness/", ROOT);
@@ -107,3 +113,100 @@ test("control: by default a fence its guest accepts is formatted, so the option 
   const kept = await lang.formatText(doc, "markdown", 80, { injections: false });
   assert.equal(kept, "Some prose that is split.\n\n```json\n" + JSON_BODY + "```\n");
 });
+
+function fenceRanges(doc) {
+  const bytes = Buffer.from(doc.source);
+  const ranges = [];
+  function visit(node) {
+    if (node.type === "fenced_code_block") ranges.push(bytes.subarray(node.start, node.end).toString());
+    else for (const child of node.children ?? []) visit(child);
+  }
+  visit(doc.root);
+  return ranges;
+}
+
+for (const [label, fence] of [
+  ["empty fence", "```json\n```\n"],
+  ["fence at EOF without a final newline", "```json\n{}\n```"],
+  ["empty fence inside a list", "- intro\n\n  ```json\n  ```\n  more list text\n"],
+  ["fence inside a quote", "> ```json\r\n> ```\r\n> more quote text\n"],
+  ["fence delimiter whitespace", "  ```  json  \r\n    {\"a\":1}  \r\n  ```   \r\n"],
+]) {
+  test(`injections: false preserves the entire source range: ${label}`, async () => {
+    prepare();
+    const options = { injections: false };
+    const source = "Some prose that is\nsplit.\n\n" + fence;
+    const out = await lang.formatText(source, "markdown", 80, options);
+    assert.equal(out, "Some prose that is split.\n\n" + fence);
+    const before = await lang.parse(source, "markdown", options);
+    const after = await lang.parse(out, "markdown", options);
+    assert.equal(fenceRanges(before).length, 1);
+    assert.deepEqual(fenceRanges(after), fenceRanges(before));
+    assert.equal(askedFor("injections.json"), false);
+  });
+}
+
+test("injections: false lays out the host before a fence open at EOF", async () => {
+  prepare();
+  const before = DOC.slice(0, DOC.indexOf("```go"));
+  const laidOut = LAID_OUT.slice(0, LAID_OUT.indexOf("```go"));
+  const options = { injections: false };
+  for (const fence of ["```  json  \r\n{\r\n\r\n", "```json\n{", "```json\n{\n\n\n"]) {
+    const source = before + fence;
+    const out = await lang.formatText(source, "markdown", 80, options);
+    assert.equal(out, laidOut + fence);
+    assert.deepEqual(fenceRanges(await lang.parse(out, "markdown", options)), [fence]);
+  }
+  assert.equal(askedFor("injections.json"), false);
+  assert.equal(askedFor("blobs/json.blob.json"), false);
+});
+
+test("an unfinished opener reported as a host syntax error still refuses", async () => {
+  prepare();
+  await assert.rejects(
+    lang.formatText("Some prose is\nsplit.\n\n```json", "markdown", 80, { injections: false }),
+    /no rule for node type `ERROR`/,
+  );
+});
+
+const markdownIt = new MarkdownIt().use(deflist);
+const rendered = (text) => markdownIt.render(text).replace(/\s+/g, " ");
+const exec = promisify(execFile);
+for (const [label, source, width, definitions, wraps = false] of [
+  ["long term", "A long term with many words\n: a long definition with many words\n", 16, 1],
+  ["two preceding lines", "First term\nSecond term\n: a long definition with many words\n", 80, 0],
+  ["blank before definition", "A long term with many words\n\n: a long definition with many words\n", 16, 1],
+  ["two blanks before marker", "First term\n\n\n: a long definition with many words\n", 80, 0],
+  ["quoted loose term", "> A long term with many words\n>\n> : a long definition with many words\n", 16, 1],
+  ["list with a loose term", "- A long term with many words\n\n  : a long definition with many words\n", 16, 1],
+  ["quoted list with two terms", "> - A long term with many words\n>   : first definition\n> \n>   Another term\n>   : second definition\n", 16, 2],
+  ["quoted list with ordinary prose after the definition", "> - A long term with many words\n>   : first definition\n> \n>   More prose to reflow across this paragraph\n", 16, 1, true],
+  ["quoted list with a second definition paragraph", "> - A long term with many words\n>   : first definition\n> \n>     Second paragraph within the definition\n", 16, 1],
+  ["quoted list inside a definition", "> - A long term with many words\n>   : first definition\n> \n>     - A list within this definition\n", 16, 1],
+  ["second term and repeated definitions", "A long term with many words\n: first definition with many words\n: second definition\n\nAnother long term with many words\n: another definition\n", 16, 3],
+  ["tilde after blank", "Another long term with many words\n\n~ a long definition\n", 16, 1],
+  ["indented definition marker", "A long term with many words\n  : a long definition\n", 16, 1],
+  ["inline colon", "Some ordinary prose : with another word\n", 16, 0, true],
+]) {
+  test(`both prose producers preserve rendered definition-list structure: ${label}`, async () => {
+    prepare();
+    const options = { injections: false };
+    const parsed = await lang.parse(source, "markdown", { ...options, secondaries: true });
+    const projection = exec("python3", ["-B", "-c", [
+      "import json, sys",
+      "from prose import project",
+      "json.dump(project(json.load(sys.stdin)), sys.stdout)",
+    ].join("\n")], { cwd: fileURLToPath(HARNESS) });
+    projection.child.stdin.end(JSON.stringify(parsed));
+    const projected = JSON.parse((await projection).stdout);
+    const pkg = await lang.packageFor("markdown");
+    const python = runtime.format(projected, new Map([["markdown", pkg]]), width);
+    const js = await lang.formatText(source, "markdown", width, options);
+    const expected = rendered(source);
+    assert.equal(expected.match(/<dd>/g)?.length ?? 0, definitions);
+    assert.equal(rendered(python), expected, "Python projection");
+    assert.equal(rendered(js), expected, "JavaScript projection");
+    assert.equal(js, python, "matching layout");
+    if (wraps) assert.notEqual(js, source, "ordinary prose still wraps");
+  });
+}

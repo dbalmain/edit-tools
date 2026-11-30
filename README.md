@@ -19,12 +19,22 @@ either runtime. The highlighter is not started.
 ./fmt-js   corpus/trees/python__calls.tree.json 88
 ```
 
-`./test.sh` is not fully hermetic. Two probes and `harness/lang_format.test.mjs`
+## Tests
+
+Install the Markdown renderers used by the definition-list regression tests
+with `npm ci --prefix harness`, then run `./test.sh`.
+
+Two probes and `harness/lang_format.test.mjs`
 read gitignored parse tables under `web/data/blobs/` and the injection configs
 beside them, written by `./web/gen.py` (sixteen grammars, 22.9 MB raw, so they
 are not committed; `gen.py` needs a vici checkout next to this repo). The
 script fails at the start if they are missing rather than ten minutes later
 inside a probe.
+
+The browser regression suite is separate from `./test.sh`. It needs Chromium
+on `PATH` (or `CHROMIUM` set to its executable) and the browser assets built
+by `./web/gen.py`. Run it with
+`node --test --test-isolation=none web/js/editor.browser.test.mjs`.
 
 - [DESIGN.md](DESIGN.md) — how the formatter works, what it cannot do, and the
   measured scores. Start here.

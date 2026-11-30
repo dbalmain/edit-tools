@@ -1,0 +1,290 @@
+// Use Chromium's native editing and focus through the DevTools pipe.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+
+const fixture = new URL("../../harness/fixtures/editor-browser.html", import.meta.url);
+const initial = "alpha bravo\ncharlie delta";
+let profile;
+let browser;
+let closed;
+let session;
+let nextId = 0;
+const pending = new Map();
+
+function command(method, params = {}, target = session) {
+  const id = ++nextId;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId: target }) + "\0", (error) => {
+      if (!error) return;
+      pending.delete(id);
+      reject(error);
+    });
+  });
+}
+
+async function page(expression) {
+  const { result, exceptionDetails } = await command("Runtime.evaluate", {
+    expression, returnByValue: true, awaitPromise: true, includeCommandLineAPI: true,
+  });
+  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+  return result.value;
+}
+
+async function waitFor(expression) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (await page(expression)) return;
+    await delay(25);
+  }
+  assert.fail(`Browser condition timed out: ${expression}`);
+}
+
+async function key(key, code, windowsVirtualKeyCode, text) {
+  await command("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode, text });
+  await command("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode });
+}
+
+async function click(selector) {
+  const [x, y] = await page(`(() => {
+    const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return [x + width / 2, y + height / 2];
+  })()`);
+  await command("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+  await command("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+}
+
+async function assertState(focus, mode, buffer, expression = "state()") {
+  assert.deepEqual(await page(expression), { focus, mode, buffer });
+}
+
+test.before(async () => {
+  profile = await mkdtemp(join(tmpdir(), "editor-tools-chromium-"));
+  browser = spawn(process.env.CHROMIUM ?? "chromium", [
+    "--headless", "--no-sandbox", "--no-first-run", "--disable-background-networking",
+    "--disable-gpu", "--no-default-browser-check", "--allow-file-access-from-files",
+    "--host-resolver-rules=MAP * ~NOTFOUND",
+    "--remote-debugging-pipe", `--user-data-dir=${profile}`, "about:blank",
+  ], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
+  closed = new Promise((resolve) => browser.once("close", resolve));
+  const deadline = setTimeout(() => browser.kill("SIGKILL"), 30_000);
+  let stderr = "";
+  browser.stderr.setEncoding("utf8").on("data", (chunk) => {
+    stderr = (stderr + chunk).slice(-8192);
+  });
+  const failPending = (error) => {
+    for (const request of pending.values()) request.reject(error);
+    pending.clear();
+  };
+  browser.once("error", failPending);
+  browser.once("close", (code) => {
+    clearTimeout(deadline);
+    failPending(new Error(`Chromium closed with status ${code}\n${stderr}`));
+  });
+
+  let incoming = "";
+  browser.stdio[4].setEncoding("utf8").on("data", (chunk) => {
+    incoming += chunk;
+    let end;
+    while ((end = incoming.indexOf("\0")) !== -1) {
+      const reply = JSON.parse(incoming.slice(0, end));
+      incoming = incoming.slice(end + 1);
+      const request = pending.get(reply.id);
+      if (!request) continue;
+      pending.delete(reply.id);
+      if (reply.error) request.reject(new Error(reply.error.message));
+      else request.resolve(reply.result);
+    }
+  });
+
+  await once(browser, "spawn");
+  const { targetInfos } = await command("Target.getTargets");
+  ({ sessionId: session } = await command("Target.attachToTarget", {
+    targetId: targetInfos.find((info) => info.type === "page").targetId, flatten: true,
+  }));
+  await command("Page.bringToFront");
+});
+
+test.beforeEach(async () => {
+  const url = new URL(fixture);
+  url.searchParams.set("test", nextId);
+  await command("Page.navigate", { url: url.href });
+  await waitFor(`location.href === ${JSON.stringify(url.href)} && typeof mount === 'function'`);
+});
+
+test.after(async () => {
+  if (browser) {
+    browser.kill();
+    await closed;
+  }
+  if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+});
+
+test("the editable view keeps focus and drives the vi buffer through real keys", async () => {
+  await page("editor.focus()");
+  await assertState("editor", "normal", initial);
+  assert.deepEqual(await page(`({
+    editable: editor.view.isContentEditable,
+    spellcheck: editor.view.spellcheck,
+    grammarly: editor.view.dataset.gramm,
+  })`), { editable: true, spellcheck: false, grammarly: "false" });
+
+  const drawn = await page("editor.code.textContent");
+  await command("Input.insertText", { text: "discard in normal mode" });
+  await assertState("editor", "normal", initial);
+  assert.equal(await page("editor.code.textContent"), drawn);
+
+  await key("i", "KeyI", 73, "i");
+  await assertState("editor", "insert", initial);
+  await key("z", "KeyZ", 90, "z");
+  await assertState("editor", "insert", "z" + initial);
+  await key("Escape", "Escape", 27);
+  await assertState("editor", "normal", "z" + initial);
+});
+
+async function preedit(text) {
+  await command("Input.imeSetComposition", {
+    text, selectionStart: text.length, selectionEnd: text.length,
+  });
+}
+
+test("Markdown's idle reparse preserves native preedit until it commits", async () => {
+  const source = "First paragraph with words.\n\nSecond paragraph with words.\n";
+  const typed = source.replace("words.", "words.x");
+  await page(`mount({ markdown: true, text: ${JSON.stringify(source)} }); editor.focus()`);
+  await waitFor("editor.blocks?.length === 2");
+  await key("A", "KeyA", 65, "A");
+  await key("x", "KeyX", 88, "x");
+  await page("window.beforeReparse = editor.blocks; getSelection().collapseToStart()");
+  await preedit("漢");
+  await assertState("editor", "insert", typed);
+  assert.match(await page("editor.code.textContent"), /漢/);
+
+  await waitFor("editor.blocks !== beforeReparse");
+  await assertState("editor", "insert", typed);
+  assert.match(await page("editor.code.textContent"), /漢/, "the idle reparse left preedit in the DOM");
+
+  await command("Input.insertText", { text: "漢字" });
+  await assertState("editor", "insert", typed.replace("words.x", "words.x漢字"));
+  assert.match(await page("editor.code.textContent"), /words\.x漢字/);
+});
+
+test("native IME commits literal less-than characters as text", async () => {
+  const text = "a<b <Esc> 😀";
+  await page("editor.focus()");
+  await key("A", "KeyA", 65, "A");
+  await page("getSelection().collapseToStart()");
+  await preedit(text);
+  await assertState("editor", "insert", initial);
+
+  await command("Input.insertText", { text });
+  await assertState("editor", "insert", `alpha bravo${text}\ncharlie delta`);
+});
+
+for (const [mode, startKey, startCode, virtualKey, expected] of [
+  ["insert", "A", "KeyA", 65, "alpha bravo漢<b\ncharlie delta"],
+  ["replace", "R", "KeyR", 82, "漢<bha bravo\ncharlie delta"],
+]) {
+  test(`standalone native insertText commits once in ${mode} mode`, async () => {
+    await page("editor.focus()");
+    await key(startKey, startCode, virtualKey, startKey);
+    await assertState("editor", mode, initial);
+    await page(`getSelection().collapseToStart();
+      window.inputEvents = [];
+      for (const type of ["keydown", "compositionstart", "beforeinput", "input"]) {
+        editor.view.addEventListener(type, (event) => inputEvents.push([
+          type, event.inputType, event.defaultPrevented,
+        ]));
+      }`);
+    await command("Input.insertText", { text: "漢<b" });
+
+    assert.deepEqual(await page("inputEvents"), [["beforeinput", "insertText", true]]);
+    await assertState("editor", mode, expected);
+    assert.match(await page("editor.code.textContent"), /漢<b/);
+  });
+}
+
+test("a default editor lets a host blur it", async () => {
+  await page('editor.focus(); editor.handle("i"); editor.view.blur()');
+  await delay(40);
+  await assertState("BODY", "insert", initial);
+});
+
+test("the opted-in extension blur is restored as Escape", async () => {
+  await page('mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i"); editor.view.blur()');
+  await waitFor('state().mode === "normal"');
+  await assertState("editor", "normal", initial);
+});
+
+test("an opted-in host can deliberately blur the editor", async () => {
+  await page('mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i"); editor.blur()');
+  await delay(40);
+  await assertState("BODY", "insert", initial);
+
+  // The suppression is consumed by the deliberate blur.
+  await page('editor.focus(); editor.view.blur()');
+  await waitFor('state().mode === "normal"');
+  await assertState("editor", "normal", initial);
+});
+
+test("the extension fallback leaves a same-document focus handoff alone", async () => {
+  await page(`mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i");
+    editor.view.blur(); document.querySelector("#outside").focus()`);
+  await delay(40);
+  await assertState("outside", "insert", initial);
+});
+
+test("the extension fallback does not dispatch Escape into a detached view", async () => {
+  await page(`mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i");
+    editor.view.blur(); editor.view.remove()`);
+  await delay(40);
+  await assertState("BODY", "insert", initial);
+});
+
+async function mountFrame() {
+  await page(`window.frame = document.createElement("iframe");
+    frame.src = location.href; document.body.append(frame)`);
+  await waitFor('typeof frame.contentWindow.mount === "function"');
+  await page(`frame.contentWindow.mount({ extensionEscapeFallback: true });
+    frame.contentWindow.editor.focus(); frame.contentWindow.editor.handle("i")`);
+}
+
+for (const method of ["focus", "click"]) {
+  test(`the extension fallback respects a parent document's ${method} handoff`, async () => {
+    await mountFrame();
+    await assertState("editor", "insert", initial, "frame.contentWindow.state()");
+
+    if (method === "focus") {
+      await page('document.querySelector("#outside").focus()');
+    } else {
+      await click("#outside");
+    }
+
+    await delay(40);
+    assert.equal(await page("document.activeElement.id"), "outside");
+    assert.equal(await page("frame.contentDocument.hasFocus()"), false);
+    await assertState("BODY", "insert", initial, "frame.contentWindow.state()");
+  });
+}
+
+test("remounting opted-in editors shares one document pointer listener", async () => {
+  const listenerCount = "getEventListeners(document).pointerdown?.length ?? 0";
+  assert.equal(await page(listenerCount), 0, "default editor");
+  const counts = [];
+  for (let mountIndex = 0; mountIndex < 4; mountIndex += 1) {
+    await page(`mount({ extensionEscapeFallback: true, markdown: ${mountIndex % 2 === 1} });
+      editor.focus(); editor.handle("i")`);
+    await assertState("editor", "insert", initial);
+    counts.push(await page(listenerCount));
+  }
+  assert.deepEqual(counts, [1, 1, 1, 1]);
+
+  await click("#outside-text");
+  await delay(40);
+  await assertState("BODY", "insert", initial);
+});
