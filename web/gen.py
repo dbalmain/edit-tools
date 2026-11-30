@@ -74,6 +74,7 @@ LINE_COMMENT = {
     "dart": "//",
     "elixir": "#",
     "fsharp": "//",
+    "graphql": "#",
     "go": "//",
     "haskell": "--",
     "hcl": "#",
