@@ -85,6 +85,7 @@ LINE_COMMENT = {
     "kotlin": "//",
     "lua": "--",
     "make": "#",
+    "nix": "#",
     "markdown": None,
     "objc": "//",
     "ocaml": None,        # (* *) only
