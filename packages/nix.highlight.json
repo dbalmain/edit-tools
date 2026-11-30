@@ -73,15 +73,9 @@
     "dollar_escape": "string.escape",
     "${": "string.escape",
     "path_fragment": "string",
-    "hpath_expression": "string",
     "spath_expression": "string",
     "uri_expression": "string",
     "ellipses": "punctuation"
-  },
-  "background": {
-    "string_expression": "string",
-    "indented_string_expression": "string",
-    "path_expression": "string"
   },
   "context": [
     {
