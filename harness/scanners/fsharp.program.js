@@ -23,9 +23,14 @@
 // ## Registers
 //
 // Every found_* boolean of the whitespace walk has its own register, so the
-// transcription can keep upstream's tests one for one. Three die before the
-// final DEDENT section and are reused there; the comment at each reuse says
-// so. Helpers use H1 and H2, never a caller's register, except where noted.
+// transcription can keep upstream's tests one for one. Four die before the
+// final DEDENT section and are reused there (R_PIPE, R_SKP, R_FAIL, R_ARM);
+// the comment at each reuse says so. Helpers use H1 and H2, never a caller's
+// register, except where noted.
+//
+// Upstream's indents always hold at least the base: create and deserialize
+// push it, and every pop_indent is followed by a return. So the `size > 0`
+// guards always pass, here as upstream.
 //
 // ## Words
 //
@@ -39,8 +44,9 @@
 // every trace unchanged. 9 more are not mutants at all: the sweep's call
 // matcher stops at the `)` inside `CH(')')`, and the cut fails to build.
 // Every label is reached but three. `if_top` and `top_empty` are dead
-// upstream too: the first needs a PREPROC_IF that no earlier test claims,
-// and every caller of the second has checked the stack. `tai_push`
+// upstream too, by the base-level invariant above: the first is the else of
+// an `indents.size > 0` test, and the second is `top` on an empty stack.
+// `tai_push`
 // (TYPE_APP_INDENT) is reachable in the parse table only at type-provider
 // static arguments, and none of the 60 inputs, two of them written for it,
 // makes it valid outside error recovery. The survivors by kind:
@@ -654,8 +660,8 @@ function build() {
   one_(R_INFIX);
 
   // ---- a pending DEDENT/NEWLINE before a '$' --------------------------------
-  // `$dd(next)`: upstream's DEDENT-then-NEWLINE pair at a '$', which falls
-  // to `next` when neither fires.
+  // `dollarLayout(next)`: upstream's DEDENT-then-NEWLINE pair at a '$',
+  // which falls to `next` when neither fires.
   const dollarLayout = (next) => {
     const nl = L('dl_nl'), dd = L('dl_dd');
     a.ifNValid(DEDENT, nl).ifCmp('ge', R_IL, R_CUR, nl);
@@ -740,7 +746,8 @@ function build() {
   a.ifNValid(NEWLINE, 'k_t').ifNChar(CH(';'), 'k_t');
   a.advance().ifNChar(CH(';'), 'sc_mark');
   a.advance();
-  a.label('sc_mark').markEnd();
+  // R_T saw_newline, which earlier sections can leave nonzero.
+  a.label('sc_mark').markEnd().const_(R_T, 0);
   a.label('sc_l');
   a.ifChar(CH('\n'), 'sc_nl').ifChar(CH('\r'), 'sc_adv').ifNChar(CH(' '), 'sc_sl');
   jz(R_T, 'sc_adv');
@@ -795,9 +802,9 @@ function build() {
   a.len(S_IND, R_T);
   jz(R_T, 'k_a_emit');
   a.call('top').ifCmp('ge', R_IL, R_CUR, 'k_a_emit');
-  // R_T word_len.
-  blanks('advance');
-  a.bufClr().const_(R_T, 0);
+  // Spaces only here, unlike the other blank runs. R_T word_len.
+  a.label('k_a_sp').ifNChar(CH(' '), 'k_a_sp_d').advance().jmp('k_a_sp');
+  a.label('k_a_sp_d').bufClr().const_(R_T, 0);
   a.label('k_a_word').ifNClass(C_WORD, 'k_a_word_e').ifCmpI('ge', R_T, 8, 'k_a_word_e');
   a.lookahead(R_C).bufPush(R_C).alui('add', R_T, 1).advance().jmp('k_a_word');
   a.label('k_a_word_e');
@@ -1238,7 +1245,8 @@ function build() {
   a.pop(S_PPK, R_H1);
   a.label('pop_ppk_r').ret();
 
-  // try_dedent_for_preproc -> R_RET (the pop done).
+  // try_dedent_for_preproc -> R_RET (the pop done). Clobbers R_TOP and R_CUR,
+  // through `top`.
   a.label('try_dedent_pp').len(S_IND, R_H1);
   jz(R_H1, 'tdp_no');
   a.len(S_PPI, R_H1);
