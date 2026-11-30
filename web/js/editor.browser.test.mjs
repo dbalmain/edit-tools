@@ -164,3 +164,15 @@ test("Markdown's idle reparse preserves native preedit until it commits", async 
   await assertState("editor", "insert", typed.replace("words.x", "words.x漢字"));
   assert.match(await page("editor.code.textContent"), /words\.x漢字/);
 });
+
+test("native IME commits literal less-than characters as text", async () => {
+  const text = "a<b <Esc> 😀";
+  await page("editor.focus()");
+  await key("A", "KeyA", 65, "A");
+  await page("getSelection().collapseToStart()");
+  await preedit(text);
+  await assertState("editor", "insert", initial);
+
+  await command("Input.insertText", { text });
+  await assertState("editor", "insert", `alpha bravo${text}\ncharlie delta`);
+});

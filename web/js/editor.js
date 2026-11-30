@@ -21,7 +21,7 @@
 // hosts -- the discrepancy app and the markdown surface -- and anything either
 // of them needs from it should be visible in one place.
 
-import { Editor, keyText } from "../vendor/vici/index.js";
+import { Editor, keys, keyText } from "../vendor/vici/index.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "../vendor/vici/index.js";
 import { keyOf, continuation, sliceToByte, EDITABLE, extensionEscape } from "./host.js";
 
@@ -178,7 +178,7 @@ export class VimEditor {
   onComposition(text) {
     const mode = this.editor.mode;
     if (text !== "" && (mode === INSERT || mode === REPLACE) && this.ex === null) {
-      for (const ch of text) this.dispatch(ch);
+      for (const key of keys(text.replaceAll("<", "<lt>"))) this.dispatch(key);
     }
     this.render();
   }
