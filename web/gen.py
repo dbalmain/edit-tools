@@ -96,6 +96,7 @@ LINE_COMMENT = {
     "ruby": "#",
     "rust": "//",
     "scheme": ";",
+    "solidity": "//",
     "sql": "--",
     "swift": "//",
     "toml": "#",

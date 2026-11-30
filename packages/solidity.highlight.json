@@ -1,0 +1,877 @@
+{
+  "format": "et-highlight/2",
+  "grammar": {
+    "name": "tree-sitter-solidity"
+  },
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "punctuation",
+    "function",
+    "variable",
+    "parameter",
+    "property",
+    "type",
+    "namespace"
+  ],
+  "keyword": [
+    "pragma",
+    "solidity",
+    "import",
+    "from",
+    "as",
+    "using",
+    "for",
+    "global",
+    "contract",
+    "abstract",
+    "interface",
+    "library",
+    "is",
+    "struct",
+    "enum",
+    "event",
+    "error",
+    "modifier",
+    "function",
+    "constructor",
+    "fallback",
+    "receive",
+    "returns",
+    "return",
+    "if",
+    "else",
+    "while",
+    "do",
+    "break",
+    "continue",
+    "try",
+    "catch",
+    "emit",
+    "revert",
+    "new",
+    "delete",
+    "assembly",
+    "unchecked",
+    "let",
+    "mapping",
+    "type",
+    "public",
+    "private",
+    "internal",
+    "external",
+    "pure",
+    "view",
+    "payable",
+    "constant",
+    "immutable",
+    "virtual",
+    "override",
+    "indexed",
+    "anonymous",
+    "memory",
+    "storage",
+    "calldata",
+    "days",
+    "weeks",
+    "hours",
+    "minutes",
+    "seconds",
+    "wei",
+    "gwei",
+    "ether"
+  ],
+  "operator": [
+    "=",
+    "+",
+    "-",
+    "*",
+    "/",
+    "%",
+    "**",
+    "++",
+    "--",
+    "+=",
+    "-=",
+    "*=",
+    "/=",
+    "%=",
+    "|=",
+    "&=",
+    "^=",
+    "<<=",
+    ">>=",
+    "==",
+    "!=",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "&&",
+    "||",
+    "!",
+    "&",
+    "|",
+    "^",
+    "~",
+    "<<",
+    ">>",
+    "?",
+    "=>",
+    ":="
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ";",
+    ",",
+    ".",
+    ":"
+  ],
+  "leaf": {
+    "comment": "comment",
+    "identifier": "variable",
+    "number_literal": "number",
+    "\"": "string",
+    "'": "string",
+    "escape_sequence": "string.escape",
+    "true": "constant",
+    "false": "constant",
+    "solidity_version": "number",
+    "pragma_value": "string",
+    "yul_identifier": "variable",
+    "yul_decimal_number": "number",
+    "yul_hex_number": "number"
+  },
+  "background": {
+    "string": "string",
+    "unicode_string_literal": "string",
+    "hex_string_literal": "string",
+    "number_literal": "number"
+  },
+  "context": [
+    {
+      "parent": "primitive_type",
+      "type": "payable",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "address",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bool",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "string",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "byte",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "fixed",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "ufixed",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint8",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint16",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint24",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint32",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint40",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint48",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint56",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint64",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint72",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint80",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint88",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint96",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint104",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint112",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint120",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint128",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint136",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint144",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint152",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint160",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint168",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint176",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint184",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint192",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint200",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint208",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint216",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint224",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint232",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint240",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint248",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "uint256",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int8",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int16",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int24",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int32",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int40",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int48",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int56",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int64",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int72",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int80",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int88",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int96",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int104",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int112",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int120",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int128",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int136",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int144",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int152",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int160",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int168",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int176",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int184",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int192",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int200",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int208",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int216",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int224",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int232",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int240",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int248",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "int256",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes1",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes2",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes3",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes4",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes5",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes6",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes7",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes8",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes9",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes10",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes11",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes12",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes13",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes14",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes15",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes16",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes17",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes18",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes19",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes20",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes21",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes22",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes23",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes24",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes25",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes26",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes27",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes28",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes29",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes30",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes31",
+      "scope": "type"
+    },
+    {
+      "parent": "primitive_type",
+      "type": "bytes32",
+      "scope": "type"
+    },
+    {
+      "parent": "expression",
+      "parent_field": "function",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "function_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "modifier_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "modifier_invocation",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "expression",
+      "parent_field": "name",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "event_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "error_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "contract_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "interface_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "library_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "struct_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "user_defined_type_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "ancestor": "using_alias",
+      "parent": "user_defined_type",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "user_defined_type",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "type_alias",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "enum_body",
+      "type": "enum_value",
+      "scope": "constant"
+    },
+    {
+      "parent": "constant_variable_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "event_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "error_parameter",
+      "field": "name",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "member_expression",
+      "field": "property",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "struct_member",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "struct_field_assignment",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "call_struct_argument",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "state_variable_declaration",
+      "field": "name",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "import_directive",
+      "field": "alias",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "unicode_string_literal",
+      "type": "unicode",
+      "scope": "keyword"
+    },
+    {
+      "parent": "hex_string_literal",
+      "type": "hex",
+      "scope": "keyword"
+    },
+    {
+      "parent": "yul_evm_builtin",
+      "scope": "function"
+    },
+    {
+      "parent": "catch_clause",
+      "type": "identifier",
+      "scope": "type"
+    }
+  ],
+  "notes": [
+    "Elementary types paint type (`uint256`, `address payable`, `bytes32`), and so do the names of contracts, interfaces, libraries, structs, enums, events, errors and user-defined value types, declared or used. Number units (`2 days`, `1 ether`) and data locations (`memory`) paint keyword; the number before a unit paints number together with the space after it, because the grammar makes the unit a child of the literal.",
+    "A called name paints function (`require(…)`, `split(v)`, `emit Transfer(…)`), as do function and modifier names and a modifier's use. A member call (`history.push(x)`) paints its member property, like any member: the grammar wraps the callee in an expression node, so no row can tell a call's member from a plain one.",
+    "tree-sitter-solidity 1.2.13 parses `a.f(x) + b.g(y)` with member access binding looser than `+`; the colours are unaffected.",
+    "The grammar has no node for an escape in a string, so `\\n` and `\\t` paint string like the text around them. `unicode` and `hex` before a string paint keyword. A `using {add as +}` entry paints its function name function, and the Yul builtins in inline assembly (`add`, `sstore`) paint function.",
+    "No Solidity formatter is ported: this package highlights only."
+  ]
+}
