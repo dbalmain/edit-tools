@@ -40,32 +40,26 @@
 //
 // ## Mutants
 //
-// Dropping each of the 923 source calls one at a time, 336 removals leave
-// every trace unchanged. 9 more are not mutants at all: the sweep's call
-// matcher stops at the `)` inside `CH(')')`, and the cut fails to build.
-// Every label is reached but three. `if_top` and `top_empty` are dead
-// upstream too, by the base-level invariant above: the first is the else of
-// an `indents.size > 0` test, and the second is `top` on an empty stack.
-// `tai_push`
-// (TYPE_APP_INDENT) is reachable in the parse table only at type-provider
-// static arguments, and none of the 60 inputs, two of them written for it,
-// makes it valid outside error recovery. The survivors by kind:
+// Dropping each of the 926 source calls one at a time, 321 removals leave
+// every trace unchanged. Every label is reached but three. `if_top` and
+// `top_empty` are dead upstream too, by the base-level invariant above: the
+// first is the else of an `indents.size > 0` test, and the second is `top`
+// on an empty stack. `tai_push` (TYPE_APP_INDENT) is reachable in the parse
+// table only at type-provider static arguments, and none of the 73 inputs,
+// two of them written for it, makes it valid outside error recovery. The
+// survivors by kind:
 //
-// - 62 drop a constant. Most zero a transient the VM has already zeroed.
-//   The rest set the preprocessor kind pushed with a directive, or a helper's
-//   true result that a later test reads only on paths the inputs never take.
+// - 59 drop a constant. 42 zero a transient the VM has already zeroed or a
+//   later path overwrites. 17 set a value a later test reads only on paths
+//   the inputs never take, two of them in the dead `if_top`.
 // - 29 drop an advance, skip, mark_end or lookahead inside a walk to the end
 //   of a line or comment, where another branch consumes the same characters.
 // - 16 drop a stack or buffer op. Seven are emptiness tests on the indent
-//   stack, which always holds the base, so the test always passes, as it
-//   does upstream. The preprocessor stacks are the weakest part: dropping a
-//   push of a preprocessor kind is invisible because no input reads that
-//   entry back, and the state check is a bijection, which a consistently
-//   missing entry satisfies.
-// - 222 drop a branch test or data move. These are not individually
+//   stack, which always passes; one is the dead `if_top`'s push; six clear
+//   or test the word buffer; two read a stack and are not explained.
+// - 217 drop a branch test or data move. These are not individually
 //   explained. Many guard cases a later test also rejects; some will be gaps
-//   in the fixtures. With the preprocessor stacks, this is the least verified
-//   part of the port.
+//   in the fixtures. This is the least verified part of the port.
 'use strict';
 const { Asm } = require('../../spike/scanner-vm/asm.js');
 
