@@ -665,11 +665,6 @@
     "scope": "punctuation"
   },
   {
-    "start": 496,
-    "end": 497,
-    "scope": "operator"
-  },
-  {
     "start": 497,
     "end": 498,
     "scope": "punctuation"

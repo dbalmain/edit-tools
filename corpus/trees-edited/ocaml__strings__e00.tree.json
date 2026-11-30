@@ -1,8 +1,8 @@
 {
  "language": "ocaml",
  "source_file": "corpus/src/ocaml/strings.ml",
- "source": "let pl \"tab\\there, newline\\n, quote \\\" and backslash \\\\\"\nlet numeric = \"\\065\\x42\\o103 and \\u{1F600}\"\nlet continued = \"first line \\\n                 continued\"\nlet chars = [ 'a'; '\\n'; '\\''; '\\\\'; '\\065'; '\\x41'; '\\o101'; ' ' ]\nlet quoted = {|raw \"text\" with \\n no escapes|}\nlet tagged = {sql|SELECT * FROM t WHERE name = 'x' | 1|sql}\nlet nested_bar = {html|<p>a | b</p>|html}\nlet empty_quoted = {||}\nlet extension = {%sql| SELECT 1 |}\nlet ext_tagged = {%html t|<b>bold</b>|t}\nlet utf8 = \"naïve café — ünïcödé\"\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf \"%s=%d\" \"k\" 1\n",
- "base_source": "let plain = \"tab\\there, newline\\n, quote \\\" and backslash \\\\\"\nlet numeric = \"\\065\\x42\\o103 and \\u{1F600}\"\nlet continued = \"first line \\\n                 continued\"\nlet chars = [ 'a'; '\\n'; '\\''; '\\\\'; '\\065'; '\\x41'; '\\o101'; ' ' ]\nlet quoted = {|raw \"text\" with \\n no escapes|}\nlet tagged = {sql|SELECT * FROM t WHERE name = 'x' | 1|sql}\nlet nested_bar = {html|<p>a | b</p>|html}\nlet empty_quoted = {||}\nlet extension = {%sql| SELECT 1 |}\nlet ext_tagged = {%html t|<b>bold</b>|t}\nlet utf8 = \"naïve café — ünïcödé\"\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf \"%s=%d\" \"k\" 1\n",
+ "source": "let pl \"tab\\there, newline\\n, quote \\\" and backslash \\\\\"\nlet numeric = \"\\065\\x42\\o103 and \\u{1F600}\"\nlet continued = \"first line \\\n                 continued\"\nlet chars = [ 'a'; '\\n'; '\\''; '\\\\'; '\\065'; '\\x41'; '\\o101'; ' ' ]\nlet quoted = {|raw \"text\" with \\n no escapes|}\nlet tagged = {sql|SELECT * FROM t WHERE name = 'x' | 1|sql}\nlet nested_bar = {html|<p>a | b</p>|html}\nlet empty_quoted = {||}\nlet extension = {%sql| SELECT 1 |}\nlet ext_tagged = {%html t|<b>bold</b>|t}\nlet utf8 = \"naïve café — ünïcödé\"\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf \"%s=%d\" \"k\" 1\nlet percent = \"100% done\"\n",
+ "base_source": "let plain = \"tab\\there, newline\\n, quote \\\" and backslash \\\\\"\nlet numeric = \"\\065\\x42\\o103 and \\u{1F600}\"\nlet continued = \"first line \\\n                 continued\"\nlet chars = [ 'a'; '\\n'; '\\''; '\\\\'; '\\065'; '\\x41'; '\\o101'; ' ' ]\nlet quoted = {|raw \"text\" with \\n no escapes|}\nlet tagged = {sql|SELECT * FROM t WHERE name = 'x' | 1|sql}\nlet nested_bar = {html|<p>a | b</p>|html}\nlet empty_quoted = {||}\nlet extension = {%sql| SELECT 1 |}\nlet ext_tagged = {%html t|<b>bold</b>|t}\nlet utf8 = \"naïve café — ünïcödé\"\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf \"%s=%d\" \"k\" 1\nlet percent = \"100% done\"\n",
  "edit": {"kind": "delete", "label": "delete 5B", "start": 6, "old_end": 11, "new_end": 6, "removed": "ain =", "inserted": ""},
  "problems": {"error": 1, "missing": 0},
  "parse": "scratch",
@@ -10,7 +10,7 @@
  "grammar": "tree-sitter-ocaml==0.26.0",
  "seed": 0,
  "root":
- {"type": "compilation_unit", "start": 0, "end": 592, "children": [
+ {"type": "compilation_unit", "start": 0, "end": 618, "children": [
   {"type": "value_definition", "start": 0, "end": 100, "children": [
    {"type": "let", "start": 0, "end": 3, "text": "let"},
    {"type": "let_binding", "start": 4, "end": 100, "children": [
@@ -254,6 +254,20 @@
       {"type": "\"", "start": 588, "end": 589, "text": "\""}
      ]},
      {"type": "number", "start": 590, "end": 591, "field": "argument", "text": "1"}
+    ]}
+   ]}
+  ]},
+  {"type": "value_definition", "start": 592, "end": 617, "children": [
+   {"type": "let", "start": 592, "end": 595, "text": "let"},
+   {"type": "let_binding", "start": 596, "end": 617, "children": [
+    {"type": "value_name", "start": 596, "end": 603, "field": "pattern", "text": "percent"},
+    {"type": "=", "start": 604, "end": 605, "text": "="},
+    {"type": "string", "start": 606, "end": 617, "field": "body", "children": [
+     {"type": "\"", "start": 606, "end": 607, "text": "\""},
+     {"type": "string_content", "start": 607, "end": 616, "children": [
+      {"type": "conversion_specification", "start": 610, "end": 613, "text": "% d"}
+     ]},
+     {"type": "\"", "start": 616, "end": 617, "text": "\""}
     ]}
    ]}
   ]}

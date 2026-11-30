@@ -506,16 +506,6 @@
   },
   {
     "start": 425,
-    "end": 426,
-    "scope": "string"
-  },
-  {
-    "start": 426,
-    "end": 428,
-    "scope": "string.escape"
-  },
-  {
-    "start": 428,
     "end": 441,
     "scope": "string"
   },
@@ -553,5 +543,130 @@
     "start": 463,
     "end": 464,
     "scope": "punctuation"
+  },
+  {
+    "start": 465,
+    "end": 468,
+    "scope": "keyword"
+  },
+  {
+    "start": 469,
+    "end": 474,
+    "scope": "variable"
+  },
+  {
+    "start": 475,
+    "end": 477,
+    "scope": "punctuation"
+  },
+  {
+    "start": 478,
+    "end": 479,
+    "scope": "operator"
+  },
+  {
+    "start": 480,
+    "end": 483,
+    "scope": "keyword"
+  },
+  {
+    "start": 483,
+    "end": 487,
+    "scope": "macro"
+  },
+  {
+    "start": 488,
+    "end": 489,
+    "scope": "variable"
+  },
+  {
+    "start": 490,
+    "end": 491,
+    "scope": "operator"
+  },
+  {
+    "start": 492,
+    "end": 495,
+    "scope": "namespace"
+  },
+  {
+    "start": 495,
+    "end": 496,
+    "scope": "punctuation"
+  },
+  {
+    "start": 496,
+    "end": 502,
+    "scope": "function"
+  },
+  {
+    "start": 503,
+    "end": 504,
+    "scope": "number"
+  },
+  {
+    "start": 505,
+    "end": 507,
+    "scope": "keyword"
+  },
+  {
+    "start": 508,
+    "end": 509,
+    "scope": "variable"
+  },
+  {
+    "start": 510,
+    "end": 513,
+    "scope": "keyword"
+  },
+  {
+    "start": 514,
+    "end": 521,
+    "scope": "variable"
+  },
+  {
+    "start": 522,
+    "end": 523,
+    "scope": "parameter"
+  },
+  {
+    "start": 524,
+    "end": 525,
+    "scope": "operator"
+  },
+  {
+    "start": 526,
+    "end": 531,
+    "scope": "keyword"
+  },
+  {
+    "start": 531,
+    "end": 535,
+    "scope": "macro"
+  },
+  {
+    "start": 536,
+    "end": 537,
+    "scope": "variable"
+  },
+  {
+    "start": 538,
+    "end": 542,
+    "scope": "keyword"
+  },
+  {
+    "start": 543,
+    "end": 544,
+    "scope": "variable"
+  },
+  {
+    "start": 545,
+    "end": 547,
+    "scope": "operator"
+  },
+  {
+    "start": 548,
+    "end": 549,
+    "scope": "variable"
   }
 ]

@@ -1,11 +1,11 @@
 {
  "language": "ocaml",
  "source_file": "corpus/src/ocaml/basics.ml",
- "source": "(* Values, functions and the standard operators. *)\nlet answer = 42\nlet pi = 3.14159\nlet big = 1_000_000L\nlet hex = 0xFF\nlet greeting = \"hello, world\"\nlet initial = 'h'\nlet flag = true && not false\n\nlet square x = x * x\nlet add ?(step = 1) ~base () = base + step\nlet rec fact n = if n <= 1 then 1 else n * fact (n - 1)\n\nlet compose f g x = f (g x)\nlet ( |>> ) x f = f x\nlet total = [ 1; 2; 3 ] |> List.map square |> List.fold_left ( + ) 0\n\nlet () =\n  let open Printf in\n  printf \"%d %f %s\\n\" answer pi greeting;\n  print_endline (string_of_int (add ~base:3 ()))\n",
+ "source": "(* Values, functions and the standard operators. *)\nlet answer = 42\nlet pi = 3.14159\nlet big = 1_000_000L\nlet hex = 0xFF\nlet greeting = \"hello, world\"\nlet initial = 'h'\nlet flag = true && not false\n\nlet square x = x * x\nlet add ?(step = 1) ~base () = base + step\nlet rec fact n = if n <= 1 then 1 else n * fact (n - 1)\n\nlet compose f g x = f (g x)\nlet ( |>> ) x f = f x\nlet total = [ 1; 2; 3 ] |> List.map square |> List.fold_left ( + ) 0\n\nlet () =\n  let open Printf in\n  printf \"%d %f %s\\n\" answer pi greeting;\n  print_endline (string_of_int (add ~base:3 ()))\nlet default_step = 2\nlet add_default ?(step = default_step) () = step\n",
  "root": {
   "type": "compilation_unit",
   "start": 0,
-  "end": 561,
+  "end": 631,
   "children": [
    {
     "type": "comment",
@@ -1787,6 +1787,172 @@
             ]
            }
           ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "value_definition",
+    "start": 561,
+    "end": 581,
+    "children": [
+     {
+      "type": "let",
+      "start": 561,
+      "end": 564,
+      "text": "let"
+     },
+     {
+      "type": "let_binding",
+      "start": 565,
+      "end": 581,
+      "children": [
+       {
+        "type": "value_name",
+        "start": 565,
+        "end": 577,
+        "field": "pattern",
+        "text": "default_step"
+       },
+       {
+        "type": "=",
+        "start": 578,
+        "end": 579,
+        "text": "="
+       },
+       {
+        "type": "number",
+        "start": 580,
+        "end": 581,
+        "field": "body",
+        "text": "2"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "value_definition",
+    "start": 582,
+    "end": 630,
+    "children": [
+     {
+      "type": "let",
+      "start": 582,
+      "end": 585,
+      "text": "let"
+     },
+     {
+      "type": "let_binding",
+      "start": 586,
+      "end": 630,
+      "children": [
+       {
+        "type": "value_name",
+        "start": 586,
+        "end": 597,
+        "field": "pattern",
+        "text": "add_default"
+       },
+       {
+        "type": "parameter",
+        "start": 598,
+        "end": 620,
+        "children": [
+         {
+          "type": "?",
+          "start": 598,
+          "end": 599,
+          "text": "?"
+         },
+         {
+          "type": "(",
+          "start": 599,
+          "end": 600,
+          "text": "("
+         },
+         {
+          "type": "value_pattern",
+          "start": 600,
+          "end": 604,
+          "field": "pattern",
+          "text": "step"
+         },
+         {
+          "type": "=",
+          "start": 605,
+          "end": 606,
+          "text": "="
+         },
+         {
+          "type": "value_path",
+          "start": 607,
+          "end": 619,
+          "field": "default",
+          "children": [
+           {
+            "type": "value_name",
+            "start": 607,
+            "end": 619,
+            "text": "default_step"
+           }
+          ]
+         },
+         {
+          "type": ")",
+          "start": 619,
+          "end": 620,
+          "text": ")"
+         }
+        ]
+       },
+       {
+        "type": "parameter",
+        "start": 621,
+        "end": 623,
+        "children": [
+         {
+          "type": "unit",
+          "start": 621,
+          "end": 623,
+          "field": "pattern",
+          "children": [
+           {
+            "type": "(",
+            "start": 621,
+            "end": 622,
+            "text": "("
+           },
+           {
+            "type": ")",
+            "start": 622,
+            "end": 623,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 624,
+        "end": 625,
+        "text": "="
+       },
+       {
+        "type": "value_path",
+        "start": 626,
+        "end": 630,
+        "field": "body",
+        "children": [
+         {
+          "type": "value_name",
+          "start": 626,
+          "end": 630,
+          "text": "step"
          }
         ]
        }

@@ -728,5 +728,80 @@
     "start": 556,
     "end": 560,
     "scope": "punctuation"
+  },
+  {
+    "start": 561,
+    "end": 564,
+    "scope": "keyword"
+  },
+  {
+    "start": 565,
+    "end": 577,
+    "scope": "variable"
+  },
+  {
+    "start": 578,
+    "end": 579,
+    "scope": "operator"
+  },
+  {
+    "start": 580,
+    "end": 581,
+    "scope": "number"
+  },
+  {
+    "start": 582,
+    "end": 585,
+    "scope": "keyword"
+  },
+  {
+    "start": 586,
+    "end": 597,
+    "scope": "variable"
+  },
+  {
+    "start": 598,
+    "end": 599,
+    "scope": "operator"
+  },
+  {
+    "start": 599,
+    "end": 600,
+    "scope": "punctuation"
+  },
+  {
+    "start": 600,
+    "end": 604,
+    "scope": "parameter"
+  },
+  {
+    "start": 605,
+    "end": 606,
+    "scope": "operator"
+  },
+  {
+    "start": 607,
+    "end": 619,
+    "scope": "variable"
+  },
+  {
+    "start": 619,
+    "end": 620,
+    "scope": "punctuation"
+  },
+  {
+    "start": 621,
+    "end": 623,
+    "scope": "punctuation"
+  },
+  {
+    "start": 624,
+    "end": 625,
+    "scope": "operator"
+  },
+  {
+    "start": 626,
+    "end": 630,
+    "scope": "variable"
   }
 ]

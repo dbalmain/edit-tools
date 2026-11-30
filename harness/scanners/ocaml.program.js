@@ -35,10 +35,11 @@
 //
 // Inside a comment every path advances over the same characters, so a
 // divergence shows only where it moves the comment's end. The fixtures in
-// harness/fixtures/scanner/ocaml/survivors.ml are built so each branch that
-// can do that does; two cannot. scan_character's refusal of a character at
-// or past 256 and its list of one-character escapes both reconverge: the
-// identifier scan that follows a refusal consumes the same run.
+// harness/fixtures/scanner/ocaml/survivors.ml and char_*.ml are built so
+// each branch that can do that does. One cannot: dropping `\'` from
+// scan_character's one-character escapes returns 0 at the second quote,
+// and the comment loop's quote case then advances over it and scans the
+// next character, as keeping the escape would have.
 'use strict';
 const ctype = require('../ctype/wctype.utf8.json');
 const { Asm } = require('../../spike/scanner-vm/asm.js');

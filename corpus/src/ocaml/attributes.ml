@@ -18,3 +18,5 @@ end [@@warning "-37"]
 
 external length : string -> int = "%string_length"
 let open_local = M.(A)
+let local () = let%lwt x = Lwt.return 1 in x
+let matched x = match%lwt x with y -> y

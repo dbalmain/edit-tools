@@ -523,5 +523,35 @@
     "start": 595,
     "end": 596,
     "scope": "number"
+  },
+  {
+    "start": 597,
+    "end": 600,
+    "scope": "keyword"
+  },
+  {
+    "start": 601,
+    "end": 608,
+    "scope": "variable"
+  },
+  {
+    "start": 609,
+    "end": 610,
+    "scope": "operator"
+  },
+  {
+    "start": 611,
+    "end": 615,
+    "scope": "string"
+  },
+  {
+    "start": 615,
+    "end": 618,
+    "scope": "string.escape"
+  },
+  {
+    "start": 618,
+    "end": 622,
+    "scope": "string"
   }
 ]

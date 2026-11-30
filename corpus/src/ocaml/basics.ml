@@ -19,3 +19,5 @@ let () =
   let open Printf in
   printf "%d %f %s\n" answer pi greeting;
   print_endline (string_of_int (add ~base:3 ()))
+let default_step = 2
+let add_default ?(step = default_step) () = step

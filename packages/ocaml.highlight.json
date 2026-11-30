@@ -103,8 +103,7 @@
     "lsl",
     "lsr",
     "asr",
-    "or",
-    "_"
+    "or"
   ],
   "punctuation": [
     "(",
@@ -152,7 +151,7 @@
     "label_name": "parameter",
     "method_name": "function",
     "module_name": "namespace",
-    "attribute_id": "decorator",
+    "attribute_id": "macro",
     "\"": "string",
     "'": "string",
     "[@": "decorator",
@@ -192,6 +191,21 @@
   },
   "context": [
     {
+      "parent": "attribute",
+      "type": "attribute_id",
+      "scope": "decorator"
+    },
+    {
+      "parent": "item_attribute",
+      "type": "attribute_id",
+      "scope": "decorator"
+    },
+    {
+      "parent": "floating_attribute",
+      "type": "attribute_id",
+      "scope": "decorator"
+    },
+    {
       "parent": "quoted_string",
       "type": "{",
       "scope": "string"
@@ -212,31 +226,6 @@
       "scope": "string"
     },
     {
-      "parent": "extension",
-      "type": "attribute_id",
-      "scope": "macro"
-    },
-    {
-      "parent": "quoted_extension",
-      "type": "attribute_id",
-      "scope": "macro"
-    },
-    {
-      "parent": "item_extension",
-      "type": "attribute_id",
-      "scope": "macro"
-    },
-    {
-      "parent": "quoted_item_extension",
-      "type": "attribute_id",
-      "scope": "macro"
-    },
-    {
-      "parent": "value_definition",
-      "type": "attribute_id",
-      "scope": "macro"
-    },
-    {
       "parent": "value_path",
       "parent_field": "function",
       "type": "value_name",
@@ -248,27 +237,28 @@
       "scope": "parameter"
     },
     {
-      "ancestor": "parameter",
-      "type": "value_name",
-      "scope": "parameter"
-    },
-    {
-      "parent": "labeled_argument",
-      "type": "value_name",
-      "scope": "parameter"
-    },
-    {
       "parent": "external",
       "type": "value_name",
       "scope": "function"
+    },
+    {
+      "ancestor": "external",
+      "type": "conversion_specification",
+      "scope": "string"
+    },
+    {
+      "ancestor": "external",
+      "type": "pretty_printing_indication",
+      "scope": "string"
     }
   ],
   "notes": [
-    "A let-bound name paints variable whether or not it takes parameters: `let square x` and `let answer` give the name the same value_name under the same let_binding field, and the context rules cannot test for a parameter sibling. Its uses paint function when they are applied.",
+    "A let-bound name paints variable whether or not it takes parameters: `let square x` and `let answer` give the name the same value_name under the same let_binding field, and the context rules cannot test for a parameter sibling. `val` declarations in a signature are the same. Uses paint function when they are applied. A pattern inside an optional parameter's default expression paints parameter, as the parameter's own pattern does.",
     "Constructors and polymorphic-variant tags paint constant, including exceptions; module names paint namespace and module types type.",
-    "Attribute ids paint decorator with their `[@`, `[@@` or `[@@@` opener; extension ids (`[%expr`, `let%lwt`, `{%sql|`) paint macro.",
-    "A quoted string's delimiters and body paint string, including a quoted extension's `|}`; the `{%id` that opens one paints macro.",
-    "Format directives in a string (`%d`, `%.2f`) paint string.escape, as escape sequences do.",
+    "Attribute ids paint decorator with their `[@`, `[@@` or `[@@@` opener; every other attribute_id is an extension's (`[%expr`, `let%lwt`, `match%lwt`, `{%sql|`) and paints macro.",
+    "A quoted string's delimiters and body paint string, including a quoted extension's. In a tagged quoted extension (`{%html t|…|t}`) the space between the extension id and `t|` paints string too: the delimiter ids are not nodes, so the background that paints them also fills the gap.",
+    "Format directives in a string (`%d`, `%.2f`) paint string.escape, as escape sequences do. The grammar lexes them in every string, so `\"100% done\"` shows one too; only an `external` primitive name (`\"%string_length\"`) is exempt.",
+    "The pattern wildcard `_` is unpainted.",
     "ocamlformat is not ported: this package highlights only."
   ]
 }

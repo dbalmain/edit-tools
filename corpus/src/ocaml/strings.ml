@@ -12,3 +12,4 @@ let ext_tagged = {%html t|<b>bold</b>|t}
 let utf8 = "naïve café — ünïcödé"
 let accented = {é|accented id|é}
 let fmt = Printf.sprintf "%s=%d" "k" 1
+let percent = "100% done"

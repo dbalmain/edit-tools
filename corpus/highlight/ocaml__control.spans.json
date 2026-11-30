@@ -140,11 +140,6 @@
     "scope": "operator"
   },
   {
-    "start": 108,
-    "end": 109,
-    "scope": "operator"
-  },
-  {
     "start": 110,
     "end": 112,
     "scope": "operator"
@@ -622,11 +617,6 @@
   {
     "start": 448,
     "end": 449,
-    "scope": "operator"
-  },
-  {
-    "start": 450,
-    "end": 451,
     "scope": "operator"
   },
   {

@@ -1,11 +1,11 @@
 {
  "language": "ocaml",
  "source_file": "corpus/src/ocaml/strings.ml",
- "source": "let plain = \"tab\\there, newline\\n, quote \\\" and backslash \\\\\"\nlet numeric = \"\\065\\x42\\o103 and \\u{1F600}\"\nlet continued = \"first line \\\n                 continued\"\nlet chars = [ 'a'; '\\n'; '\\''; '\\\\'; '\\065'; '\\x41'; '\\o101'; ' ' ]\nlet quoted = {|raw \"text\" with \\n no escapes|}\nlet tagged = {sql|SELECT * FROM t WHERE name = 'x' | 1|sql}\nlet nested_bar = {html|<p>a | b</p>|html}\nlet empty_quoted = {||}\nlet extension = {%sql| SELECT 1 |}\nlet ext_tagged = {%html t|<b>bold</b>|t}\nlet utf8 = \"naïve café — ünïcödé\"\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf \"%s=%d\" \"k\" 1\n",
+ "source": "let plain = \"tab\\there, newline\\n, quote \\\" and backslash \\\\\"\nlet numeric = \"\\065\\x42\\o103 and \\u{1F600}\"\nlet continued = \"first line \\\n                 continued\"\nlet chars = [ 'a'; '\\n'; '\\''; '\\\\'; '\\065'; '\\x41'; '\\o101'; ' ' ]\nlet quoted = {|raw \"text\" with \\n no escapes|}\nlet tagged = {sql|SELECT * FROM t WHERE name = 'x' | 1|sql}\nlet nested_bar = {html|<p>a | b</p>|html}\nlet empty_quoted = {||}\nlet extension = {%sql| SELECT 1 |}\nlet ext_tagged = {%html t|<b>bold</b>|t}\nlet utf8 = \"naïve café — ünïcödé\"\nlet accented = {é|accented id|é}\nlet fmt = Printf.sprintf \"%s=%d\" \"k\" 1\nlet percent = \"100% done\"\n",
  "root": {
   "type": "compilation_unit",
   "start": 0,
-  "end": 597,
+  "end": 623,
   "children": [
    {
     "type": "value_definition",
@@ -1195,6 +1195,72 @@
           "end": 596,
           "field": "argument",
           "text": "1"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "value_definition",
+    "start": 597,
+    "end": 622,
+    "children": [
+     {
+      "type": "let",
+      "start": 597,
+      "end": 600,
+      "text": "let"
+     },
+     {
+      "type": "let_binding",
+      "start": 601,
+      "end": 622,
+      "children": [
+       {
+        "type": "value_name",
+        "start": 601,
+        "end": 608,
+        "field": "pattern",
+        "text": "percent"
+       },
+       {
+        "type": "=",
+        "start": 609,
+        "end": 610,
+        "text": "="
+       },
+       {
+        "type": "string",
+        "start": 611,
+        "end": 622,
+        "field": "body",
+        "children": [
+         {
+          "type": "\"",
+          "start": 611,
+          "end": 612,
+          "text": "\""
+         },
+         {
+          "type": "string_content",
+          "start": 612,
+          "end": 621,
+          "children": [
+           {
+            "type": "conversion_specification",
+            "start": 615,
+            "end": 618,
+            "text": "% d"
+           }
+          ]
+         },
+         {
+          "type": "\"",
+          "start": 621,
+          "end": 622,
+          "text": "\""
          }
         ]
        }

@@ -1,11 +1,11 @@
 {
  "language": "ocaml",
  "source_file": "corpus/src/ocaml/attributes.ml",
- "source": "# 1 \"generated.ml\"\ntype t = { id : int; name : string } [@@deriving show, eq]\n\nlet[@inline] fast x = x + 1\nlet slow x = (x [@inlined never]) + 1\n\n[@@@warning \"-32\"]\n\nlet unused = 0 [@@ocaml.deprecated \"use something else\"]\n\nlet ext = [%expr 1 + 2]\nlet%lwt result = Lwt.return 1\nlet poly : 'a. 'a -> 'a = fun x -> x\n\nmodule M = struct\n  type u = A | B [@@deriving ord]\nend [@@warning \"-37\"]\n\nexternal length : string -> int = \"%string_length\"\nlet open_local = M.(A)\n",
+ "source": "# 1 \"generated.ml\"\ntype t = { id : int; name : string } [@@deriving show, eq]\n\nlet[@inline] fast x = x + 1\nlet slow x = (x [@inlined never]) + 1\n\n[@@@warning \"-32\"]\n\nlet unused = 0 [@@ocaml.deprecated \"use something else\"]\n\nlet ext = [%expr 1 + 2]\nlet%lwt result = Lwt.return 1\nlet poly : 'a. 'a -> 'a = fun x -> x\n\nmodule M = struct\n  type u = A | B [@@deriving ord]\nend [@@warning \"-37\"]\n\nexternal length : string -> int = \"%string_length\"\nlet open_local = M.(A)\nlet local () = let%lwt x = Lwt.return 1 in x\nlet matched x = match%lwt x with y -> y\n",
  "root": {
   "type": "compilation_unit",
   "start": 0,
-  "end": 465,
+  "end": 550,
   "children": [
    {
     "type": "line_number_directive",
@@ -1407,6 +1407,314 @@
             "start": 463,
             "end": 464,
             "text": ")"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "value_definition",
+    "start": 465,
+    "end": 509,
+    "children": [
+     {
+      "type": "let",
+      "start": 465,
+      "end": 468,
+      "text": "let"
+     },
+     {
+      "type": "let_binding",
+      "start": 469,
+      "end": 509,
+      "children": [
+       {
+        "type": "value_name",
+        "start": 469,
+        "end": 474,
+        "field": "pattern",
+        "text": "local"
+       },
+       {
+        "type": "parameter",
+        "start": 475,
+        "end": 477,
+        "children": [
+         {
+          "type": "unit",
+          "start": 475,
+          "end": 477,
+          "field": "pattern",
+          "children": [
+           {
+            "type": "(",
+            "start": 475,
+            "end": 476,
+            "text": "("
+           },
+           {
+            "type": ")",
+            "start": 476,
+            "end": 477,
+            "text": ")"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 478,
+        "end": 479,
+        "text": "="
+       },
+       {
+        "type": "let_expression",
+        "start": 480,
+        "end": 509,
+        "field": "body",
+        "children": [
+         {
+          "type": "value_definition",
+          "start": 480,
+          "end": 504,
+          "children": [
+           {
+            "type": "let",
+            "start": 480,
+            "end": 483,
+            "text": "let"
+           },
+           {
+            "type": "%",
+            "start": 483,
+            "end": 484,
+            "text": "%"
+           },
+           {
+            "type": "attribute_id",
+            "start": 484,
+            "end": 487,
+            "text": "lwt"
+           },
+           {
+            "type": "let_binding",
+            "start": 488,
+            "end": 504,
+            "children": [
+             {
+              "type": "value_name",
+              "start": 488,
+              "end": 489,
+              "field": "pattern",
+              "text": "x"
+             },
+             {
+              "type": "=",
+              "start": 490,
+              "end": 491,
+              "text": "="
+             },
+             {
+              "type": "application_expression",
+              "start": 492,
+              "end": 504,
+              "field": "body",
+              "children": [
+               {
+                "type": "value_path",
+                "start": 492,
+                "end": 502,
+                "field": "function",
+                "children": [
+                 {
+                  "type": "module_path",
+                  "start": 492,
+                  "end": 495,
+                  "children": [
+                   {
+                    "type": "module_name",
+                    "start": 492,
+                    "end": 495,
+                    "text": "Lwt"
+                   }
+                  ]
+                 },
+                 {
+                  "type": ".",
+                  "start": 495,
+                  "end": 496,
+                  "text": "."
+                 },
+                 {
+                  "type": "value_name",
+                  "start": 496,
+                  "end": 502,
+                  "text": "return"
+                 }
+                ]
+               },
+               {
+                "type": "number",
+                "start": 503,
+                "end": 504,
+                "field": "argument",
+                "text": "1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "in",
+          "start": 505,
+          "end": 507,
+          "text": "in"
+         },
+         {
+          "type": "value_path",
+          "start": 508,
+          "end": 509,
+          "field": "body",
+          "children": [
+           {
+            "type": "value_name",
+            "start": 508,
+            "end": 509,
+            "text": "x"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "value_definition",
+    "start": 510,
+    "end": 549,
+    "children": [
+     {
+      "type": "let",
+      "start": 510,
+      "end": 513,
+      "text": "let"
+     },
+     {
+      "type": "let_binding",
+      "start": 514,
+      "end": 549,
+      "children": [
+       {
+        "type": "value_name",
+        "start": 514,
+        "end": 521,
+        "field": "pattern",
+        "text": "matched"
+       },
+       {
+        "type": "parameter",
+        "start": 522,
+        "end": 523,
+        "children": [
+         {
+          "type": "value_pattern",
+          "start": 522,
+          "end": 523,
+          "field": "pattern",
+          "text": "x"
+         }
+        ]
+       },
+       {
+        "type": "=",
+        "start": 524,
+        "end": 525,
+        "text": "="
+       },
+       {
+        "type": "match_expression",
+        "start": 526,
+        "end": 549,
+        "field": "body",
+        "children": [
+         {
+          "type": "match",
+          "start": 526,
+          "end": 531,
+          "text": "match"
+         },
+         {
+          "type": "%",
+          "start": 531,
+          "end": 532,
+          "text": "%"
+         },
+         {
+          "type": "attribute_id",
+          "start": 532,
+          "end": 535,
+          "text": "lwt"
+         },
+         {
+          "type": "value_path",
+          "start": 536,
+          "end": 537,
+          "field": "expression",
+          "children": [
+           {
+            "type": "value_name",
+            "start": 536,
+            "end": 537,
+            "text": "x"
+           }
+          ]
+         },
+         {
+          "type": "with",
+          "start": 538,
+          "end": 542,
+          "text": "with"
+         },
+         {
+          "type": "match_case",
+          "start": 543,
+          "end": 549,
+          "children": [
+           {
+            "type": "value_pattern",
+            "start": 543,
+            "end": 544,
+            "field": "pattern",
+            "text": "y"
+           },
+           {
+            "type": "->",
+            "start": 545,
+            "end": 547,
+            "text": "->"
+           },
+           {
+            "type": "value_path",
+            "start": 548,
+            "end": 549,
+            "field": "body",
+            "children": [
+             {
+              "type": "value_name",
+              "start": 548,
+              "end": 549,
+              "text": "y"
+             }
+            ]
            }
           ]
          }
