@@ -29,8 +29,9 @@
 // Upstream behaviour the VM cannot hold, none of it reachable from the corpus:
 //
 //   - deserialize() of an empty buffer calls reset(), which clears every
-//     heredoc's flags and delimiter but keeps the array's size. The VM's
-//     empty state has no heredocs.
+//     heredoc's flags and delimiter but keeps the array's size, and leaves
+//     last_glob_paren_depth as it was. The VM's empty state has no heredocs
+//     and R_GLOB 0.
 //   - deserialize() overwrites the first heredoc_count entries and never
 //     shrinks the array, so a state with fewer heredocs than the scanner last
 //     held keeps the extras. The VM's state is exactly the serialized one.
@@ -40,16 +41,20 @@
 //     writes the abandoned heredoc. The port drops it, which is what the
 //     restored state says. The fixtures avoid a `<<` inside a recovery.
 //   - serialize() returns 0 (an empty state, so the reset() above) once the
-//     heredocs reach the 1024-byte buffer: 7 bytes per heredoc plus its
-//     delimiter. The VM's stacks hold 256 entries, so it traps (the scan
-//     fails) once the open heredocs' delimiters, terminators included, pass
-//     256 bytes, well before native gives up. One heredoc with a 256-byte
-//     delimiter parses natively and errors here.
+//     state reaches the 1024-byte buffer: 4 bytes, then 7 per heredoc plus
+//     its delimiter, terminator included. The VM's limits differ in both
+//     directions. Its stacks hold 256 entries, so it traps (the scan fails)
+//     once the open delimiters, terminators included, pass 256 bytes: one
+//     heredoc with a 256-byte delimiter parses natively and errors here.
+//     And 114 one-letter heredocs on one line (`cat <<a | cat <<a | ...`,
+//     4 + 114 * 9 = 1030 bytes) make native reset while the port keeps all
+//     114 in about 460 bytes of VM state: native errors and the web parser
+//     does not. 113 agree (checked 2026-11-30, native against web).
 //   - The stored bytes are sign-extended, which is x86-64's signed char; an
 //     unsigned-char build would close `<<ÉTÉ` on `ÉTÉ`'s low bytes, where
 //     this port (and the recorded native scanner) never matches a byte
 //     >= 0x80.
-//   - scan_brace_expression tests `isdigit(lookahead)` on a code point. For
+//   - scan()'s brace_start path tests `isdigit(lookahead)` on a code point. For
 //     one above 255 that indexes past glibc's ctype table, which is
 //     undefined; the port answers 0-9 only, as iswdigit does. `{1..٣}` parses
 //     the same both ways on the oracle host.
@@ -166,7 +171,6 @@ function build() {
   // Branch to `t` when the lookahead is any of `s`.
   const ifAny = (s, t) => { for (const c of s) a.ifChar(CH(c), t); return a; };
   // Branch to `t` when the register holds any of `s`.
-  const ifAnyR = (r, s, t) => { for (const c of s) a.ifCmpI('eq', r, CH(c), t); return a; };
   // Skip or advance while iswspace(lookahead).
   const whileSpace = (op) => {
     const top = fresh('ws'), out = fresh('ws_out');

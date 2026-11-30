@@ -18,11 +18,16 @@
 // against that signed char, so a byte >= 0x80 can never match. A low byte
 // of 0 (U+0100, U+4E00) matches a lookahead of 0, a NUL or the end of input.
 // The port keeps bytes 0x00-0x7E as their own codes and every other byte as
-// 0x7F, which reads back as -1 and so never matches. Two states that differ
-// only in which byte >= 0x80 an identifier holds behave identically, and
-// share one port state. The one divergence is DEL: a code point whose low
-// byte is 0x7F (U+017F) matches a literal DEL on the closing line upstream
-// and never here, since 129 values do not fit seven bits.
+// 0x7F, which reads back as -2 and so matches no lookahead. Not -1: the
+// lexer reports an invalid UTF-8 byte as -1, and upstream's stored É (-55)
+// does not match one (scanner_bounds_invalid_byte.hcl). Two states that
+// differ only in which byte >= 0x80 an identifier holds behave identically
+// and share one port state, so the replay's state bijection would flag a
+// parse holding both; no fixture does. Two divergences remain, both from
+// 129 values not fitting seven bits: a code point whose low byte is 0x7F
+// (U+017F) matches a literal DEL on the closing line upstream and never
+// here, and one whose low byte is 0xFF (ÿ, stored as -1) matches an invalid
+// UTF-8 byte upstream and never here.
 //
 // Why 7-bit codes, four to an entry: the VM's stacks hold 256 entries and
 // its serialized state 1024 bytes, each entry written as SLEB128. Four codes
@@ -34,13 +39,25 @@
 // stack, when there are more than CHAR_MAX (127) contexts, an identifier is
 // longer than 127 bytes, or the state would reach 1024 bytes: 4, plus 8 and
 // the identifier per context. The port makes the same test before every
-// accept (`accept`) and clears both stacks when it holds, setting R_GONE so
-// that this empty state stays distinct from an ordinary one: upstream
-// serializes the two differently ("" and a zero count). Any state upstream
-// keeps holds under 1024 identifier bytes. While opening a heredoc the port stops storing bytes once the
-// identifier passes 127 bytes or the stack is full; either way the accept
-// that follows discards the state, as upstream's serialize would.
-// scanner_bounds.hcl pins each edge.
+// accept (`accept`) and clears both stacks when it holds, setting R_GONE.
+// Upstream serializes a discarded state as "" and an ordinary empty stack as
+// a zero count; the port writes R_GONE so the two stay apart. Upstream's
+// initial state is also "", the same as a discarded one, while the port's
+// initial state is "" and its discarded one is not: one upstream state, two
+// port states, which behave identically (both stacks empty). Any state
+// upstream keeps holds under 1024 identifier bytes. While opening a heredoc
+// the port stops storing bytes once the identifier passes 127 bytes or the
+// stack is full; either way the accept that follows discards the state, as
+// upstream's serialize would.
+//
+// The scanner_bounds_*.hcl fixtures pin each edge in the replay, but the
+// replay cannot see a discard: upstream's next deserialize gets "", and the
+// replay resets the port to match whatever the port serialized. A port with
+// `accept_gone` removed replays clean. What does see it is a native-against-
+// web parse of ident_128_body and nest_128: native errors, the web parser
+// errors with the discard and parses clean without it (checked 2026-11-30
+// with a scratch harness; no committed gate parses an erroring fixture on
+// both sides).
 //
 // `skip_comment` is never called upstream, so it is not transcribed.
 'use strict';
@@ -367,11 +384,11 @@ function build() {
   a.push(S_CHARS, R_T);
   a.label('push_byte_done').alui('add', R_SUM, 1).ret();
 
-  // R_C = the byte at position R_P as upstream compares it: the code, or -1.
+  // R_C = the byte at position R_P as upstream compares it: the code, or -2.
   a.label('get_byte').mov(R_T, R_P).alui('sar', R_T, 2).getidx(S_CHARS, R_C, R_T);
   a.mov(R_T, R_P).alui('and', R_T, 3).mov(R_N, R_T).alui('shl', R_N, 3).alu('sub', R_N, R_T);
   a.alu('sar', R_C, R_N).alui('and', R_C, 0x7f);
-  a.ifCmpI('ne', R_C, 0x7f, 'get_byte_done').const_(R_C, -1);
+  a.ifCmpI('ne', R_C, 0x7f, 'get_byte_done').const_(R_C, -2);
   a.label('get_byte_done').ret();
 
   // accept_inplace, after upstream's serialize bounds (see the header).
