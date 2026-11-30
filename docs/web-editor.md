@@ -373,6 +373,10 @@ continues indentation and comments on keyboard Enter, `o` and `O`.
 The host sends a printable `<`, including Shift+Comma, using vici's `<lt>`
 spelling. The editor command line echoes it as `<`.
 
+The editable view cancels native paste, cut and drop. Copy uses the browser
+selection. Both shipped pages opt into restoring focus and leaving insert
+mode when a keyboard extension handles Escape by blurring the view.
+
 ## See also
 
 - `docs/parse-layer.md` — why the parser is the dependency, and route C3.

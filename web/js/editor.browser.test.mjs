@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -253,6 +253,47 @@ test("the opted-in extension blur is restored as Escape", async () => {
   await waitFor('state().mode === "normal"');
   await assertState("editor", "normal", initial);
 });
+
+for (const name of ["language", "markdown"]) {
+  test(`the shipped ${name} page restores extension blur as Escape`, async () => {
+    const url = new URL(`../${name}.html`, import.meta.url);
+    if (name === "language") {
+      const index = new URL("../data/languages.json", import.meta.url);
+      const languages = JSON.parse(await readFile(index, "utf8"));
+      const entry = languages.find(({ divergences }) => divergences > 0);
+      assert.ok(entry, "the generated data contains a discrepancy to open");
+      url.searchParams.set("lang", entry.name);
+    }
+    await command("Page.navigate", { url: url.href });
+    await waitFor(`location.pathname === ${JSON.stringify(url.pathname)} &&
+      document.activeElement.matches("#editor .vici-view[contenteditable=true]")`);
+    const mode = 'document.querySelector("#editor .vici-mode").textContent';
+    await key("i", "KeyI", 73, "i");
+    assert.equal(await page(mode), "-- INSERT --");
+
+    await page("document.activeElement.blur()");
+    await waitFor(`${mode} === ""`);
+    assert.equal(await page('document.activeElement.matches("#editor .vici-view")'), true);
+  });
+}
+
+for (const type of ["paste", "cut", "drop"]) {
+  test(`the mounted editable view cancels ${type}`, async () => {
+    await page("editor.focus()");
+    await key("i", "KeyI", 73, "i");
+    assert.equal(await page(`(() => {
+      const type = ${JSON.stringify(type)};
+      const data = new DataTransfer();
+      data.setData("text/plain", "browser edit");
+      const event = type === "drop"
+        ? new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })
+        : new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData: data });
+      editor.view.dispatchEvent(event);
+      return event.defaultPrevented;
+    })()`), true);
+    await assertState("editor", "insert", initial);
+  });
+}
 
 test("an opted-in host can deliberately blur the editor", async () => {
   await page('mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i"); editor.blur()');
