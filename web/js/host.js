@@ -3,8 +3,8 @@
 // vici stops where a host has to make a decision, and these are the
 // decisions that are pure functions rather than drawing: how a browser
 // `KeyboardEvent` is spelled as a vi key, what indentation a new line
-// inherits, and when a blur is really a keyboard extension's Escape. They live apart from `editor.js` so they can be tested under
-// `node --test` without a DOM and without `web/vendor/` having been generated.
+// inherits, and when a blur might be a keyboard extension's Escape. They
+// live apart from `editor.js` so they can be tested without a DOM or vendor/.
 
 const encoder = new TextEncoder();
 // `ignoreBOM` keeps a leading U+FEFF in `text` when `offset` lands past it --
@@ -93,8 +93,7 @@ export const EDITABLE = {
 };
 
 /**
- * Whether a blur of the view was a keyboard extension's Escape, which the
- * editor should take back as `<Esc>`.
+ * Whether a blur of the view is a candidate for a keyboard extension's Escape.
  *
  * Vimium's insert mode -- the mode it is in whenever focus is editable, which
  * `EDITABLE` now makes it -- passes every key through to the page except
@@ -106,10 +105,10 @@ export const EDITABLE = {
  *
  * A blur with nowhere for focus to go (`relatedTarget` null), while the page
  * still has focus, the view is still in the document, and no pointer went
- * down just before, is a script's `blur()` and not the user leaving: a click
- * elsewhere is preceded by a pointerdown, tabbing away names the element it
- * moves to, and switching window or tab, or leaving the Confluence iframe,
- * takes focus from the document itself.
+ * down just before, can be a script's `blur()`. A click elsewhere in the
+ * document has a pointerdown, and tabbing away can name the target. The
+ * editor rechecks after the event because focus can still move to a parent
+ * document, window or tab.
  *
  * @param {object} blur
  * @param {boolean} blur.relatedTarget whether the blur names where focus went

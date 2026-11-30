@@ -199,3 +199,71 @@ for (const [mode, startKey, startCode, virtualKey, expected] of [
     assert.match(await page("editor.code.textContent"), /漢<b/);
   });
 }
+
+test("a default editor lets a host blur it", async () => {
+  await page('editor.focus(); editor.handle("i"); editor.view.blur()');
+  await delay(40);
+  await assertState("BODY", "insert", initial);
+});
+
+test("the opted-in extension blur is restored as Escape", async () => {
+  await page('mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i"); editor.view.blur()');
+  await waitFor('state().mode === "normal"');
+  await assertState("editor", "normal", initial);
+});
+
+test("an opted-in host can deliberately blur the editor", async () => {
+  await page('mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i"); editor.blur()');
+  await delay(40);
+  await assertState("BODY", "insert", initial);
+
+  // The suppression is consumed by the deliberate blur.
+  await page('editor.focus(); editor.view.blur()');
+  await waitFor('state().mode === "normal"');
+  await assertState("editor", "normal", initial);
+});
+
+test("the extension fallback leaves a same-document focus handoff alone", async () => {
+  await page(`mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i");
+    editor.view.blur(); document.querySelector("#outside").focus()`);
+  await delay(40);
+  await assertState("outside", "insert", initial);
+});
+
+test("the extension fallback does not dispatch Escape into a detached view", async () => {
+  await page(`mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i");
+    editor.view.blur(); editor.view.remove()`);
+  await delay(40);
+  await assertState("BODY", "insert", initial);
+});
+
+async function mountFrame() {
+  await page(`window.frame = document.createElement("iframe");
+    frame.src = location.href; document.body.append(frame)`);
+  await waitFor('typeof frame.contentWindow.mount === "function"');
+  await page(`frame.contentWindow.mount({ extensionEscapeFallback: true });
+    frame.contentWindow.editor.focus(); frame.contentWindow.editor.handle("i")`);
+}
+
+for (const method of ["focus", "click"]) {
+  test(`the extension fallback respects a parent document's ${method} handoff`, async () => {
+    await mountFrame();
+    await assertState("editor", "insert", initial, "frame.contentWindow.state()");
+
+    if (method === "focus") {
+      await page('document.querySelector("#outside").focus()');
+    } else {
+      const [x, y] = await page(`(() => {
+        const { x, y, width, height } = document.querySelector("#outside").getBoundingClientRect();
+        return [x + width / 2, y + height / 2];
+      })()`);
+      await command("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+      await command("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+    }
+
+    await delay(40);
+    assert.equal(await page("document.activeElement.id"), "outside");
+    assert.equal(await page("frame.contentDocument.hasFocus()"), false);
+    await assertState("BODY", "insert", initial, "frame.contentWindow.state()");
+  });
+}

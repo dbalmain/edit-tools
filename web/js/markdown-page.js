@@ -42,6 +42,7 @@ function main() {
   const host = document.getElementById("editor");
   const saved = sessionStorage.getItem(SESSION_KEY);
   const editor = new MarkdownEditor(host, {
+    extensionEscapeFallback: true,
     language: "markdown",
     text: saved ?? STARTER,
     indent: 2,

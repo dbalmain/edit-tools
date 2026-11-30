@@ -36,6 +36,9 @@ const MODE_NAME = new Map([
 ]);
 
 export class VimEditor {
+  #extensionEscapeTimer = null;
+  #suppressExtensionEscape = false;
+
   /**
    * @param {HTMLElement} host container to build the view in
    * @param {object} options
@@ -47,6 +50,7 @@ export class VimEditor {
    * @param {(text: string) => void} [options.onWrite] called after a successful `:w`
    * @param {(text: string) => void} [options.onChange] called whenever the buffer changes
    * @param {string} [options.leader]
+   * @param {boolean} [options.extensionEscapeFallback=false] handle a keyboard extension's Escape blur
    */
   constructor(host, options = {}) {
     this.options = { indent: 4, lineComment: null, leader: "\\", ...options };
@@ -150,11 +154,19 @@ export class VimEditor {
       this.render();
     });
 
-    // A keyboard extension's Escape arrives as a blur; see `extensionEscape`.
+    if (this.options.extensionEscapeFallback) this.guardExtensionEscape();
+  }
+
+  // A keyboard extension's Escape arrives as a blur. Check the settled focus
+  // before taking it back, because the blur can precede a cross-frame handoff.
+  guardExtensionEscape() {
+    const view = this.view;
     let pointerAt = -Infinity;
     const doc = view.ownerDocument;
     doc.addEventListener("pointerdown", () => { pointerAt = performance.now(); }, true);
     view.addEventListener("blur", (event) => {
+      clearTimeout(this.#extensionEscapeTimer);
+      if (this.#suppressExtensionEscape) return;
       const escape = extensionEscape({
         relatedTarget: event.relatedTarget !== null,
         documentHasFocus: doc.hasFocus(),
@@ -162,14 +174,15 @@ export class VimEditor {
         sincePointer: performance.now() - pointerAt,
       });
       if (!escape) return;
-      // After the blur has finished, and only if nothing else took focus in
-      // the meantime. `preventScroll`, because focusing an editable element
-      // scrolls to its DOM selection, which is not where vici's cursor is.
-      setTimeout(() => {
+      this.#extensionEscapeTimer = setTimeout(() => {
+        if (!view.isConnected || view.ownerDocument !== doc || !doc.hasFocus()) return;
         const active = doc.activeElement;
         if (active !== null && active !== doc.body) return;
+        // The DOM selection and vici cursor can be at different positions.
         view.focus({ preventScroll: true });
-        this.handle("<Esc>");
+        if (view.isConnected && doc.hasFocus() && doc.activeElement === view) {
+          this.handle("<Esc>");
+        }
       }, 0);
     });
   }
@@ -187,6 +200,17 @@ export class VimEditor {
 
   focus() {
     this.view.focus();
+  }
+
+  /** Release focus for a deliberate host handoff, bypassing the Escape fallback. */
+  blur() {
+    clearTimeout(this.#extensionEscapeTimer);
+    this.#suppressExtensionEscape = true;
+    try {
+      this.view.blur();
+    } finally {
+      this.#suppressExtensionEscape = false;
+    }
   }
 
   /** The block cursor, covering one character. */

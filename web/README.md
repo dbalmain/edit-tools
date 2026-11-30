@@ -187,7 +187,9 @@ The guard cancels browser edits, including paste, cut, drop and browser undo.
 Standalone `beforeinput` text commits and completed IME text go through vici
 at the editor cursor in insert and replace modes. Live IME preedit survives
 idle reparses. The view redraws from the buffer when composition ends.
-Vimium still claims `<Esc>` in an
-editable element and answers it by blurring. The editor recognises that blur
-(`extensionEscape` in `js/host.js`), takes focus back and treats it as `<Esc>`. `js/host.js`'s
-`EDITABLE` says why this rather than a hidden textarea.
+Vimium can consume `<Esc>` and blur the editable view. The shipped pages opt
+in to `extensionEscapeFallback`, which restores focus and sends `<Esc>` when
+the editor remains connected, its document retains focus, focus has settled
+on the document body, and there was no recent pointer press. Embedded hosts
+can opt in using the same constructor option. Call `editor.blur()` for a
+deliberate handoff that should leave the editor's mode alone.

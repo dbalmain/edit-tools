@@ -188,7 +188,7 @@ test("a key the IME is composing with is not a vi key", () => {
   assert.equal(keyOf({ key: "Escape", keyCode: 27, ctrlKey: false }), "<Esc>");
 });
 
-test("a blur is an extension's Escape only when nothing else explains it", () => {
+test("a blur is an Escape candidate only when immediate focus checks pass", () => {
   const script = { relatedTarget: false, documentHasFocus: true, connected: true, sincePointer: 10_000 };
   // Vimium's Escape in insert mode: `activeElement.blur()` from a script.
   assert.equal(extensionEscape(script), true);
