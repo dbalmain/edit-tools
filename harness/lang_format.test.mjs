@@ -107,3 +107,35 @@ test("control: by default a fence its guest accepts is formatted, so the option 
   const kept = await lang.formatText(doc, "markdown", 80, { injections: false });
   assert.equal(kept, "Some prose that is split.\n\n```json\n" + JSON_BODY + "```\n");
 });
+
+function fenceRanges(doc) {
+  const bytes = Buffer.from(doc.source);
+  const ranges = [];
+  function visit(node) {
+    if (node.type === "fenced_code_block") ranges.push(bytes.subarray(node.start, node.end).toString());
+    else for (const child of node.children ?? []) visit(child);
+  }
+  visit(doc.root);
+  return ranges;
+}
+
+for (const [label, fence] of [
+  ["empty fence", "```json\n```\n"],
+  ["fence at EOF without a final newline", "```json\n{}\n```"],
+  ["empty fence inside a list", "- intro\n\n  ```json\n  ```\n  more list text\n"],
+  ["fence inside a quote", "> ```json\r\n> ```\r\n> more quote text\n"],
+  ["fence delimiter whitespace", "  ```  json  \r\n    {\"a\":1}  \r\n  ```   \r\n"],
+]) {
+  test(`injections: false preserves the entire source range: ${label}`, async () => {
+    prepare();
+    const options = { injections: false };
+    const source = "Some prose that is\nsplit.\n\n" + fence;
+    const out = await lang.formatText(source, "markdown", 80, options);
+    assert.equal(out, "Some prose that is split.\n\n" + fence);
+    const before = await lang.parse(source, "markdown", options);
+    const after = await lang.parse(out, "markdown", options);
+    assert.equal(fenceRanges(before).length, 1);
+    assert.deepEqual(fenceRanges(after), fenceRanges(before));
+    assert.equal(askedFor("injections.json"), false);
+  });
+}

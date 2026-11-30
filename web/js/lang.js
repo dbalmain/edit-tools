@@ -174,11 +174,9 @@ export async function parse(text, name, options = {}) {
  * leaving the buffer alone.
  *
  * `options.injections === false` lays out the host document only: every
- * embedded region is emitted byte for byte as written and no guest formatter
- * runs, so a guest that would refuse (a half-written fence, a Go construct the
- * Go package has no rule for) cannot stop the prose and tables around it from
- * being laid out. A host that formats the fences it cares about itself -- the
- * Confluence editor formats only fences the user changed -- wants this.
+ * embedded region is emitted byte for byte as written, including the
+ * delimiters and line endings of Markdown fences. Guest formatter refusals
+ * cannot stop the prose and tables around the fences from being laid out.
  */
 export async function formatText(text, name, width, options = {}) {
   const rootPackage = await packageFor(name);
@@ -188,9 +186,26 @@ export async function formatText(text, name, width, options = {}) {
   // mandatory for the separate formatter view.
   const parsed = await parse(text, name, projects ? { ...options, secondaries: true } : options);
   const tree = projects ? project(parsed) : parsed;
-  const pkgs = new Map([[name, rootPackage]]);
-  for (const lang of treeLanguages(tree)) pkgs.set(lang, await packageFor(lang));
-  return format(tree, pkgs, width);
+  const keepFences = name === "markdown" && options.injections === false;
+  const pkg = keepFences
+    ? { ...rootPackage, rules: { ...rootPackage.rules, fenced_code_block: ["verbatim"] } }
+    : rootPackage;
+  const pkgs = new Map([[name, pkg]]);
+  for (const lang of treeLanguages(tree)) {
+    if (!pkgs.has(lang)) pkgs.set(lang, await packageFor(lang));
+  }
+  const out = format(tree, pkgs, width);
+  // The runtime normally supplies a final newline. If the fence owns EOF,
+  // keep the source's exact line-ending suffix, including an empty suffix.
+  if (keepFences && fenceEndsAt(tree.root, encoder.encode(text).length)) {
+    return out.replace(/[\r\n]+$/, "") + (text.match(/[\r\n]+$/)?.[0] ?? "");
+  }
+  return out;
+}
+
+function fenceEndsAt(node, end) {
+  return node.end === end && (node.type === "fenced_code_block" ||
+    (node.children ?? []).some((child) => fenceEndsAt(child, end)));
 }
 
 /**
