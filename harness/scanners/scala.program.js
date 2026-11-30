@@ -32,6 +32,29 @@
 // their first three characters in the same buffer, with the full length in
 // R_OPLEN, so the reserved-sequence tests are IF_BUF_EQ behind
 // `R_OPLEN <= 3`.
+//
+// ## Mutants
+//
+// Dropping each of the 999 source calls one at a time, 323 removals leave
+// every trace unchanged. Every label but one is reached; the exception is
+// the second blank run, which is dead upstream too, since every path between
+// the two blank loops that consumes input also returns. The survivors by
+// kind:
+//
+// - 55 zero a transient register, which the VM has already zeroed, or one a
+//   later path overwrites before reading.
+// - 12 drop an ERROR_SENTINEL guard where the guarded path fails anyway
+//   during recovery.
+// - 26 drop an advance or skip inside a helper that walks to the end of the
+//   line or comment. Another branch then consumes the same characters, and
+//   the ops string records positions, not which branch moved.
+// - 8 drop a 0x7fff mask (ASCII never sets the high bits) or one half of a
+//   state encode, which shifts a register's stored value consistently, and
+//   the state check is a bijection, not a byte comparison.
+// - 222 drop a branch test or data move. These are not individually
+//   explained. Many guard cases a later test also rejects, such as the
+//   prev == -1 test before a width comparison that -1 already fails. Some
+//   will be gaps in the fixtures. This is the least verified part of the port.
 'use strict';
 const { Asm } = require('../../spike/scanner-vm/asm.js');
 

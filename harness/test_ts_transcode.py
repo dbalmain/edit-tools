@@ -250,9 +250,9 @@ class ScannerPortTest(unittest.TestCase):
     # 22617 would not have noticed losing all of it; markdown's own count
     # more than doubled at the same time, when `trace_scanner.c` stopped
     # truncating its log at 65,535 bytes.
-    MIN_SCANNER_CALLS = 75574
-    MIN_SCANNER_STATES = 13895
-    MIN_PORTED_LANGUAGES = 28
+    MIN_SCANNER_CALLS = 84755
+    MIN_SCANNER_STATES = 16073
+    MIN_PORTED_LANGUAGES = 29
 
     def _run(self, script: str, *args: str) -> str:
         result = subprocess.run(
