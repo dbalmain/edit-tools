@@ -246,6 +246,16 @@ def fetch_git(url: str, ref: str, dest: Path) -> str:
     the version verbatim first, since a manifest pinned directly to git already
     carries the exact ref. Returns the tag that existed.
     """
+    if SHA.fullmatch(ref):
+        dest.mkdir(parents=True, exist_ok=True)
+        try:
+            git("-C", str(dest), "init", "--quiet")
+            git("-C", str(dest), "fetch", "--quiet", "--depth", "1", url, ref)
+            git("-C", str(dest), "checkout", "--quiet", "FETCH_HEAD")
+            return ref
+        except subprocess.CalledProcessError:
+            shutil.rmtree(dest, ignore_errors=True)
+            raise GrammarError(f"no commit {ref} in {url}") from None
     attempts = [ref] if ref.startswith("v") else [f"v{ref}", ref]
     for tag in attempts:
         try:
@@ -255,6 +265,18 @@ def fetch_git(url: str, ref: str, dest: Path) -> str:
             shutil.rmtree(dest, ignore_errors=True)
     raise GrammarError(f"no tag {' or '.join(attempts)} in {url}")
 
+
+SHA = re.compile(r"[0-9a-f]{40}")
+
+# Some grammars commit generated sources to a release branch and not to the
+# tag. tree-sitter-perl's v2.1.2 tag has no `src/parser.c`; its `release`
+# branch holds the parser.c and scanner.c the 2.1.2 sdist ships, byte for byte
+# (checked 2026-11-30), plus the headers the sdist omits. A branch moves, so the
+# pin is that branch's commit, and `graft` still proves its tables against the
+# sdist's before taking anything from it.
+SOURCE_COMMITS = {
+    ("tree-sitter-perl", "2.1.2"): "42f05ca7d82fddc9ef3fb58b4d287bda46bebc96",
+}
 
 # Grammars migrate between these two organisations without their PyPI metadata
 # following them: tree-sitter-xml 0.7.0's PKG-INFO still names
@@ -467,7 +489,7 @@ def locate(checkout: Path, target: str) -> Path | None:
     return None
 
 
-def graft(name: str, version: str, sdist: Path, gaps: dict[Path, set[str]]) -> str:
+def graft(name: str, dist: str, version: str, sdist: Path, gaps: dict[Path, set[str]]) -> str:
     """Copy the missing scanner sources in from the upstream tag, once it is trusted.
 
     Each missing file is placed in the `src/` of the grammar that needs it,
@@ -484,7 +506,7 @@ def graft(name: str, version: str, sdist: Path, gaps: dict[Path, set[str]]) -> s
         candidates = repo_urls(sdist)
         for i, url in enumerate(candidates):
             try:
-                fetch_git(url, version, checkout)
+                ref = fetch_git(url, SOURCE_COMMITS.get((dist, version), version), checkout)
                 break
             except GrammarError:
                 if i == len(candidates) - 1:
@@ -525,7 +547,7 @@ def graft(name: str, version: str, sdist: Path, gaps: dict[Path, set[str]]) -> s
             gaps = incomplete(sdist)
             if gaps and copied == 0:
                 raise GrammarError(f"cannot complete {sorted(map(str, gaps))}")
-        return "; grafted from the tag: " + ", ".join(sorted(grafted))
+        return f"; grafted from {ref}: " + ", ".join(sorted(grafted))
     finally:
         shutil.rmtree(checkout, ignore_errors=True)
 
@@ -922,7 +944,7 @@ def fetch(name: str, spec: str, refresh: bool = False) -> Path:
                 unpack_sdist(sdist, dest)
                 note = f"{a}=={b} sdist"
                 if gaps := incomplete(dest):
-                    note += graft(name, b, dest, gaps)
+                    note += graft(name, a, b, dest, gaps)
         stamp.write_text(note + "\n", encoding="utf-8")
     except BaseException:
         # A half-unpacked directory would be treated as a cache hit next run.

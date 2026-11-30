@@ -1,0 +1,16 @@
+# Perl. Highlight only: a formatter is a later slice, not this one.
+# Schema: docs/onboarding/WORKFLOW.md, "Stage 0", plus `highlight_only`.
+name = "perl"
+extensions = [".pl", ".pm", ".t"]
+
+# Live PyPI on 2026-11-30: distribution tree-sitter-perl 2.1.2, wheels only.
+# Imported as tree_sitter_perl, exporting language().
+grammar = "tree-sitter-perl==2.1.2"
+grammar_module = "tree_sitter_perl"
+grammar_symbol = "language"
+
+# Linguist names the language Perl, alias `perl`. No other manifest claims it.
+injection_aliases = ["perl"]
+
+highlight_only = true
+highlight_only_reason = "Perl formatting is deferred until a style and a reference formatter (perltidy) are chosen; this manifest is the highlight corpus only"
