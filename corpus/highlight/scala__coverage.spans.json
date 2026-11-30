@@ -1001,8 +1001,13 @@
   },
   {
     "start": 980,
-    "end": 992,
+    "end": 984,
     "scope": "keyword"
+  },
+  {
+    "start": 984,
+    "end": 992,
+    "scope": "variable"
   },
   {
     "start": 996,
@@ -2217,7 +2222,7 @@
   {
     "start": 1884,
     "end": 1885,
-    "scope": "variable"
+    "scope": "parameter"
   },
   {
     "start": 1886,

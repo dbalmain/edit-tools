@@ -507,7 +507,7 @@
   {
     "start": 388,
     "end": 399,
-    "scope": "type"
+    "scope": "variable"
   },
   {
     "start": 399,
@@ -1471,8 +1471,13 @@
   },
   {
     "start": 1152,
-    "end": 1159,
+    "end": 1156,
     "scope": "keyword"
+  },
+  {
+    "start": 1156,
+    "end": 1159,
+    "scope": "variable"
   },
   {
     "start": 1161,
@@ -1802,7 +1807,7 @@
   {
     "start": 1349,
     "end": 1350,
-    "scope": "variable"
+    "scope": "parameter"
   },
   {
     "start": 1351,

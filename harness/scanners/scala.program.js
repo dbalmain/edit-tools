@@ -35,13 +35,13 @@
 //
 // ## Mutants
 //
-// Dropping each of the 999 source calls one at a time, 323 removals leave
+// Dropping each of the 999 source calls one at a time, 314 removals leave
 // every trace unchanged. Every label but one is reached; the exception is
 // the second blank run, which is dead upstream too, since every path between
 // the two blank loops that consumes input also returns. The survivors by
 // kind:
 //
-// - 55 zero a transient register, which the VM has already zeroed, or one a
+// - 54 zero a transient register, which the VM has already zeroed, or one a
 //   later path overwrites before reading.
 // - 12 drop an ERROR_SENTINEL guard where the guarded path fails anyway
 //   during recovery.
@@ -51,7 +51,7 @@
 // - 8 drop a 0x7fff mask (ASCII never sets the high bits) or one half of a
 //   state encode, which shifts a register's stored value consistently, and
 //   the state check is a bijection, not a byte comparison.
-// - 222 drop a branch test or data move. These are not individually
+// - 214 drop a branch test or data move. These are not individually
 //   explained. Many guard cases a later test also rejects, such as the
 //   prev == -1 test before a width comparison that -1 already fails. Some
 //   will be gaps in the fixtures. This is the least verified part of the port.
@@ -180,13 +180,12 @@ const NONASCII = [128, 0x10ffff];
 const C_SPACE = 0;      // is_space: ' ' and \t..\r
 const C_WORD = 1;       // read_word's run: alnum, _, $
 const C_WSTART = 2;     // is_word_start: alpha, _, $
-const C_ALPHA = 3;      // is_alpha
-const C_NAMEST = 4;     // name_follows_word: alpha, _, $, `, >127
-const C_DIGIT = 5;
-const C_OP = 6;         // is_op_char
-const C_CLOSESEP = 7;   // is_close_or_separator
-const C_XMLST = 8;      // is_xml_name_start: alpha, _, >127
-const C_BLANK = 9;      // ' ' and \t
+const C_NAMEST = 3;     // name_follows_word: alpha, _, $, `, >127
+const C_DIGIT = 4;
+const C_OP = 5;         // is_op_char
+const C_CLOSESEP = 6;   // is_close_or_separator
+const C_XMLST = 7;      // is_xml_name_start: alpha, _, >127
+const C_BLANK = 8;      // ' ' and \t
 
 function union(...lists) {
   const pairs = [];
@@ -207,7 +206,6 @@ const CLASSES = [
   union([9, 13], one(' ')),
   union(ALPHA, range('0', '9'), one('_'), one('$')),
   union(ALPHA, one('_'), one('$')),
-  ALPHA,
   union(ALPHA, one('_'), one('$'), one('`'), NONASCII),
   range('0', '9'),
   union(...'!#%&*+-<=>?@\\^|~:'.split('').map(one)),
