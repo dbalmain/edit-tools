@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Editor browser tests</title>
+<button id="outside">Outside the editor</button>
+<div id="host"></div>
+<script type="module">
+import { VimEditor } from "../../web/js/editor.js";
+import { MarkdownEditor } from "../../web/js/markdown.js";
+import { NORMAL, INSERT, REPLACE } from "../../web/vendor/vici/index.js";
+
+const modes = new Map([[NORMAL, "normal"], [INSERT, "insert"], [REPLACE, "replace"]]);
+const host = document.querySelector("#host");
+window.mount = ({ markdown = false, text = "alpha bravo\ncharlie delta", ...options } = {}) => {
+  const Component = markdown ? MarkdownEditor : VimEditor;
+  window.editor = new Component(host, { text, language: markdown ? "markdown" : null, ...options });
+};
+window.state = () => ({
+  focus: document.activeElement === editor.view ? "editor" : (document.activeElement.id || document.activeElement.tagName),
+  mode: modes.get(editor.editor.mode),
+  buffer: editor.text(),
+});
+mount();
+</script>

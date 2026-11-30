@@ -1,0 +1,139 @@
+// Use Chromium's native editing and focus through the DevTools pipe.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+
+const fixture = new URL("../../harness/fixtures/editor-browser.html", import.meta.url);
+const initial = "alpha bravo\ncharlie delta";
+let profile;
+let browser;
+let closed;
+let session;
+let nextId = 0;
+const pending = new Map();
+
+function command(method, params = {}, target = session) {
+  const id = ++nextId;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId: target }) + "\0", (error) => {
+      if (!error) return;
+      pending.delete(id);
+      reject(error);
+    });
+  });
+}
+
+async function page(expression) {
+  const { result, exceptionDetails } = await command("Runtime.evaluate", {
+    expression, returnByValue: true, awaitPromise: true, includeCommandLineAPI: true,
+  });
+  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+  return result.value;
+}
+
+async function waitFor(expression) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (await page(expression)) return;
+    await delay(25);
+  }
+  assert.fail(`Browser condition timed out: ${expression}`);
+}
+
+async function key(key, code, windowsVirtualKeyCode, text) {
+  await command("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode, text });
+  await command("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode });
+}
+
+async function assertState(focus, mode, buffer, expression = "state()") {
+  assert.deepEqual(await page(expression), { focus, mode, buffer });
+}
+
+test.before(async () => {
+  profile = await mkdtemp(join(tmpdir(), "editor-tools-chromium-"));
+  browser = spawn(process.env.CHROMIUM ?? "chromium", [
+    "--headless", "--no-sandbox", "--no-first-run", "--disable-background-networking",
+    "--disable-gpu", "--no-default-browser-check", "--allow-file-access-from-files",
+    "--host-resolver-rules=MAP * ~NOTFOUND",
+    "--remote-debugging-pipe", `--user-data-dir=${profile}`, "about:blank",
+  ], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
+  closed = new Promise((resolve) => browser.once("close", resolve));
+  const deadline = setTimeout(() => browser.kill("SIGKILL"), 30_000);
+  let stderr = "";
+  browser.stderr.setEncoding("utf8").on("data", (chunk) => {
+    stderr = (stderr + chunk).slice(-8192);
+  });
+  const failPending = (error) => {
+    for (const request of pending.values()) request.reject(error);
+    pending.clear();
+  };
+  browser.once("error", failPending);
+  browser.once("close", (code) => {
+    clearTimeout(deadline);
+    failPending(new Error(`Chromium closed with status ${code}\n${stderr}`));
+  });
+
+  let incoming = "";
+  browser.stdio[4].setEncoding("utf8").on("data", (chunk) => {
+    incoming += chunk;
+    let end;
+    while ((end = incoming.indexOf("\0")) !== -1) {
+      const reply = JSON.parse(incoming.slice(0, end));
+      incoming = incoming.slice(end + 1);
+      const request = pending.get(reply.id);
+      if (!request) continue;
+      pending.delete(reply.id);
+      if (reply.error) request.reject(new Error(reply.error.message));
+      else request.resolve(reply.result);
+    }
+  });
+
+  await once(browser, "spawn");
+  const { targetInfos } = await command("Target.getTargets");
+  ({ sessionId: session } = await command("Target.attachToTarget", {
+    targetId: targetInfos.find((info) => info.type === "page").targetId, flatten: true,
+  }));
+  await command("Page.bringToFront");
+});
+
+test.beforeEach(async () => {
+  const url = new URL(fixture);
+  url.searchParams.set("test", nextId);
+  await command("Page.navigate", { url: url.href });
+  await waitFor(`location.href === ${JSON.stringify(url.href)} && typeof mount === 'function'`);
+});
+
+test.after(async () => {
+  if (browser) {
+    browser.kill();
+    await closed;
+  }
+  if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+});
+
+test("the editable view keeps focus and drives the vi buffer through real keys", async () => {
+  await page("editor.focus()");
+  await assertState("editor", "normal", initial);
+  assert.deepEqual(await page(`({
+    editable: editor.view.isContentEditable,
+    spellcheck: editor.view.spellcheck,
+    grammarly: editor.view.dataset.gramm,
+  })`), { editable: true, spellcheck: false, grammarly: "false" });
+
+  const drawn = await page("editor.code.textContent");
+  await command("Input.insertText", { text: "discard in normal mode" });
+  await assertState("editor", "normal", initial);
+  assert.equal(await page("editor.code.textContent"), drawn);
+
+  await key("i", "KeyI", 73, "i");
+  await assertState("editor", "insert", initial);
+  await key("z", "KeyZ", 90, "z");
+  await assertState("editor", "insert", "z" + initial);
+  await key("Escape", "Escape", 27);
+  await assertState("editor", "normal", "z" + initial);
+});
