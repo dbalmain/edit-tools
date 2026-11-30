@@ -137,3 +137,30 @@ test("the editable view keeps focus and drives the vi buffer through real keys",
   await key("Escape", "Escape", 27);
   await assertState("editor", "normal", "z" + initial);
 });
+
+async function preedit(text) {
+  await command("Input.imeSetComposition", {
+    text, selectionStart: text.length, selectionEnd: text.length,
+  });
+}
+
+test("Markdown's idle reparse preserves native preedit until it commits", async () => {
+  const source = "First paragraph with words.\n\nSecond paragraph with words.\n";
+  const typed = source.replace("words.", "words.x");
+  await page(`mount({ markdown: true, text: ${JSON.stringify(source)} }); editor.focus()`);
+  await waitFor("editor.blocks?.length === 2");
+  await key("A", "KeyA", 65, "A");
+  await key("x", "KeyX", 88, "x");
+  await page("window.beforeReparse = editor.blocks; getSelection().collapseToStart()");
+  await preedit("漢");
+  await assertState("editor", "insert", typed);
+  assert.match(await page("editor.code.textContent"), /漢/);
+
+  await waitFor("editor.blocks !== beforeReparse");
+  await assertState("editor", "insert", typed);
+  assert.match(await page("editor.code.textContent"), /漢/, "the idle reparse left preedit in the DOM");
+
+  await command("Input.insertText", { text: "漢字" });
+  await assertState("editor", "insert", typed.replace("words.x", "words.x漢字"));
+  assert.match(await page("editor.code.textContent"), /words\.x漢字/);
+});

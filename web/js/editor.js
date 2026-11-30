@@ -61,6 +61,7 @@ export class VimEditor {
     this.leaderPending = false;
     /** True while `#feed` is replaying keys, so autoindent cannot recurse. */
     this.replaying = false;
+    this.composing = false;
     this.message = "";
     this.build(host);
     this.render();
@@ -135,7 +136,13 @@ export class VimEditor {
     view.addEventListener("input", (event) => {
       if (!event.isComposing) this.render();
     });
-    view.addEventListener("compositionend", (event) => this.onComposition(event.data ?? ""));
+    view.addEventListener("compositionstart", () => {
+      this.composing = true;
+    });
+    view.addEventListener("compositionend", (event) => {
+      this.composing = false;
+      this.onComposition(event.data ?? "");
+    });
 
     // A keyboard extension's Escape arrives as a blur; see `extensionEscape`.
     let pointerAt = -Infinity;
@@ -231,6 +238,12 @@ export class VimEditor {
   }
 
   render() {
+    // The browser owns the preedit range until compositionend. Replacing
+    // its DOM, even from an idle reparse, can cancel the composition.
+    if (!this.composing) this.draw();
+  }
+
+  draw() {
     this.code.textContent = "";
     this.drawText(this.code, this.editor.text(), this.editor.cursor);
     this.drawStatus();
