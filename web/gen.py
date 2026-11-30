@@ -71,6 +71,7 @@ LINE_COMMENT = {
     "csharp": "//",
     "css": None,          # /* */ only
     "dart": "//",
+    "elixir": "#",
     "fsharp": "//",
     "go": "//",
     "haskell": "--",
@@ -85,7 +86,7 @@ LINE_COMMENT = {
     "make": "#",
     "markdown": None,
     "objc": "//",
-    "ocaml": None,         # (* *) only
+    "ocaml": None,        # (* *) only
     "php": "//",          # also #
     "powershell": "#",
     "python": "#",

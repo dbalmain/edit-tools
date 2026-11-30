@@ -1,0 +1,229 @@
+{
+  "format": "et-highlight/2",
+  "grammar": {
+    "name": "tree-sitter-elixir"
+  },
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "type",
+    "variable",
+    "property",
+    "punctuation",
+    "namespace",
+    "error"
+  ],
+  "keyword": [
+    "do",
+    "end",
+    "fn",
+    "when",
+    "and",
+    "or",
+    "not",
+    "in",
+    "not in",
+    "else",
+    "after",
+    "rescue",
+    "catch"
+  ],
+  "operator": [
+    "=",
+    "+",
+    "-",
+    "*",
+    "/",
+    "**",
+    "++",
+    "--",
+    "+++",
+    "---",
+    "<>",
+    "|>",
+    "&&",
+    "||",
+    "&&&",
+    "|||",
+    "^^^",
+    "==",
+    "!=",
+    "===",
+    "!==",
+    "=~",
+    "<",
+    ">",
+    "<=",
+    ">=",
+    "<-",
+    "->",
+    "=>",
+    "::",
+    "|",
+    "\\\\",
+    "..",
+    "//",
+    "<~",
+    "<~>",
+    "<|>",
+    "<<<",
+    "<<~",
+    ">>>",
+    "~>",
+    "~>>",
+    "&",
+    "^",
+    "!",
+    "...",
+    "<<>>"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    "<<",
+    ">>",
+    ",",
+    ".",
+    "%",
+    ";"
+  ],
+  "leaf": {
+    "comment": "comment",
+    "identifier": "variable",
+    "alias": "namespace",
+    "atom": "constant",
+    "keyword": "constant",
+    "integer": "number",
+    "float": "number",
+    "char": "constant",
+    "nil": "constant",
+    "true": "constant",
+    "false": "constant",
+    "quoted_content": "string",
+    "escape_sequence": "string.escape",
+    "\"": "string",
+    "\"\"\"": "string",
+    "'": "string",
+    "'''": "string",
+    "sigil_name": "string",
+    "sigil_modifiers": "string",
+    "~": "string",
+    "@": "constant",
+    "#{": "string.escape"
+  },
+  "background": {
+    "string": "string",
+    "charlist": "string",
+    "sigil": "string",
+    "quoted_atom": "constant",
+    "quoted_keyword": "constant"
+  },
+  "context": [
+    {
+      "parent": "interpolation",
+      "type": "}",
+      "scope": "string.escape"
+    },
+    {
+      "parent": "sigil",
+      "type": "(",
+      "scope": "string"
+    },
+    {
+      "parent": "sigil",
+      "type": ")",
+      "scope": "string"
+    },
+    {
+      "parent": "sigil",
+      "type": "{",
+      "scope": "string"
+    },
+    {
+      "parent": "sigil",
+      "type": "}",
+      "scope": "string"
+    },
+    {
+      "parent": "sigil",
+      "type": "[",
+      "scope": "string"
+    },
+    {
+      "parent": "sigil",
+      "type": "]",
+      "scope": "string"
+    },
+    {
+      "parent": "sigil",
+      "type": "<",
+      "scope": "string"
+    },
+    {
+      "parent": "sigil",
+      "type": ">",
+      "scope": "string"
+    },
+    {
+      "parent": "sigil",
+      "type": "|",
+      "scope": "string"
+    },
+    {
+      "parent": "sigil",
+      "type": "/",
+      "scope": "string"
+    },
+    {
+      "ancestor": "quoted_atom",
+      "scope": "constant"
+    },
+    {
+      "ancestor": "quoted_keyword",
+      "scope": "constant"
+    },
+    {
+      "parent": "call",
+      "parent_field": "operand",
+      "field": "target",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "call",
+      "field": "target",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "dot",
+      "parent_field": "target",
+      "field": "right",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "struct",
+      "type": "alias",
+      "scope": "type"
+    }
+  ],
+  "notes": [
+    "`def`, `defmodule`, `if`, `case`, `alias` and the other special forms are ordinary calls in the grammar: an identifier as a call's target. The context rules cannot match a name's text, so they paint function like any other called name, and their parameters paint variable.",
+    "A module attribute paints constant where it is a call under `@` (`@doc \"…\"`, `@impl true`). A bare reference (`@default_timeout`) is an identifier operand of a unary operator, the same shape as `-x` and `^x`, so only its `@` paints constant.",
+    "Aliases paint namespace, and type inside a struct literal (`%Geometry.Shape{}`). Atoms, keyword keys (`name:`) and quoted atoms paint constant. The grammar's keyword token takes in the space after its colon, so its paint does too.",
+    "A sigil paints string throughout, delimiters and modifiers included; interpolation inside one paints as it does in a string. Elixir sigil delimiters do not nest, so `~s(a (b) c)` ends at the first `)`.",
+    "Word operators (`and`, `or`, `not`, `in`, `not in`, `when`) paint keyword; the symbolic ones paint operator.",
+    "mix format is not ported: this package highlights only."
+  ]
+}
