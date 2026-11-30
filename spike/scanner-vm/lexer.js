@@ -57,7 +57,10 @@ class ByteLexer {
   }
   advance(skip) {
     this.ops.push((skip ? 'S' : 'A') + this.cur + ';');
-    this.cur += this.decode().size;
+    // At end of input ts_lexer__do_advance has no lookahead to step over, so
+    // the position stays put (harness/ts_lr.mjs and rust/src/ts/lexer.rs
+    // agree). decode() reports size 1 there only so lookahead() reads 0.
+    if (!this.atEof()) this.cur += this.decode().size;
     if (skip) this.tokenStart = this.cur;
   }
   markEnd() {

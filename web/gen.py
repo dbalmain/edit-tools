@@ -79,6 +79,7 @@ LINE_COMMENT = {
     "java": "//",
     "javascript": "//",
     "json": None,         # no comments
+    "julia": "#",
     "kotlin": "//",
     "lua": "--",
     "make": "#",

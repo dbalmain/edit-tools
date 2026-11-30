@@ -1,0 +1,304 @@
+{
+  "format": "et-highlight/2",
+  "grammar": {
+    "name": "tree-sitter-julia"
+  },
+  "notes": [
+    "Almost nothing in this grammar is fielded, so rows lean on the parent's type, the `signature` ancestor of a long-form `function ... end`, and Julia's naming convention through `first`. An upper-case identifier paints type where no row says otherwise, so constants such as `DEFAULT_NAME`, `ARGS`, `Inf` and `NaN` paint type as well. `nothing`, `missing` and `π` are plain identifiers and paint variable.",
+    "`name::T` puts both identifiers unfielded under typed_expression, so the type is told from the name by its upper-case first letter: `x::Int` paints Int type and `x::eltype` paints eltype as the name. In a struct body the lower-case side paints property; in a long-form signature it paints parameter.",
+    "A short-form definition, `add(a, b) = a + b`, is an assignment with a call_expression on the left and no signature, so its arguments paint variable, not parameter. The function name paints function in both forms, as does every call name and every constructor call (`Point(1, 2)`). A macro definition's name paints function too: a row cannot tell it from a call inside the macro's body.",
+    "Inside a long-form signature every identifier under argument_list, typed_expression, named_argument or splat_expression (`xs...`) paints parameter, so a bare identifier default (`x = DEFAULT`) paints parameter, and an upper-case one paints type.",
+    "A qualified call, `Base.show(io)`, paints show property: the member's parent is field_expression either way, and only the grandparent tells a call from a field read. An upper-case value of a field_expression (`Base`, `Threads`) paints namespace; a lower-case one (`p.x`) paints variable.",
+    "A string macro's prefix and flags (`r\"...\"i`, `raw\"...\"`, `big\"...\"`) paint macro, since `r\"\"` is a call of `@r_str`. A quoted symbol `:name` paints constant, colon included. The colon of a range or ternary is an operator.",
+    "`end` inside an index (`v[end]`) is an identifier and paints variable. Operator text is one named `operator` leaf, so `in`, `isa`, `|>` and `∘` all paint operator.",
+    "A relative import's leading dots (`import ..Parent`) and a matrix literal's row separator (`[1 2; 3 4]`) are not tokens, so import_path and matrix_expression paint them punctuation as background."
+  ],
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "number",
+    "constant",
+    "keyword",
+    "operator",
+    "function",
+    "macro",
+    "type",
+    "variable",
+    "parameter",
+    "property",
+    "punctuation",
+    "namespace",
+    "error"
+  ],
+  "keyword": [
+    "abstract",
+    "as",
+    "baremodule",
+    "begin",
+    "catch",
+    "const",
+    "do",
+    "else",
+    "elseif",
+    "end",
+    "export",
+    "finally",
+    "for",
+    "function",
+    "global",
+    "if",
+    "import",
+    "let",
+    "local",
+    "macro",
+    "module",
+    "mutable",
+    "outer",
+    "primitive",
+    "public",
+    "quote",
+    "return",
+    "struct",
+    "try",
+    "type",
+    "using",
+    "where",
+    "while"
+  ],
+  "operator": [
+    "'",
+    "->",
+    "...",
+    "::",
+    ":",
+    ":=",
+    ".=",
+    "$=",
+    "=",
+    "?"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    ";",
+    "."
+  ],
+  "leaf": {
+    "identifier": "variable",
+    "operator": "operator",
+    "line_comment": "comment",
+    "block_comment": "comment",
+    "content": "string",
+    "\"": "string",
+    "\"\"\"": "string",
+    "`": "string",
+    "```": "string",
+    "character_literal": "string",
+    "escape_sequence": "string.escape",
+    "integer_literal": "number",
+    "float_literal": "number",
+    "true": "constant",
+    "false": "constant",
+    "break_statement": "keyword",
+    "continue_statement": "keyword",
+    "@": "macro",
+    "$": "punctuation"
+  },
+  "background": {
+    "string_literal": "string",
+    "prefixed_string_literal": "string",
+    "command_literal": "string",
+    "prefixed_command_literal": "string",
+    "import_path": "punctuation",
+    "matrix_expression": "punctuation"
+  },
+  "context": [
+    {
+      "parent": "macro_identifier",
+      "type": "identifier",
+      "scope": "macro"
+    },
+    {
+      "parent": "prefixed_string_literal",
+      "field": "prefix",
+      "type": "identifier",
+      "scope": "macro"
+    },
+    {
+      "parent": "prefixed_string_literal",
+      "field": "suffix",
+      "type": "identifier",
+      "scope": "macro"
+    },
+    {
+      "parent": "prefixed_command_literal",
+      "field": "prefix",
+      "type": "identifier",
+      "scope": "macro"
+    },
+    {
+      "parent": "prefixed_command_literal",
+      "field": "suffix",
+      "type": "identifier",
+      "scope": "macro"
+    },
+    {
+      "parent": "quote_expression",
+      "type": "identifier",
+      "scope": "constant"
+    },
+    {
+      "parent": "quote_expression",
+      "type": ":",
+      "scope": "constant"
+    },
+    {
+      "parent": "module_definition",
+      "field": "name",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "import_path",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "scoped_identifier",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "using_statement",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "import_statement",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "import_alias",
+      "type": "identifier",
+      "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "scope": "namespace"
+    },
+    {
+      "parent": "selected_import",
+      "type": "identifier",
+      "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "scope": "namespace"
+    },
+    {
+      "parent": "field_expression",
+      "field": "value",
+      "type": "identifier",
+      "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "scope": "namespace"
+    },
+    {
+      "parent": "macrocall_expression",
+      "type": "identifier",
+      "scope": "namespace"
+    },
+    {
+      "parent": "curly_expression",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "parametrized_type_expression",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "unary_typed_expression",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "ancestor": "type_head",
+      "type": "identifier",
+      "scope": "type"
+    },
+    {
+      "parent": "typed_expression",
+      "type": "identifier",
+      "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "scope": "type"
+    },
+    {
+      "parent": "call_expression",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "parent": "broadcast_call_expression",
+      "type": "identifier",
+      "scope": "function"
+    },
+    {
+      "ancestor": "signature",
+      "parent": "argument_list",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "signature",
+      "parent": "typed_expression",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "signature",
+      "parent": "named_argument",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "signature",
+      "parent": "splat_expression",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "parent": "arrow_function_expression",
+      "type": "identifier",
+      "scope": "parameter"
+    },
+    {
+      "ancestor": "struct_definition",
+      "parent": "typed_expression",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "field_expression",
+      "field": "value",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "parent": "field_expression",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "parent": "named_field",
+      "type": "identifier",
+      "scope": "property"
+    },
+    {
+      "type": "identifier",
+      "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "scope": "type"
+    }
+  ]
+}
