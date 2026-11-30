@@ -743,5 +743,160 @@
     "start": 716,
     "end": 720,
     "scope": "keyword"
+  },
+  {
+    "start": 722,
+    "end": 725,
+    "scope": "keyword"
+  },
+  {
+    "start": 726,
+    "end": 728,
+    "scope": "punctuation"
+  },
+  {
+    "start": 728,
+    "end": 729,
+    "scope": "variable"
+  },
+  {
+    "start": 730,
+    "end": 731,
+    "scope": "operator"
+  },
+  {
+    "start": 732,
+    "end": 733,
+    "scope": "number"
+  },
+  {
+    "start": 733,
+    "end": 734,
+    "scope": "punctuation"
+  },
+  {
+    "start": 735,
+    "end": 736,
+    "scope": "variable"
+  },
+  {
+    "start": 737,
+    "end": 738,
+    "scope": "operator"
+  },
+  {
+    "start": 739,
+    "end": 740,
+    "scope": "number"
+  },
+  {
+    "start": 740,
+    "end": 741,
+    "scope": "punctuation"
+  },
+  {
+    "start": 742,
+    "end": 743,
+    "scope": "variable"
+  },
+  {
+    "start": 743,
+    "end": 745,
+    "scope": "operator"
+  },
+  {
+    "start": 745,
+    "end": 748,
+    "scope": "punctuation"
+  },
+  {
+    "start": 749,
+    "end": 751,
+    "scope": "keyword"
+  },
+  {
+    "start": 754,
+    "end": 756,
+    "scope": "punctuation"
+  },
+  {
+    "start": 757,
+    "end": 762,
+    "scope": "variable"
+  },
+  {
+    "start": 763,
+    "end": 765,
+    "scope": "operator"
+  },
+  {
+    "start": 773,
+    "end": 775,
+    "scope": "punctuation"
+  },
+  {
+    "start": 776,
+    "end": 778,
+    "scope": "operator"
+  },
+  {
+    "start": 779,
+    "end": 783,
+    "scope": "function"
+  },
+  {
+    "start": 784,
+    "end": 785,
+    "scope": "string"
+  },
+  {
+    "start": 785,
+    "end": 787,
+    "scope": "punctuation"
+  },
+  {
+    "start": 787,
+    "end": 788,
+    "scope": "variable"
+  },
+  {
+    "start": 788,
+    "end": 789,
+    "scope": "operator"
+  },
+  {
+    "start": 794,
+    "end": 795,
+    "scope": "punctuation"
+  },
+  {
+    "start": 795,
+    "end": 796,
+    "scope": "string"
+  },
+  {
+    "start": 797,
+    "end": 798,
+    "scope": "number"
+  },
+  {
+    "start": 798,
+    "end": 800,
+    "scope": "operator"
+  },
+  {
+    "start": 800,
+    "end": 801,
+    "scope": "number"
+  },
+  {
+    "start": 802,
+    "end": 804,
+    "scope": "operator"
+  },
+  {
+    "start": 813,
+    "end": 817,
+    "scope": "keyword"
   }
 ]

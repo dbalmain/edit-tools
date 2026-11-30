@@ -30,3 +30,9 @@ let hex = 0xFFu
 let f (Some x) = x
 let g (a, b) = a + b
 let h ((x: int), y) = x * y
+
+[<Example(Config)>]
+let tagged = 1
+
+let unwrap (Option.Some x) = x
+let orZero None = 0

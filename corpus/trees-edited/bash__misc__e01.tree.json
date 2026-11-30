@@ -6,7 +6,7 @@
  "edit": {"kind": "replace", "label": "splice 74..269", "start": 308, "old_end": 311, "new_end": 503, "removed": "h\" ", "inserted": "E\"\nalias ll='ls -la'\nshopt -s nullglob globstar\nset -o pipefail\necho **/*.md ?.txt [abc]*.sh\necho -e \"\\033[1;32mgreen\\033[0m\"\nprintf '%s\\n' \"$((16#ff))\" \"$((2#1010))\" \"$((8#17))\"\nx=$(( 0x1F + 010"},
  "problems": {"error": 0, "missing": 1},
  "parse": "scratch",
- "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "en_AU.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
  "grammar": "tree-sitter-bash==0.25.1",
  "seed": 0,
  "root":

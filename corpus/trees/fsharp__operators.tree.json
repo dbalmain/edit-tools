@@ -1,16 +1,16 @@
 {
  "language": "fsharp",
  "source_file": "corpus/src/fsharp/operators.fs",
- "source": "module Operators\n\nopen System\n\n[<Literal>]\nlet Answer = 42\n\ntype ExampleAttribute(value: string) =\n    inherit Attribute()\n\nmodule Constants =\n    [<Literal>]\n    let Config = \"config\"\n\n[<Example(Constants.Config)>]\nlet tagged x = x\n\nlet piped x = x |> id |> string\nlet power x = x ** 2.0\nlet composed = id >> string << id\nlet big = 42I\nlet money = 1.0M\nlet wide = 1UL\nlet small = 5uy\nlet unsigned = 3u\nlet longer = 7L\nlet single = 1.5f\nlet hex = 0xFFu\n\nlet f (Some x) = x\nlet g (a, b) = a + b\nlet h ((x: int), y) = x * y\n",
+ "source": "module Operators\n\nopen System\n\n[<Literal>]\nlet Answer = 42\n\ntype ExampleAttribute(value: string) =\n    inherit Attribute()\n\nmodule Constants =\n    [<Literal>]\n    let Config = \"config\"\n\n[<Example(Constants.Config)>]\nlet tagged x = x\n\nlet piped x = x |> id |> string\nlet power x = x ** 2.0\nlet composed = id >> string << id\nlet big = 42I\nlet money = 1.0M\nlet wide = 1UL\nlet small = 5uy\nlet unsigned = 3u\nlet longer = 7L\nlet single = 1.5f\nlet hex = 0xFFu\n\nlet f (Some x) = x\nlet g (a, b) = a + b\nlet h ((x: int), y) = x * y\n\n[<Example(Config)>]\nlet tagged = 1\n\nlet unwrap (Option.Some x) = x\nlet orZero None = 0\n",
  "root": {
   "type": "file",
   "start": 0,
-  "end": 522,
+  "end": 610,
   "children": [
    {
     "type": "named_module",
     "start": 0,
-    "end": 521,
+    "end": 609,
     "children": [
      {
       "type": "module",
@@ -2118,19 +2118,361 @@
             "end": 521,
             "children": [
              {
-              "type": "long_identifier",
+              "type": "identifier",
               "start": 520,
               "end": 521,
+              "text": "y"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 523,
+      "end": 557,
+      "children": [
+       {
+        "type": "attributes",
+        "start": 523,
+        "end": 542,
+        "children": [
+         {
+          "type": "[<",
+          "start": 523,
+          "end": 525,
+          "text": "[<"
+         },
+         {
+          "type": "attribute",
+          "start": 525,
+          "end": 540,
+          "children": [
+           {
+            "type": "simple_type",
+            "start": 525,
+            "end": 532,
+            "children": [
+             {
+              "type": "long_identifier",
+              "start": 525,
+              "end": 532,
               "children": [
                {
                 "type": "identifier",
-                "start": 520,
-                "end": 521,
-                "text": "y"
+                "start": 525,
+                "end": 532,
+                "text": "Example"
                }
               ]
              }
             ]
+           },
+           {
+            "type": "paren_expression",
+            "start": 532,
+            "end": 540,
+            "children": [
+             {
+              "type": "(",
+              "start": 532,
+              "end": 533,
+              "text": "("
+             },
+             {
+              "type": "long_identifier_or_op",
+              "start": 533,
+              "end": 539,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 533,
+                "end": 539,
+                "text": "Config"
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 539,
+              "end": 540,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": ">]",
+          "start": 540,
+          "end": 542,
+          "text": ">]"
+         }
+        ]
+       },
+       {
+        "type": "function_or_value_defn",
+        "start": 543,
+        "end": 557,
+        "children": [
+         {
+          "type": "let",
+          "start": 543,
+          "end": 546,
+          "text": "let"
+         },
+         {
+          "type": "value_declaration_left",
+          "start": 547,
+          "end": 553,
+          "children": [
+           {
+            "type": "identifier_pattern",
+            "start": 547,
+            "end": 553,
+            "children": [
+             {
+              "type": "long_identifier_or_op",
+              "start": 547,
+              "end": 553,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 547,
+                "end": 553,
+                "text": "tagged"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 554,
+          "end": 555,
+          "text": "="
+         },
+         {
+          "type": "const",
+          "start": 556,
+          "end": 557,
+          "field": "body",
+          "children": [
+           {
+            "type": "int",
+            "start": 556,
+            "end": 557,
+            "text": "1"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 559,
+      "end": 589,
+      "children": [
+       {
+        "type": "function_or_value_defn",
+        "start": 559,
+        "end": 589,
+        "children": [
+         {
+          "type": "let",
+          "start": 559,
+          "end": 562,
+          "text": "let"
+         },
+         {
+          "type": "function_declaration_left",
+          "start": 563,
+          "end": 585,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 563,
+            "end": 569,
+            "text": "unwrap"
+           },
+           {
+            "type": "argument_patterns",
+            "start": 570,
+            "end": 585,
+            "children": [
+             {
+              "type": "(",
+              "start": 570,
+              "end": 571,
+              "text": "("
+             },
+             {
+              "type": "identifier_pattern",
+              "start": 571,
+              "end": 584,
+              "children": [
+               {
+                "type": "long_identifier_or_op",
+                "start": 571,
+                "end": 582,
+                "children": [
+                 {
+                  "type": "long_identifier",
+                  "start": 571,
+                  "end": 582,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 571,
+                    "end": 577,
+                    "text": "Option"
+                   },
+                   {
+                    "type": ".",
+                    "start": 577,
+                    "end": 578,
+                    "text": "."
+                   },
+                   {
+                    "type": "identifier",
+                    "start": 578,
+                    "end": 582,
+                    "text": "Some"
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "identifier_pattern",
+                "start": 583,
+                "end": 584,
+                "children": [
+                 {
+                  "type": "long_identifier_or_op",
+                  "start": 583,
+                  "end": 584,
+                  "children": [
+                   {
+                    "type": "identifier",
+                    "start": 583,
+                    "end": 584,
+                    "text": "x"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "type": ")",
+              "start": 584,
+              "end": 585,
+              "text": ")"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 586,
+          "end": 587,
+          "text": "="
+         },
+         {
+          "type": "long_identifier_or_op",
+          "start": 588,
+          "end": 589,
+          "field": "body",
+          "children": [
+           {
+            "type": "identifier",
+            "start": 588,
+            "end": 589,
+            "text": "x"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "declaration_expression",
+      "start": 590,
+      "end": 609,
+      "children": [
+       {
+        "type": "function_or_value_defn",
+        "start": 590,
+        "end": 609,
+        "children": [
+         {
+          "type": "let",
+          "start": 590,
+          "end": 593,
+          "text": "let"
+         },
+         {
+          "type": "function_declaration_left",
+          "start": 594,
+          "end": 605,
+          "children": [
+           {
+            "type": "identifier",
+            "start": 594,
+            "end": 600,
+            "text": "orZero"
+           },
+           {
+            "type": "argument_patterns",
+            "start": 601,
+            "end": 605,
+            "children": [
+             {
+              "type": "long_identifier",
+              "start": 601,
+              "end": 605,
+              "children": [
+               {
+                "type": "identifier",
+                "start": 601,
+                "end": 605,
+                "text": "None"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "=",
+          "start": 606,
+          "end": 607,
+          "text": "="
+         },
+         {
+          "type": "const",
+          "start": 608,
+          "end": 609,
+          "field": "body",
+          "children": [
+           {
+            "type": "int",
+            "start": 608,
+            "end": 609,
+            "text": "0"
            }
           ]
          }

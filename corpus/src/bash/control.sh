@@ -45,3 +45,7 @@ select choice in yes no; do
     echo "$choice"
     break
 done
+
+for ((i = 0; i < 3; i--)); do
+  [[ $file != /etc/* ]] && echo "${x?unset}" 2>&1 >| out.log
+done
