@@ -50,6 +50,15 @@ async function key(key, code, windowsVirtualKeyCode, text) {
   await command("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode });
 }
 
+async function click(selector) {
+  const [x, y] = await page(`(() => {
+    const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return [x + width / 2, y + height / 2];
+  })()`);
+  await command("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+  await command("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+}
+
 async function assertState(focus, mode, buffer, expression = "state()") {
   assert.deepEqual(await page(expression), { focus, mode, buffer });
 }
@@ -253,12 +262,7 @@ for (const method of ["focus", "click"]) {
     if (method === "focus") {
       await page('document.querySelector("#outside").focus()');
     } else {
-      const [x, y] = await page(`(() => {
-        const { x, y, width, height } = document.querySelector("#outside").getBoundingClientRect();
-        return [x + width / 2, y + height / 2];
-      })()`);
-      await command("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
-      await command("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+      await click("#outside");
     }
 
     await delay(40);
@@ -267,3 +271,20 @@ for (const method of ["focus", "click"]) {
     await assertState("BODY", "insert", initial, "frame.contentWindow.state()");
   });
 }
+
+test("remounting opted-in editors shares one document pointer listener", async () => {
+  const listenerCount = "getEventListeners(document).pointerdown?.length ?? 0";
+  assert.equal(await page(listenerCount), 0, "default editor");
+  const counts = [];
+  for (let mountIndex = 0; mountIndex < 4; mountIndex += 1) {
+    await page(`mount({ extensionEscapeFallback: true, markdown: ${mountIndex % 2 === 1} });
+      editor.focus(); editor.handle("i")`);
+    await assertState("editor", "insert", initial);
+    counts.push(await page(listenerCount));
+  }
+  assert.deepEqual(counts, [1, 1, 1, 1]);
+
+  await click("#outside-text");
+  await delay(40);
+  await assertState("BODY", "insert", initial);
+});

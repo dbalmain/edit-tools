@@ -193,3 +193,5 @@ the editor remains connected, its document retains focus, focus has settled
 on the document body, and there was no recent pointer press. Embedded hosts
 can opt in using the same constructor option. Call `editor.blur()` for a
 deliberate handoff that should leave the editor's mode alone.
+Opted-in editors share one pointer listener per document, including when a
+host replaces an editor instance.

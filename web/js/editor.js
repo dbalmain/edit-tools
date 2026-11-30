@@ -27,6 +27,8 @@ import { keyOf, continuation, sliceToByte, EDITABLE, extensionEscape } from "./h
 
 export { keyOf, continuation };
 
+const lastPointerDown = new WeakMap();
+
 const MODE_NAME = new Map([
   [NORMAL, ""],
   [INSERT, "-- INSERT --"],
@@ -161,9 +163,13 @@ export class VimEditor {
   // before taking it back, because the blur can precede a cross-frame handoff.
   guardExtensionEscape() {
     const view = this.view;
-    let pointerAt = -Infinity;
     const doc = view.ownerDocument;
-    doc.addEventListener("pointerdown", () => { pointerAt = performance.now(); }, true);
+    if (!lastPointerDown.has(doc)) {
+      lastPointerDown.set(doc, -Infinity);
+      doc.addEventListener("pointerdown", () => {
+        lastPointerDown.set(doc, performance.now());
+      }, true);
+    }
     view.addEventListener("blur", (event) => {
       clearTimeout(this.#extensionEscapeTimer);
       if (this.#suppressExtensionEscape) return;
@@ -171,7 +177,7 @@ export class VimEditor {
         relatedTarget: event.relatedTarget !== null,
         documentHasFocus: doc.hasFocus(),
         connected: view.isConnected,
-        sincePointer: performance.now() - pointerAt,
+        sincePointer: performance.now() - lastPointerDown.get(doc),
       });
       if (!escape) return;
       this.#extensionEscapeTimer = setTimeout(() => {
