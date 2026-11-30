@@ -73,9 +73,9 @@ export function keyOf(event) {
  * selection in it all behave as before, and Cmd-C still copies that selection
  * natively. A textarea would hold its own (empty) selection and copy that.
  * The price is that the browser now considers itself free to edit the view,
- * so `VimEditor.build` refuses every `beforeinput`, `paste`, `cut` and
- * `drop`, and re-renders after anything that is not cancelable (IME
- * composition) -- the buffer stays vici's and the DOM is only ever drawn.
+ * so `VimEditor.guardEditable` cancels browser edits and feeds standalone
+ * text commits to vici. The browser draws live IME preedit until the editor
+ * can redraw from the buffer at composition end.
  *
  * The rest keep other tools off it: no spellcheck squiggles, no mobile
  * autocorrect or capitalisation, and Grammarly's documented opt-outs, since

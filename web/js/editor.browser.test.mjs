@@ -176,3 +176,26 @@ test("native IME commits literal less-than characters as text", async () => {
   await command("Input.insertText", { text });
   await assertState("editor", "insert", `alpha bravo${text}\ncharlie delta`);
 });
+
+for (const [mode, startKey, startCode, virtualKey, expected] of [
+  ["insert", "A", "KeyA", 65, "alpha bravo漢<b\ncharlie delta"],
+  ["replace", "R", "KeyR", 82, "漢<bha bravo\ncharlie delta"],
+]) {
+  test(`standalone native insertText commits once in ${mode} mode`, async () => {
+    await page("editor.focus()");
+    await key(startKey, startCode, virtualKey, startKey);
+    await assertState("editor", mode, initial);
+    await page(`getSelection().collapseToStart();
+      window.inputEvents = [];
+      for (const type of ["keydown", "compositionstart", "beforeinput", "input"]) {
+        editor.view.addEventListener(type, (event) => inputEvents.push([
+          type, event.inputType, event.defaultPrevented,
+        ]));
+      }`);
+    await command("Input.insertText", { text: "漢<b" });
+
+    assert.deepEqual(await page("inputEvents"), [["beforeinput", "insertText", true]]);
+    await assertState("editor", mode, expected);
+    assert.match(await page("editor.code.textContent"), /漢<b/);
+  });
+}

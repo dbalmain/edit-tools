@@ -118,18 +118,23 @@ export class VimEditor {
    * Make the view editable to the page without letting the browser edit it.
    * See `EDITABLE` in `host.js` for why, and for why not a hidden textarea.
    *
-   * Every mutation the browser would make on its own is refused: typed text
-   * that got past `onKeyDown` (an Alt or Cmd chord), paste, cut, drop, and the
-   * browser's own undo. Composition cannot be refused, so the view is redrawn
-   * from the buffer when it ends, and an `input` that slipped through anyway
-   * is redrawn over at once. Copy is left alone: the view's selection is
-   * still the native one, so Cmd-C copies it exactly as before.
+   * Cancel browser mutations. Standalone text commits are fed through vici
+   * in insert and replace modes. The browser draws live IME preedit and the
+   * editor redraws from the buffer when it ends or after a noncancelable edit.
+   * Copy uses the native selection.
    */
   guardEditable() {
     const view = this.view;
     for (const [name, value] of Object.entries(EDITABLE)) view.setAttribute(name, value);
     const refuse = (event) => event.preventDefault();
-    view.addEventListener("beforeinput", refuse);
+    view.addEventListener("beforeinput", (event) => {
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      if (event.cancelable && event.inputType === "insertText" &&
+          !event.isComposing && !this.composing && this.commitText(event.data)) {
+        this.render();
+      }
+    });
     view.addEventListener("paste", refuse);
     view.addEventListener("cut", refuse);
     view.addEventListener("drop", refuse);
@@ -141,7 +146,8 @@ export class VimEditor {
     });
     view.addEventListener("compositionend", (event) => {
       this.composing = false;
-      this.onComposition(event.data ?? "");
+      this.commitText(event.data);
+      this.render();
     });
 
     // A keyboard extension's Escape arrives as a blur; see `extensionEscape`.
@@ -169,18 +175,14 @@ export class VimEditor {
   }
 
   /**
-   * Text an IME composed. In insert and replace mode it is typed, one
-   * character at a time, as if each had been a key; in any other mode it is
-   * dropped, because a composed character is not a command anyone meant.
-   * Either way the view is redrawn from the buffer, which undoes whatever the
-   * browser drew while composing.
+   * Type committed browser text at the vici cursor in insert or replace
+   * mode. Return whether the text was accepted.
    */
-  onComposition(text) {
+  commitText(text) {
     const mode = this.editor.mode;
-    if (text !== "" && (mode === INSERT || mode === REPLACE) && this.ex === null) {
-      for (const key of keys(text.replaceAll("<", "<lt>"))) this.dispatch(key);
-    }
-    this.render();
+    if (!text || this.ex !== null || (mode !== INSERT && mode !== REPLACE)) return false;
+    for (const key of keys(text.replaceAll("<", "<lt>"))) this.dispatch(key);
+    return true;
   }
 
   focus() {

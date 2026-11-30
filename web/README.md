@@ -183,11 +183,11 @@ discards it.
 
 The editor view is `contenteditable`, so extensions such as Vimium, which pass
 keys through only when focus is in an editable element, leave its keys alone.
-The browser is never allowed to edit it: `VimEditor.guardEditable` refuses
-every `beforeinput`, paste, cut and drop. The view keeps the browser's live
-IME composition through idle reparses and redraws from the buffer when the
-composition ends. Committed IME text, including a literal `<`, is typed into
-the buffer in insert and replace modes. Vimium still claims `<Esc>` in an
+The guard cancels browser edits, including paste, cut, drop and browser undo.
+Standalone `beforeinput` text commits and completed IME text go through vici
+at the editor cursor in insert and replace modes. Live IME preedit survives
+idle reparses. The view redraws from the buffer when composition ends.
+Vimium still claims `<Esc>` in an
 editable element and answers it by blurring. The editor recognises that blur
 (`extensionEscape` in `js/host.js`), takes focus back and treats it as `<Esc>`. `js/host.js`'s
 `EDITABLE` says why this rather than a hidden textarea.
