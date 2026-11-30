@@ -278,6 +278,25 @@ class ScannerPortTest(unittest.TestCase):
         states = sum(int(n.replace(",", "")) for n in re.findall(r"(\d+) states", out))
         self.assertGreaterEqual(states, self.MIN_SCANNER_STATES, out)
 
+    def test_every_scanner_source_has_a_trace(self):
+        # The replay walks the traces it finds, so a corpus file added without
+        # `ts_scanner_record.py` leaves the replay and the floors green while
+        # nothing checks it. Round 1's csharp, swift, lua, cpp and dart files
+        # went in that way. Driven by the recorder's own `sources()`, so the
+        # two cannot disagree about which files a language has.
+        import manifest as mf
+        import ts_scanner_record as rec
+
+        manifests = mf.load_all()
+        targets = mf.grammar_targets(manifests)
+        missing = []
+        for svm in sorted((HARNESS / "scanners").glob("*.svm")):
+            target = targets[svm.stem]
+            for path in rec.sources(target, manifests[target.source_language]):
+                if not (rec.TRACES / svm.stem / f"{path.stem}.jsonl").is_file():
+                    missing.append(f"{svm.stem}/{path.name}")
+        self.assertEqual(missing, [], "record with harness/ts_scanner_record.py")
+
 
 if __name__ == "__main__":
     unittest.main()
