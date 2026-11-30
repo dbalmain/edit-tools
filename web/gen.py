@@ -67,6 +67,7 @@ VICI = Path.home() / "w" / "vici" / "js" / "src"
 LINE_COMMENT = {
     "bash": "#",
     "c": "//",
+    "cmake": "#",
     "cpp": "//",
     "csharp": "//",
     "css": None,          # /* */ only

@@ -1,0 +1,93 @@
+{
+  "format": "et-highlight/2",
+  "grammar": {
+    "name": "tree-sitter-cmake"
+  },
+  "scopes": [
+    "comment",
+    "string",
+    "string.escape",
+    "constant",
+    "keyword",
+    "function",
+    "variable",
+    "punctuation",
+    "namespace"
+  ],
+  "keyword": [
+    "function",
+    "endfunction",
+    "macro",
+    "endmacro",
+    "if",
+    "elseif",
+    "else",
+    "endif",
+    "foreach",
+    "endforeach",
+    "while",
+    "endwhile",
+    "block",
+    "endblock"
+  ],
+  "punctuation": [
+    "(",
+    ")",
+    "{",
+    "}"
+  ],
+  "leaf": {
+    "line_comment": "comment",
+    "bracket_comment_open": "comment",
+    "bracket_comment_content": "comment",
+    "bracket_comment_close": "comment",
+    "bracket_argument_open": "string",
+    "bracket_argument_content": "string",
+    "bracket_argument_close": "string",
+    "escape_sequence": "string.escape",
+    "\"": "string",
+    "identifier": "function",
+    "variable": "variable",
+    "ENV": "namespace",
+    "CACHE": "namespace",
+    "\\t": "string.escape",
+    "\\r": "string.escape",
+    "\\n": "string.escape",
+    "\\;": "string.escape"
+  },
+  "background": {
+    "bracket_comment": "comment",
+    "bracket_argument": "string",
+    "quoted_element": "string"
+  },
+  "context": [
+    {
+      "parent": "normal_var",
+      "type": "$",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "env_var",
+      "type": "$",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "cache_var",
+      "type": "$",
+      "scope": "punctuation"
+    },
+    {
+      "parent": "argument",
+      "type": "unquoted_argument",
+      "first": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "scope": "constant"
+    }
+  ],
+  "notes": [
+    "A command's name paints function, and the block keywords (`if`, `foreach`, `function`, `macro` and their `end` forms) paint keyword. A function or macro's own name and its parameters stay plain: they are all arguments of one list, and no row can pick out the first.",
+    "An unquoted argument that starts with a capital letter paints constant, which is how CMake spells keywords and options (`PUBLIC`, `STATUS`, `ON`, `CMAKE_CXX_STANDARD`). The test is the first byte only, so `Threads::Threads` paints constant too, and an argument that starts with a variable reference (`${root}/src`) stays plain around the reference.",
+    "Quoted and bracket arguments paint string, bracket comments and line comments paint comment. A variable reference paints its `$`, `{` and `}` as punctuation and its name as variable, inside a string as well as outside; `ENV` and `CACHE` paint namespace. Escapes (`\\\"`, `\\t`, `\\;`) paint string.escape; a bare `;` list separator is an escape in the grammar too, but stays plain.",
+    "Generator expressions (`$<CONFIG:Debug>`) are plain argument text in the grammar, so they paint as the argument around them does; their `$` is not a variable reference's and stays plain.",
+    "No CMake formatter is ported: this package highlights only."
+  ]
+}
