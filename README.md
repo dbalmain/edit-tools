@@ -32,8 +32,8 @@ script fails at the start if they are missing rather than ten minutes later
 inside a probe.
 
 The browser regression suite is separate from `./test.sh`. It needs Chromium
-on `PATH` (or `CHROMIUM` set to its executable) and the generated
-`web/data/` and `web/vendor/` from `./web/gen.py`. Run it with
+on `PATH` (or `CHROMIUM` set to its executable) and the browser assets built
+by `./web/gen.py`. Run it with
 `node --test --test-isolation=none web/js/editor.browser.test.mjs`.
 
 - [DESIGN.md](DESIGN.md) — how the formatter works, what it cannot do, and the
