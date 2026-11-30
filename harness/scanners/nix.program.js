@@ -13,8 +13,11 @@
 // `return has_content` is always true, because the caller has already seen a
 // path character. And the PATH_START validity test never decides: parser.c's
 // external states that reach it (PATH_START alone, or with PATH_FRAGMENT)
-// always admit PATH_START. The other 63 single-instruction removals each
-// change a trace.
+// always admit PATH_START. The other 63 source-call removals each change a
+// trace. Counted per emitted instruction there are 13 survivors: the entry
+// loop's one call emits six ifNValid tests, and each alone is unobservable,
+// since every external state but the all-valid one has at least four tokens
+// invalid.
 'use strict';
 const { Asm } = require('../../spike/scanner-vm/asm.js');
 

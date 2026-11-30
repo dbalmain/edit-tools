@@ -116,9 +116,9 @@
   ],
   "notes": [
     "`true`, `false`, `null` and `builtins` are ordinary identifiers in the grammar, so they paint variable like any other name; no row can match a name's text.",
-    "A function's parameters paint parameter: a formal in `{ a, b ? 2, ... }:` and the single name in `x:`. The name before `@` in `args@{ a }:` paints parameter too. A name being applied (`f x`, `map f xs`) paints function; a selected one (`pkgs.mkShell { }`) paints property like every attribute in a path, since the grammar gives the call no other shape.",
+    "A function's parameters paint parameter: a formal in `{ a, b ? 2, ... }:` and the single name in `x:`. The name beside `@` in `args@{ a }:` or `{ a }@args:` paints parameter too. A name being applied (`f x`, `map f xs`) paints function; a selected one (`pkgs.mkShell { }`) paints property like every attribute in a path, since the grammar gives the call no other shape.",
     "Attribute names paint property, in a binding (`a.b.c = 1`), a selection (`merged.a`), `inherit` and `?`. A quoted or interpolated attribute paints as a string or interpolation does.",
-    "Strings, indented strings and paths (`./a/b`, `~/config`, `<nixpkgs>`, `https://…`) paint string. Escapes (`\\n`, `''\\n`, `'''`) paint string.escape, and so do an interpolation's `${` and `}`. In a dollar escape (`\\${x}`, `''${x}`) only the `\\` or `''` paints string.escape: the grammar ends that token before the `$`, which starts the next string fragment, and a row that matched a fragment starting with `$` would also paint `$$ and` in `\"$$ and $name\"`.",
+    "Strings, indented strings and paths (`./a/b`, `~/config`, `<nixpkgs>`, `https://…`) paint string. Escapes (`\\n`, `''\\n`, `'''`) paint string.escape, and so do an interpolation's `${` and `}`. In a dollar escape (`\\${x}`, `''${x}`, `''\\$`) only the `\\`, `''` or `''\\` paints string.escape: the grammar ends that token before the `$`, which starts the next string fragment, and a row that matched a fragment starting with `$` would also paint `$$ and` in `\"$$ and $name\"`.",
     "No Nix formatter is ported: this package highlights only."
   ]
 }
