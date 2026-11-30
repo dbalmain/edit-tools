@@ -962,7 +962,7 @@
   {
     "start": 1072,
     "end": 1076,
-    "scope": "parameter"
+    "scope": "property"
   },
   {
     "start": 1076,
@@ -1002,7 +1002,7 @@
   {
     "start": 1095,
     "end": 1100,
-    "scope": "parameter"
+    "scope": "property"
   },
   {
     "start": 1100,
@@ -1027,7 +1027,7 @@
   {
     "start": 1120,
     "end": 1128,
-    "scope": "parameter"
+    "scope": "property"
   },
   {
     "start": 1128,
@@ -1072,7 +1072,7 @@
   {
     "start": 1165,
     "end": 1170,
-    "scope": "parameter"
+    "scope": "property"
   },
   {
     "start": 1170,
@@ -1092,7 +1092,7 @@
   {
     "start": 1182,
     "end": 1186,
-    "scope": "parameter"
+    "scope": "property"
   },
   {
     "start": 1186,
@@ -1107,7 +1107,7 @@
   {
     "start": 1197,
     "end": 1201,
-    "scope": "parameter"
+    "scope": "property"
   },
   {
     "start": 1201,
@@ -1917,7 +1917,7 @@
   {
     "start": 1985,
     "end": 1993,
-    "scope": "parameter"
+    "scope": "property"
   },
   {
     "start": 1993,

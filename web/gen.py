@@ -95,6 +95,7 @@ LINE_COMMENT = {
     "python": "#",
     "ruby": "#",
     "rust": "//",
+    "scala": "//",
     "scheme": ";",
     "solidity": "//",
     "sql": "--",

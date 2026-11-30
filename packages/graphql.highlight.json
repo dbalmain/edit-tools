@@ -50,8 +50,7 @@
     "{",
     "}",
     ":",
-    "...",
-    ","
+    "..."
   ],
   "leaf": {
     "comment": "comment",
@@ -203,6 +202,12 @@
     },
     {
       "parent": "input_value_definition",
+      "ancestor": "input_fields_definition",
+      "type": "name",
+      "scope": "property"
+    },
+    {
+      "parent": "input_value_definition",
       "type": "name",
       "scope": "parameter"
     },
@@ -218,7 +223,7 @@
     }
   ],
   "notes": [
-    "Type names paint type wherever they are declared or used (`type User`, `: [Post!]!`, `on User`, `implements Node & Entity`); field names paint property, argument and input-field names parameter, variables (`$id`) variable, directives (`@deprecated`) decorator, and enum values (`FULL`, `ADMIN`) and directive locations (`OBJECT`) constant. An operation's or fragment's own name paints function.",
+    "Type names paint type wherever they are declared or used (`type User`, `: [Post!]!`, `on User`, `implements Node & Entity`); field names paint property, and so do input-object fields where they are declared (`input Filter { text: String }`) as where they are used (`{text: \"x\"}`); argument names paint parameter, variables (`$id`) variable, directives (`@deprecated`) decorator, and enum values (`FULL`, `ADMIN`) and directive locations (`OBJECT`) constant. An operation's or fragment's own name paints function.",
     "Descriptions are strings in the grammar and paint string, the same as any string value.",
     "tree-sitter-graphql 0.1.0 has no rule for an escape in a string: `\"say \\\"hi\\\"\"` or `\"a\\nb\"` parses as an error inside the string, and recovery ends at the string, so the rest of the document paints normally. The corpus has no escapes for that reason. It also requires a body on `extend schema`.",
     "No GraphQL formatter is ported: this package highlights only."
