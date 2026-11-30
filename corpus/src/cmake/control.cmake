@@ -26,3 +26,13 @@ endwhile()
 foreach(i RANGE 1 4)
   message(DEBUG "pass ${i}")
 endforeach()
+
+block(SCOPE_FOR VARIABLES PROPAGATE result)
+  set(result 1)
+endblock()
+
+IF((WIN32 OR APPLE) AND NOT CMAKE_CROSSCOMPILING)
+  MESSAGE(STATUS "desktop")
+ENDIF()
+if(DEFINED CACHE{WIDGETS_PREFIX} AND [[literal]] STREQUAL "literal")
+endif()

@@ -1,8 +1,8 @@
 {
  "language": "cmake",
  "source_file": "corpus/src/cmake/brackets.cmake",
- "source": "# A line comment.\nset(x 1) # a trailing comment\n\n#[[ A bracket comment\nspanning lines. ]]\n#[==[ A level-2 bracket comment with ]] and ]=] inside. ]==]\nmessage(STATUS #[[inline]] \"after an inline bracket comment\")\n\nset(script [[\necho \"no ${expansion} here\"\n]])line one ]=]\nline two\n]==])\n#not a [[bracket]] comment becauset(level1 [=[ contains ]] but ends here ]=])\nset(empty [[]])\nfile(WRITE out.txt [==[\nline one ]=]\nline two\n]==])\n#not a [[bracket]] comment because the hash is not followed by brackets\n#[=x not a bracket opener either\n",
- "base_source": "# A line comment.\nset(x 1) # a trailing comment\n\n#[[ A bracket comment\nspanning lines. ]]\n#[==[ A level-2 bracket comment with ]] and ]=] inside. ]==]\nmessage(STATUS #[[inline]] \"after an inline bracket comment\")\n\nset(script [[\necho \"no ${expansion} here\"\n]])\nset(level1 [=[ contains ]] but ends here ]=])\nset(empty [[]])\nfile(WRITE out.txt [==[\nline one ]=]\nline two\n]==])\n#not a [[bracket]] comment because the hash is not followed by brackets\n#[=x not a bracket opener either\n",
+ "source": "# A line comment.\nset(x 1) # a trailing comment\n\n#[[ A bracket comment\nspanning lines. ]]\n#[==[ A level-2 bracket comment with ]] and ]=] inside. ]==]\nmessage(STATUS #[[inline]] \"after an inline bracket comment\")\n\nset(script [[\necho \"no ${expansion} here\"\n]])line one ]=]\nline two\n]==])\n#not a [[bracket]] comment becauset(level1 [=[ contains ]] but ends here ]=])\nset(empty [[]])\nfile(WRITE out.txt [==[\nline one ]=]\nline two\n]==])\n#not a [[bracket]] comment because the hash is not followed by brackets\n#[=x not a bracket opener either\nset(x#[[inline]] 1)\n",
+ "base_source": "# A line comment.\nset(x 1) # a trailing comment\n\n#[[ A bracket comment\nspanning lines. ]]\n#[==[ A level-2 bracket comment with ]] and ]=] inside. ]==]\nmessage(STATUS #[[inline]] \"after an inline bracket comment\")\n\nset(script [[\necho \"no ${expansion} here\"\n]])\nset(level1 [=[ contains ]] but ends here ]=])\nset(empty [[]])\nfile(WRITE out.txt [==[\nline one ]=]\nline two\n]==])\n#not a [[bracket]] comment because the hash is not followed by brackets\n#[=x not a bracket opener either\nset(x#[[inline]] 1)\n",
  "edit": {"kind": "replace", "label": "splice 346..408", "start": 259, "old_end": 262, "new_end": 321, "removed": "\nse", "inserted": "line one ]=]\nline two\n]==])\n#not a [[bracket]] comment because"},
  "problems": {"error": 1, "missing": 0},
  "parse": "scratch",
@@ -10,7 +10,7 @@
  "grammar": "tree-sitter-cmake==0.7.2.post1",
  "seed": 0,
  "root":
- {"type": "source_file", "start": 0, "end": 538, "children": [
+ {"type": "source_file", "start": 0, "end": 558, "children": [
   {"type": "line_comment", "start": 0, "end": 17, "text": "# A line comment."},
   {"type": "normal_command", "start": 18, "end": 26, "children": [
    {"type": "identifier", "start": 18, "end": 21, "text": "set"},
@@ -118,6 +118,24 @@
    {"type": ")", "start": 431, "end": 432, "text": ")"}
   ]},
   {"type": "line_comment", "start": 433, "end": 504, "text": "#not a [[bracket]] comment because the hash is not followed by brackets"},
-  {"type": "line_comment", "start": 505, "end": 537, "text": "#[=x not a bracket opener either"}
+  {"type": "line_comment", "start": 505, "end": 537, "text": "#[=x not a bracket opener either"},
+  {"type": "normal_command", "start": 538, "end": 557, "children": [
+   {"type": "identifier", "start": 538, "end": 541, "text": "set"},
+   {"type": "(", "start": 541, "end": 542, "text": "("},
+   {"type": "argument_list", "start": 542, "end": 556, "children": [
+    {"type": "argument", "start": 542, "end": 543, "children": [
+     {"type": "unquoted_argument", "start": 542, "end": 543, "text": "x"}
+    ]},
+    {"type": "bracket_comment", "start": 543, "end": 554, "children": [
+     {"type": "bracket_comment_open", "start": 543, "end": 546, "text": "#[["},
+     {"type": "bracket_comment_content", "start": 546, "end": 552, "text": "inline"},
+     {"type": "bracket_comment_close", "start": 552, "end": 554, "text": "]]"}
+    ]},
+    {"type": "argument", "start": 555, "end": 556, "children": [
+     {"type": "unquoted_argument", "start": 555, "end": 556, "text": "1"}
+    ]}
+   ]},
+   {"type": ")", "start": 556, "end": 557, "text": ")"}
+  ]}
  ]}
 }

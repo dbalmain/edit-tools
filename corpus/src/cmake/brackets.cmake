@@ -17,3 +17,4 @@ line two
 ]==])
 #not a [[bracket]] comment because the hash is not followed by brackets
 #[=x not a bracket opener either
+set(x#[[inline]] 1)

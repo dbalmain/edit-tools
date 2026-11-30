@@ -21,6 +21,11 @@
 // carried across an empty deserialize, are not reproduced (the second is the
 // same bound as lua.program.js).
 //
+// The garbage differs from one recording run to the next (0x720c, 0x7bdb and
+// 0x7b76 so far), so re-recording rewrites every committed CMake trace that
+// serializes before its first bracket token, with no change in behaviour. The
+// replay's bijection is unaffected: within one run the value is constant.
+//
 // Five instructions can be removed without any trace noticing, and parser.c
 // says why none of them can be observed. Each content token is valid in every
 // parse state that can follow its opener, so the BRACKET_*_CONTENT validity

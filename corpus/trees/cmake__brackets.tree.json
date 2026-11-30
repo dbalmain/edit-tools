@@ -1,11 +1,11 @@
 {
  "language": "cmake",
  "source_file": "corpus/src/cmake/brackets.cmake",
- "source": "# A line comment.\nset(x 1) # a trailing comment\n\n#[[ A bracket comment\nspanning lines. ]]\n#[==[ A level-2 bracket comment with ]] and ]=] inside. ]==]\nmessage(STATUS #[[inline]] \"after an inline bracket comment\")\n\nset(script [[\necho \"no ${expansion} here\"\n]])\nset(level1 [=[ contains ]] but ends here ]=])\nset(empty [[]])\nfile(WRITE out.txt [==[\nline one ]=]\nline two\n]==])\n#not a [[bracket]] comment because the hash is not followed by brackets\n#[=x not a bracket opener either\n",
+ "source": "# A line comment.\nset(x 1) # a trailing comment\n\n#[[ A bracket comment\nspanning lines. ]]\n#[==[ A level-2 bracket comment with ]] and ]=] inside. ]==]\nmessage(STATUS #[[inline]] \"after an inline bracket comment\")\n\nset(script [[\necho \"no ${expansion} here\"\n]])\nset(level1 [=[ contains ]] but ends here ]=])\nset(empty [[]])\nfile(WRITE out.txt [==[\nline one ]=]\nline two\n]==])\n#not a [[bracket]] comment because the hash is not followed by brackets\n#[=x not a bracket opener either\nset(x#[[inline]] 1)\n",
  "root": {
   "type": "source_file",
   "start": 0,
-  "end": 479,
+  "end": 499,
   "children": [
    {
     "type": "line_comment",
@@ -561,6 +561,89 @@
     "start": 446,
     "end": 478,
     "text": "#[=x not a bracket opener either"
+   },
+   {
+    "type": "normal_command",
+    "start": 479,
+    "end": 498,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 479,
+      "end": 482,
+      "text": "set"
+     },
+     {
+      "type": "(",
+      "start": 482,
+      "end": 483,
+      "text": "("
+     },
+     {
+      "type": "argument_list",
+      "start": 483,
+      "end": 497,
+      "children": [
+       {
+        "type": "argument",
+        "start": 483,
+        "end": 484,
+        "children": [
+         {
+          "type": "unquoted_argument",
+          "start": 483,
+          "end": 484,
+          "text": "x"
+         }
+        ]
+       },
+       {
+        "type": "bracket_comment",
+        "start": 484,
+        "end": 495,
+        "children": [
+         {
+          "type": "bracket_comment_open",
+          "start": 484,
+          "end": 487,
+          "text": "#[["
+         },
+         {
+          "type": "bracket_comment_content",
+          "start": 487,
+          "end": 493,
+          "text": "inline"
+         },
+         {
+          "type": "bracket_comment_close",
+          "start": 493,
+          "end": 495,
+          "text": "]]"
+         }
+        ]
+       },
+       {
+        "type": "argument",
+        "start": 496,
+        "end": 497,
+        "children": [
+         {
+          "type": "unquoted_argument",
+          "start": 496,
+          "end": 497,
+          "text": "1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ")",
+      "start": 497,
+      "end": 498,
+      "text": ")"
+     }
+    ]
    }
   ]
  }

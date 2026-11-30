@@ -1,11 +1,11 @@
 {
  "language": "cmake",
  "source_file": "corpus/src/cmake/variables.cmake",
- "source": "set(root \"${CMAKE_CURRENT_SOURCE_DIR}\")\nset(nested \"${${PROJECT_NAME}_SOURCE_DIR}/include\")\nset(home $ENV{HOME})\nset(cached $CACHE{WIDGETS_PREFIX})\nset(escaped \"tab\\there \\\"quoted\\\" \\${not_a_ref} line\\\ncontinued\")\nset(semi a;b;c)\nset(path ${root}/src/${name}.cpp)\ntarget_compile_options(widgets PRIVATE\n  $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra>\n  $<$<CONFIG:Debug>:-O0>)\ntarget_include_directories(widgets PUBLIC\n  $<BUILD_INTERFACE:${root}/include>\n  $<INSTALL_INTERFACE:include>)\nset(list \"a\\;b\" x\\;y)\nmessage(\"line\\nbreak\\rret\")\n",
+ "source": "set(root \"${CMAKE_CURRENT_SOURCE_DIR}\")\nset(nested \"${${PROJECT_NAME}_SOURCE_DIR}/include\")\nset(home $ENV{HOME})\nset(cached $CACHE{WIDGETS_PREFIX})\nset(escaped \"tab\\there \\\"quoted\\\" \\${not_a_ref} line\\\ncontinued\")\nset(semi a;b;c)\nset(path ${root}/src/${name}.cpp)\ntarget_compile_options(widgets PRIVATE\n  \"$<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra>\"\n  $<$<CONFIG:Debug>:-O0>)\ntarget_include_directories(widgets PUBLIC\n  $<BUILD_INTERFACE:${root}/include>\n  $<INSTALL_INTERFACE:include>)\nset(list \"a\\;b\" x\\;y)\nmessage(\"line\\nbreak\\rret\")\nset(prefixed \"${PREFIX_${NAME}}\" $ENV{${K}_DIR})\nstring(REPLACE \";\" \",\" joined \"${items}\")\nset(pair \"a;b\" \"cost $5\" \"$<CONFIG:Debug>\")\n",
  "root": {
   "type": "source_file",
   "start": 0,
-  "end": 538,
+  "end": 675,
   "children": [
    {
     "type": "normal_command",
@@ -822,7 +822,7 @@
    {
     "type": "normal_command",
     "start": 264,
-    "end": 376,
+    "end": 378,
     "children": [
      {
       "type": "identifier",
@@ -839,7 +839,7 @@
      {
       "type": "argument_list",
       "start": 287,
-      "end": 375,
+      "end": 377,
       "children": [
        {
         "type": "argument",
@@ -870,24 +870,56 @@
        {
         "type": "argument",
         "start": 305,
-        "end": 341,
+        "end": 352,
         "children": [
          {
-          "type": "unquoted_argument",
+          "type": "quoted_argument",
           "start": 305,
-          "end": 341,
+          "end": 352,
           "children": [
            {
-            "type": "$",
+            "type": "\"",
             "start": 305,
             "end": 306,
-            "text": "$"
+            "text": "\""
            },
            {
-            "type": "$",
-            "start": 307,
-            "end": 308,
-            "text": "$"
+            "type": "quoted_element",
+            "start": 306,
+            "end": 351,
+            "children": [
+             {
+              "type": "$",
+              "start": 306,
+              "end": 307,
+              "text": "$"
+             },
+             {
+              "type": "$",
+              "start": 308,
+              "end": 309,
+              "text": "$"
+             },
+             {
+              "type": "escape_sequence",
+              "start": 342,
+              "end": 343,
+              "children": [
+               {
+                "type": ";",
+                "start": 342,
+                "end": 343,
+                "text": ";"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "\"",
+            "start": 351,
+            "end": 352,
+            "text": "\""
            }
           ]
          }
@@ -895,37 +927,24 @@
        },
        {
         "type": "argument",
-        "start": 342,
-        "end": 350,
+        "start": 355,
+        "end": 377,
         "children": [
          {
           "type": "unquoted_argument",
-          "start": 342,
-          "end": 350,
-          "text": "-Wextra>"
-         }
-        ]
-       },
-       {
-        "type": "argument",
-        "start": 353,
-        "end": 375,
-        "children": [
-         {
-          "type": "unquoted_argument",
-          "start": 353,
-          "end": 375,
+          "start": 355,
+          "end": 377,
           "children": [
-           {
-            "type": "$",
-            "start": 353,
-            "end": 354,
-            "text": "$"
-           },
            {
             "type": "$",
             "start": 355,
             "end": 356,
+            "text": "$"
+           },
+           {
+            "type": "$",
+            "start": 357,
+            "end": 358,
             "text": "$"
            }
           ]
@@ -936,108 +955,108 @@
      },
      {
       "type": ")",
-      "start": 375,
-      "end": 376,
+      "start": 377,
+      "end": 378,
       "text": ")"
      }
     ]
    },
    {
     "type": "normal_command",
-    "start": 377,
-    "end": 487,
+    "start": 379,
+    "end": 489,
     "children": [
      {
       "type": "identifier",
-      "start": 377,
-      "end": 403,
+      "start": 379,
+      "end": 405,
       "text": "target_include_directories"
      },
      {
       "type": "(",
-      "start": 403,
-      "end": 404,
+      "start": 405,
+      "end": 406,
       "text": "("
      },
      {
       "type": "argument_list",
-      "start": 404,
-      "end": 486,
+      "start": 406,
+      "end": 488,
       "children": [
        {
         "type": "argument",
-        "start": 404,
-        "end": 411,
+        "start": 406,
+        "end": 413,
         "children": [
          {
           "type": "unquoted_argument",
-          "start": 404,
-          "end": 411,
+          "start": 406,
+          "end": 413,
           "text": "widgets"
          }
         ]
        },
        {
         "type": "argument",
-        "start": 412,
-        "end": 418,
+        "start": 414,
+        "end": 420,
         "children": [
          {
           "type": "unquoted_argument",
-          "start": 412,
-          "end": 418,
+          "start": 414,
+          "end": 420,
           "text": "PUBLIC"
          }
         ]
        },
        {
         "type": "argument",
-        "start": 421,
-        "end": 455,
+        "start": 423,
+        "end": 457,
         "children": [
          {
           "type": "unquoted_argument",
-          "start": 421,
-          "end": 455,
+          "start": 423,
+          "end": 457,
           "children": [
            {
             "type": "$",
-            "start": 421,
-            "end": 422,
+            "start": 423,
+            "end": 424,
             "text": "$"
            },
            {
             "type": "variable_ref",
-            "start": 439,
-            "end": 446,
+            "start": 441,
+            "end": 448,
             "children": [
              {
               "type": "normal_var",
-              "start": 439,
-              "end": 446,
+              "start": 441,
+              "end": 448,
               "children": [
                {
                 "type": "$",
-                "start": 439,
-                "end": 440,
+                "start": 441,
+                "end": 442,
                 "text": "$"
                },
                {
                 "type": "{",
-                "start": 440,
-                "end": 441,
+                "start": 442,
+                "end": 443,
                 "text": "{"
                },
                {
                 "type": "variable",
-                "start": 441,
-                "end": 445,
+                "start": 443,
+                "end": 447,
                 "text": "root"
                },
                {
                 "type": "}",
-                "start": 445,
-                "end": 446,
+                "start": 447,
+                "end": 448,
                 "text": "}"
                }
               ]
@@ -1050,18 +1069,18 @@
        },
        {
         "type": "argument",
-        "start": 458,
-        "end": 486,
+        "start": 460,
+        "end": 488,
         "children": [
          {
           "type": "unquoted_argument",
-          "start": 458,
-          "end": 486,
+          "start": 460,
+          "end": 488,
           "children": [
            {
             "type": "$",
-            "start": 458,
-            "end": 459,
+            "start": 460,
+            "end": 461,
             "text": "$"
            }
           ]
@@ -1072,77 +1091,77 @@
      },
      {
       "type": ")",
-      "start": 486,
-      "end": 487,
+      "start": 488,
+      "end": 489,
       "text": ")"
      }
     ]
    },
    {
     "type": "normal_command",
-    "start": 488,
-    "end": 509,
+    "start": 490,
+    "end": 511,
     "children": [
      {
       "type": "identifier",
-      "start": 488,
-      "end": 491,
+      "start": 490,
+      "end": 493,
       "text": "set"
      },
      {
       "type": "(",
-      "start": 491,
-      "end": 492,
+      "start": 493,
+      "end": 494,
       "text": "("
      },
      {
       "type": "argument_list",
-      "start": 492,
-      "end": 508,
+      "start": 494,
+      "end": 510,
       "children": [
        {
         "type": "argument",
-        "start": 492,
-        "end": 496,
+        "start": 494,
+        "end": 498,
         "children": [
          {
           "type": "unquoted_argument",
-          "start": 492,
-          "end": 496,
+          "start": 494,
+          "end": 498,
           "text": "list"
          }
         ]
        },
        {
         "type": "argument",
-        "start": 497,
-        "end": 503,
+        "start": 499,
+        "end": 505,
         "children": [
          {
           "type": "quoted_argument",
-          "start": 497,
-          "end": 503,
+          "start": 499,
+          "end": 505,
           "children": [
            {
             "type": "\"",
-            "start": 497,
-            "end": 498,
+            "start": 499,
+            "end": 500,
             "text": "\""
            },
            {
             "type": "quoted_element",
-            "start": 498,
-            "end": 502,
+            "start": 500,
+            "end": 504,
             "children": [
              {
               "type": "escape_sequence",
-              "start": 499,
-              "end": 501,
+              "start": 501,
+              "end": 503,
               "children": [
                {
                 "type": "\\;",
-                "start": 499,
-                "end": 501,
+                "start": 501,
+                "end": 503,
                 "text": "\\;"
                }
               ]
@@ -1151,8 +1170,8 @@
            },
            {
             "type": "\"",
-            "start": 502,
-            "end": 503,
+            "start": 504,
+            "end": 505,
             "text": "\""
            }
           ]
@@ -1161,23 +1180,23 @@
        },
        {
         "type": "argument",
-        "start": 504,
-        "end": 508,
+        "start": 506,
+        "end": 510,
         "children": [
          {
           "type": "unquoted_argument",
-          "start": 504,
-          "end": 508,
+          "start": 506,
+          "end": 510,
           "children": [
            {
             "type": "escape_sequence",
-            "start": 505,
-            "end": 507,
+            "start": 507,
+            "end": 509,
             "children": [
              {
               "type": "\\;",
-              "start": 505,
-              "end": 507,
+              "start": 507,
+              "end": 509,
               "text": "\\;"
              }
             ]
@@ -1190,77 +1209,77 @@
      },
      {
       "type": ")",
-      "start": 508,
-      "end": 509,
+      "start": 510,
+      "end": 511,
       "text": ")"
      }
     ]
    },
    {
     "type": "normal_command",
-    "start": 510,
-    "end": 537,
+    "start": 512,
+    "end": 539,
     "children": [
      {
       "type": "identifier",
-      "start": 510,
-      "end": 517,
+      "start": 512,
+      "end": 519,
       "text": "message"
      },
      {
       "type": "(",
-      "start": 517,
-      "end": 518,
+      "start": 519,
+      "end": 520,
       "text": "("
      },
      {
       "type": "argument_list",
-      "start": 518,
-      "end": 536,
+      "start": 520,
+      "end": 538,
       "children": [
        {
         "type": "argument",
-        "start": 518,
-        "end": 536,
+        "start": 520,
+        "end": 538,
         "children": [
          {
           "type": "quoted_argument",
-          "start": 518,
-          "end": 536,
+          "start": 520,
+          "end": 538,
           "children": [
            {
             "type": "\"",
-            "start": 518,
-            "end": 519,
+            "start": 520,
+            "end": 521,
             "text": "\""
            },
            {
             "type": "quoted_element",
-            "start": 519,
-            "end": 535,
+            "start": 521,
+            "end": 537,
             "children": [
              {
               "type": "escape_sequence",
-              "start": 523,
-              "end": 525,
+              "start": 525,
+              "end": 527,
               "children": [
                {
                 "type": "\\n",
-                "start": 523,
-                "end": 525,
+                "start": 525,
+                "end": 527,
                 "text": "\\n"
                }
               ]
              },
              {
               "type": "escape_sequence",
-              "start": 530,
-              "end": 532,
+              "start": 532,
+              "end": 534,
               "children": [
                {
                 "type": "\\r",
-                "start": 530,
-                "end": 532,
+                "start": 532,
+                "end": 534,
                 "text": "\\r"
                }
               ]
@@ -1269,8 +1288,8 @@
            },
            {
             "type": "\"",
-            "start": 535,
-            "end": 536,
+            "start": 537,
+            "end": 538,
             "text": "\""
            }
           ]
@@ -1281,8 +1300,636 @@
      },
      {
       "type": ")",
-      "start": 536,
-      "end": 537,
+      "start": 538,
+      "end": 539,
+      "text": ")"
+     }
+    ]
+   },
+   {
+    "type": "normal_command",
+    "start": 540,
+    "end": 588,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 540,
+      "end": 543,
+      "text": "set"
+     },
+     {
+      "type": "(",
+      "start": 543,
+      "end": 544,
+      "text": "("
+     },
+     {
+      "type": "argument_list",
+      "start": 544,
+      "end": 587,
+      "children": [
+       {
+        "type": "argument",
+        "start": 544,
+        "end": 552,
+        "children": [
+         {
+          "type": "unquoted_argument",
+          "start": 544,
+          "end": 552,
+          "text": "prefixed"
+         }
+        ]
+       },
+       {
+        "type": "argument",
+        "start": 553,
+        "end": 572,
+        "children": [
+         {
+          "type": "quoted_argument",
+          "start": 553,
+          "end": 572,
+          "children": [
+           {
+            "type": "\"",
+            "start": 553,
+            "end": 554,
+            "text": "\""
+           },
+           {
+            "type": "quoted_element",
+            "start": 554,
+            "end": 571,
+            "children": [
+             {
+              "type": "variable_ref",
+              "start": 554,
+              "end": 571,
+              "children": [
+               {
+                "type": "normal_var",
+                "start": 554,
+                "end": 571,
+                "children": [
+                 {
+                  "type": "$",
+                  "start": 554,
+                  "end": 555,
+                  "text": "$"
+                 },
+                 {
+                  "type": "{",
+                  "start": 555,
+                  "end": 556,
+                  "text": "{"
+                 },
+                 {
+                  "type": "variable",
+                  "start": 556,
+                  "end": 570,
+                  "children": [
+                   {
+                    "type": "variable_ref",
+                    "start": 563,
+                    "end": 570,
+                    "children": [
+                     {
+                      "type": "normal_var",
+                      "start": 563,
+                      "end": 570,
+                      "children": [
+                       {
+                        "type": "$",
+                        "start": 563,
+                        "end": 564,
+                        "text": "$"
+                       },
+                       {
+                        "type": "{",
+                        "start": 564,
+                        "end": 565,
+                        "text": "{"
+                       },
+                       {
+                        "type": "variable",
+                        "start": 565,
+                        "end": 569,
+                        "text": "NAME"
+                       },
+                       {
+                        "type": "}",
+                        "start": 569,
+                        "end": 570,
+                        "text": "}"
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "type": "}",
+                  "start": 570,
+                  "end": 571,
+                  "text": "}"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "\"",
+            "start": 571,
+            "end": 572,
+            "text": "\""
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "argument",
+        "start": 573,
+        "end": 587,
+        "children": [
+         {
+          "type": "unquoted_argument",
+          "start": 573,
+          "end": 587,
+          "children": [
+           {
+            "type": "variable_ref",
+            "start": 573,
+            "end": 587,
+            "children": [
+             {
+              "type": "env_var",
+              "start": 573,
+              "end": 587,
+              "children": [
+               {
+                "type": "$",
+                "start": 573,
+                "end": 574,
+                "text": "$"
+               },
+               {
+                "type": "ENV",
+                "start": 574,
+                "end": 577,
+                "text": "ENV"
+               },
+               {
+                "type": "{",
+                "start": 577,
+                "end": 578,
+                "text": "{"
+               },
+               {
+                "type": "variable",
+                "start": 578,
+                "end": 586,
+                "children": [
+                 {
+                  "type": "variable_ref",
+                  "start": 578,
+                  "end": 582,
+                  "children": [
+                   {
+                    "type": "normal_var",
+                    "start": 578,
+                    "end": 582,
+                    "children": [
+                     {
+                      "type": "$",
+                      "start": 578,
+                      "end": 579,
+                      "text": "$"
+                     },
+                     {
+                      "type": "{",
+                      "start": 579,
+                      "end": 580,
+                      "text": "{"
+                     },
+                     {
+                      "type": "variable",
+                      "start": 580,
+                      "end": 581,
+                      "text": "K"
+                     },
+                     {
+                      "type": "}",
+                      "start": 581,
+                      "end": 582,
+                      "text": "}"
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "type": "}",
+                "start": 586,
+                "end": 587,
+                "text": "}"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ")",
+      "start": 587,
+      "end": 588,
+      "text": ")"
+     }
+    ]
+   },
+   {
+    "type": "normal_command",
+    "start": 589,
+    "end": 630,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 589,
+      "end": 595,
+      "text": "string"
+     },
+     {
+      "type": "(",
+      "start": 595,
+      "end": 596,
+      "text": "("
+     },
+     {
+      "type": "argument_list",
+      "start": 596,
+      "end": 629,
+      "children": [
+       {
+        "type": "argument",
+        "start": 596,
+        "end": 603,
+        "children": [
+         {
+          "type": "unquoted_argument",
+          "start": 596,
+          "end": 603,
+          "text": "REPLACE"
+         }
+        ]
+       },
+       {
+        "type": "argument",
+        "start": 604,
+        "end": 607,
+        "children": [
+         {
+          "type": "quoted_argument",
+          "start": 604,
+          "end": 607,
+          "children": [
+           {
+            "type": "\"",
+            "start": 604,
+            "end": 605,
+            "text": "\""
+           },
+           {
+            "type": "quoted_element",
+            "start": 605,
+            "end": 606,
+            "children": [
+             {
+              "type": "escape_sequence",
+              "start": 605,
+              "end": 606,
+              "children": [
+               {
+                "type": ";",
+                "start": 605,
+                "end": 606,
+                "text": ";"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "\"",
+            "start": 606,
+            "end": 607,
+            "text": "\""
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "argument",
+        "start": 608,
+        "end": 611,
+        "children": [
+         {
+          "type": "quoted_argument",
+          "start": 608,
+          "end": 611,
+          "children": [
+           {
+            "type": "\"",
+            "start": 608,
+            "end": 609,
+            "text": "\""
+           },
+           {
+            "type": "quoted_element",
+            "start": 609,
+            "end": 610,
+            "text": ","
+           },
+           {
+            "type": "\"",
+            "start": 610,
+            "end": 611,
+            "text": "\""
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "argument",
+        "start": 612,
+        "end": 618,
+        "children": [
+         {
+          "type": "unquoted_argument",
+          "start": 612,
+          "end": 618,
+          "text": "joined"
+         }
+        ]
+       },
+       {
+        "type": "argument",
+        "start": 619,
+        "end": 629,
+        "children": [
+         {
+          "type": "quoted_argument",
+          "start": 619,
+          "end": 629,
+          "children": [
+           {
+            "type": "\"",
+            "start": 619,
+            "end": 620,
+            "text": "\""
+           },
+           {
+            "type": "quoted_element",
+            "start": 620,
+            "end": 628,
+            "children": [
+             {
+              "type": "variable_ref",
+              "start": 620,
+              "end": 628,
+              "children": [
+               {
+                "type": "normal_var",
+                "start": 620,
+                "end": 628,
+                "children": [
+                 {
+                  "type": "$",
+                  "start": 620,
+                  "end": 621,
+                  "text": "$"
+                 },
+                 {
+                  "type": "{",
+                  "start": 621,
+                  "end": 622,
+                  "text": "{"
+                 },
+                 {
+                  "type": "variable",
+                  "start": 622,
+                  "end": 627,
+                  "text": "items"
+                 },
+                 {
+                  "type": "}",
+                  "start": 627,
+                  "end": 628,
+                  "text": "}"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "\"",
+            "start": 628,
+            "end": 629,
+            "text": "\""
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ")",
+      "start": 629,
+      "end": 630,
+      "text": ")"
+     }
+    ]
+   },
+   {
+    "type": "normal_command",
+    "start": 631,
+    "end": 674,
+    "children": [
+     {
+      "type": "identifier",
+      "start": 631,
+      "end": 634,
+      "text": "set"
+     },
+     {
+      "type": "(",
+      "start": 634,
+      "end": 635,
+      "text": "("
+     },
+     {
+      "type": "argument_list",
+      "start": 635,
+      "end": 673,
+      "children": [
+       {
+        "type": "argument",
+        "start": 635,
+        "end": 639,
+        "children": [
+         {
+          "type": "unquoted_argument",
+          "start": 635,
+          "end": 639,
+          "text": "pair"
+         }
+        ]
+       },
+       {
+        "type": "argument",
+        "start": 640,
+        "end": 645,
+        "children": [
+         {
+          "type": "quoted_argument",
+          "start": 640,
+          "end": 645,
+          "children": [
+           {
+            "type": "\"",
+            "start": 640,
+            "end": 641,
+            "text": "\""
+           },
+           {
+            "type": "quoted_element",
+            "start": 641,
+            "end": 644,
+            "children": [
+             {
+              "type": "escape_sequence",
+              "start": 642,
+              "end": 643,
+              "children": [
+               {
+                "type": ";",
+                "start": 642,
+                "end": 643,
+                "text": ";"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "\"",
+            "start": 644,
+            "end": 645,
+            "text": "\""
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "argument",
+        "start": 646,
+        "end": 655,
+        "children": [
+         {
+          "type": "quoted_argument",
+          "start": 646,
+          "end": 655,
+          "children": [
+           {
+            "type": "\"",
+            "start": 646,
+            "end": 647,
+            "text": "\""
+           },
+           {
+            "type": "quoted_element",
+            "start": 647,
+            "end": 654,
+            "children": [
+             {
+              "type": "$",
+              "start": 652,
+              "end": 653,
+              "text": "$"
+             }
+            ]
+           },
+           {
+            "type": "\"",
+            "start": 654,
+            "end": 655,
+            "text": "\""
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "argument",
+        "start": 656,
+        "end": 673,
+        "children": [
+         {
+          "type": "quoted_argument",
+          "start": 656,
+          "end": 673,
+          "children": [
+           {
+            "type": "\"",
+            "start": 656,
+            "end": 657,
+            "text": "\""
+           },
+           {
+            "type": "quoted_element",
+            "start": 657,
+            "end": 672,
+            "children": [
+             {
+              "type": "$",
+              "start": 657,
+              "end": 658,
+              "text": "$"
+             }
+            ]
+           },
+           {
+            "type": "\"",
+            "start": 672,
+            "end": 673,
+            "text": "\""
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": ")",
+      "start": 673,
+      "end": 674,
       "text": ")"
      }
     ]

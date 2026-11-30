@@ -158,5 +158,25 @@
     "start": 446,
     "end": 478,
     "scope": "comment"
+  },
+  {
+    "start": 479,
+    "end": 482,
+    "scope": "function"
+  },
+  {
+    "start": 482,
+    "end": 483,
+    "scope": "punctuation"
+  },
+  {
+    "start": 484,
+    "end": 495,
+    "scope": "comment"
+  },
+  {
+    "start": 497,
+    "end": 498,
+    "scope": "punctuation"
   }
 ]
