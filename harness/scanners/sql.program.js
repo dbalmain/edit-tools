@@ -5,10 +5,10 @@
 // ## State
 //
 // Upstream keeps one heap string, the open dollar-quote tag, or NULL.
-// Persistent stack 0 holds its bytes, `$` included, bottom first; empty is
-// NULL. Serialize writes the string with its terminator and deserialize
-// treats a length of 1 or less as NULL, so a tag can never be the empty
-// string and the two correspond.
+// Persistent stack 0 holds its bytes, opening `$` included, bottom first;
+// empty is NULL. Serialize writes the string with its terminator and
+// deserialize treats a length of 1 or less as NULL, so a tag can never be
+// the empty string and the two correspond.
 //
 // ## Tags are bytes, cut at the first zero
 //
@@ -29,15 +29,14 @@
 //
 // ## Mutants
 //
-// Dropping each of the 70 source calls one at a time, 8 removals leave
+// Dropping each of the 70 source calls one at a time, 7 removals leave
 // every trace unchanged, and every label is reached. Six clear a stack or
-// zero a register that is already empty or zero: the VM zeroes registers
-// and the scratch stack at each scan, and each is written once per scan.
-// One is the bound on the equal-tags loop, whose removal makes getidx trap
-// past the end, and a trap fails the scan as the bound's own exit does. The
-// last is the DOLLAR_QUOTED_STRING validity test: it decides only when
-// START_TAG is valid with a tag open, END_TAG is valid with none, or
-// neither is valid, and none of the 306 recorded scans has those sets.
+// zero a register that nothing has written yet in that scan: each site runs
+// at most once per scan, the VM zeroes registers and the scratch stack at
+// the start of one, and the persistent stack is cleared only on the path
+// that has just found it empty. The seventh is the bound on the equal-tags
+// loop, whose removal makes getidx trap past the end, and a trap fails the
+// scan as the bound's own exit does.
 'use strict';
 const ctype = require('../ctype/wctype.utf8.json').classes;
 const { Asm } = require('../../spike/scanner-vm/asm.js');
