@@ -1,0 +1,178 @@
+{
+ "language": "make",
+ "source_file": "corpus/src/make/rules.mk",
+ "source": "build/%.o: src/%.c | build\n\t@mkdir -p $(@D)\n\t$() -c $< -o $@\n\nbuild:\n\tmkdir -p $@\n\nlib.a(%.o): %.o\n\t$(AR) rcs $@ $<\n\nout1 out2 &: input\n\tgenerate $< $@\n\ndouble:: first\n\techo $(@F) $(<D)\n\ntarget: ; @echo inline recipe\n\n.SUFFIXES: .c .o\n.c.o:\n\t$(CC) -c $<\n",
+ "base_source": "build/%.o: src/%.c | build\n\t@mkdir -p $(@D)\n\t$(CC) -c $< -o $@\n\nbuild:\n\tmkdir -p $@\n\nlib.a(%.o): %.o\n\t$(AR) rcs $@ $<\n\nout1 out2 &: input\n\tgenerate $< $@\n\ndouble:: first\n\techo $(@F) $(<D)\n\ntarget: ; @echo inline recipe\n\n.SUFFIXES: .c .o\n.c.o:\n\t$(CC) -c $<\n",
+ "edit": {"kind": "delete", "label": "delete 2B", "start": 47, "old_end": 49, "new_end": 47, "removed": "CC", "inserted": ""},
+ "problems": {"error": 8, "missing": 0},
+ "parse": "scratch",
+ "oracle": {"runtime": "tree-sitter-python (native)", "tree_sitter": "0.26.0", "lc_ctype": "C.UTF-8", "platform": "Linux-6.18.57-x86_64-with-glibc2.42"},
+ "grammar": "tree-sitter-make==1.1.1",
+ "seed": 0,
+ "root":
+ {"type": "makefile", "start": 0, "end": 254, "children": [
+  {"type": "rule", "start": 0, "end": 44, "children": [
+   {"type": "targets", "start": 0, "end": 9, "children": [
+    {"type": "word", "start": 0, "end": 9, "text": "build/%.o"}
+   ]},
+   {"type": ":", "start": 9, "end": 10, "text": ":"},
+   {"type": "prerequisites", "start": 11, "end": 19, "field": "normal", "children": [
+    {"type": "word", "start": 11, "end": 18, "text": "src/%.c"}
+   ]},
+   {"type": "|", "start": 19, "end": 20, "text": "|"},
+   {"type": "prerequisites", "start": 21, "end": 26, "field": "order_only", "children": [
+    {"type": "word", "start": 21, "end": 26, "text": "build"}
+   ]},
+   {"type": "recipe", "start": 26, "end": 44, "children": [
+    {"type": "\t", "start": 27, "end": 28, "text": "\t"},
+    {"type": "recipe_line", "start": 28, "end": 43, "children": [
+     {"type": "@", "start": 28, "end": 29, "text": "@"},
+     {"type": "shell_text", "start": 29, "end": 43, "children": [
+      {"type": "automatic_variable", "start": 38, "end": 43, "children": [
+       {"type": "$", "start": 38, "end": 39, "text": "$"},
+       {"type": "(", "start": 39, "end": 40, "text": "("},
+       {"type": "@", "start": 40, "end": 41, "text": "@"},
+       {"type": "D", "start": 41, "end": 42, "text": "D"},
+       {"type": ")", "start": 42, "end": 43, "text": ")"}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]},
+  {"type": "ERROR", "start": 44, "end": 253, "children": [
+   {"type": "\t", "start": 44, "end": 45, "text": "\t"},
+   {"type": "$", "start": 45, "end": 46, "text": "$"},
+   {"type": "(", "start": 46, "end": 47, "text": "("},
+   {"type": "ERROR", "start": 47, "end": 50, "children": [
+    {"type": ")", "start": 47, "end": 48, "text": ")"},
+    {"type": "-", "start": 49, "end": 50, "text": "-"}
+   ]},
+   {"type": "concatenation", "start": 50, "end": 67, "children": [
+    {"type": "word", "start": 50, "end": 51, "text": "c"},
+    {"type": "automatic_variable", "start": 52, "end": 54, "children": [
+     {"type": "$", "start": 52, "end": 53, "text": "$"},
+     {"type": "<", "start": 53, "end": 54, "text": "<"}
+    ]},
+    {"type": "word", "start": 55, "end": 57, "text": "-o"},
+    {"type": "automatic_variable", "start": 58, "end": 60, "children": [
+     {"type": "$", "start": 58, "end": 59, "text": "$"},
+     {"type": "@", "start": 59, "end": 60, "text": "@"}
+    ]},
+    {"type": "word", "start": 62, "end": 67, "text": "build"}
+   ]},
+   {"type": ":", "start": 67, "end": 68, "text": ":"},
+   {"type": "concatenation", "start": 70, "end": 253, "children": [
+    {"type": "concatenation", "start": 70, "end": 239, "children": [
+     {"type": "concatenation", "start": 70, "end": 227, "children": [
+      {"type": "concatenation", "start": 70, "end": 193, "children": [
+       {"type": "concatenation", "start": 70, "end": 159, "children": [
+        {"type": "concatenation", "start": 70, "end": 93, "children": [
+         {"type": "word", "start": 70, "end": 75, "text": "mkdir"},
+         {"type": "word", "start": 76, "end": 78, "text": "-p"},
+         {"type": "automatic_variable", "start": 79, "end": 81, "children": [
+          {"type": "$", "start": 79, "end": 80, "text": "$"},
+          {"type": "@", "start": 80, "end": 81, "text": "@"}
+         ]},
+         {"type": "archive", "start": 83, "end": 93, "children": [
+          {"type": "word", "start": 83, "end": 88, "field": "archive", "text": "lib.a"},
+          {"type": "(", "start": 88, "end": 89, "text": "("},
+          {"type": "list", "start": 89, "end": 92, "field": "members", "children": [
+           {"type": "word", "start": 89, "end": 92, "text": "%.o"}
+          ]},
+          {"type": ")", "start": 92, "end": 93, "text": ")"}
+         ]}
+        ]},
+        {"type": "ERROR", "start": 93, "end": 96, "children": [
+         {"type": ":", "start": 93, "end": 94, "text": ":"},
+         {"type": "%", "start": 95, "end": 96, "text": "%"}
+        ]},
+        {"type": "word", "start": 96, "end": 98, "text": ".o"},
+        {"type": "variable_reference", "start": 100, "end": 105, "children": [
+         {"type": "$", "start": 100, "end": 101, "text": "$"},
+         {"type": "(", "start": 101, "end": 102, "text": "("},
+         {"type": "word", "start": 102, "end": 104, "text": "AR"},
+         {"type": ")", "start": 104, "end": 105, "text": ")"}
+        ]},
+        {"type": "word", "start": 106, "end": 109, "text": "rcs"},
+        {"type": "automatic_variable", "start": 110, "end": 112, "children": [
+         {"type": "$", "start": 110, "end": 111, "text": "$"},
+         {"type": "@", "start": 111, "end": 112, "text": "@"}
+        ]},
+        {"type": "automatic_variable", "start": 113, "end": 115, "children": [
+         {"type": "$", "start": 113, "end": 114, "text": "$"},
+         {"type": "<", "start": 114, "end": 115, "text": "<"}
+        ]},
+        {"type": "word", "start": 117, "end": 121, "text": "out1"},
+        {"type": "word", "start": 122, "end": 126, "text": "out2"},
+        {"type": "ERROR", "start": 127, "end": 129, "children": [
+         {"type": "&:", "start": 127, "end": 129, "text": "&:"}
+        ]},
+        {"type": "word", "start": 130, "end": 135, "text": "input"},
+        {"type": "word", "start": 137, "end": 145, "text": "generate"},
+        {"type": "automatic_variable", "start": 146, "end": 148, "children": [
+         {"type": "$", "start": 146, "end": 147, "text": "$"},
+         {"type": "<", "start": 147, "end": 148, "text": "<"}
+        ]},
+        {"type": "automatic_variable", "start": 149, "end": 151, "children": [
+         {"type": "$", "start": 149, "end": 150, "text": "$"},
+         {"type": "@", "start": 150, "end": 151, "text": "@"}
+        ]},
+        {"type": "word", "start": 153, "end": 159, "text": "double"}
+       ]},
+       {"type": "ERROR", "start": 159, "end": 161, "children": [
+        {"type": ":", "start": 159, "end": 160, "text": ":"},
+        {"type": ":", "start": 160, "end": 161, "text": ":"}
+       ]},
+       {"type": "word", "start": 162, "end": 167, "text": "first"},
+       {"type": "word", "start": 169, "end": 173, "text": "echo"},
+       {"type": "automatic_variable", "start": 174, "end": 179, "children": [
+        {"type": "$", "start": 174, "end": 175, "text": "$"},
+        {"type": "(", "start": 175, "end": 176, "text": "("},
+        {"type": "@", "start": 176, "end": 177, "text": "@"},
+        {"type": "F", "start": 177, "end": 178, "text": "F"},
+        {"type": ")", "start": 178, "end": 179, "text": ")"}
+       ]},
+       {"type": "automatic_variable", "start": 180, "end": 185, "children": [
+        {"type": "$", "start": 180, "end": 181, "text": "$"},
+        {"type": "(", "start": 181, "end": 182, "text": "("},
+        {"type": "<", "start": 182, "end": 183, "text": "<"},
+        {"type": "D", "start": 183, "end": 184, "text": "D"},
+        {"type": ")", "start": 184, "end": 185, "text": ")"}
+       ]},
+       {"type": "word", "start": 187, "end": 193, "text": "target"}
+      ]},
+      {"type": "ERROR", "start": 193, "end": 198, "children": [
+       {"type": ":", "start": 193, "end": 194, "text": ":"},
+       {"type": ";", "start": 195, "end": 196, "text": ";"},
+       {"type": "@", "start": 197, "end": 198, "text": "@"}
+      ]},
+      {"type": "word", "start": 198, "end": 202, "text": "echo"},
+      {"type": "word", "start": 203, "end": 209, "text": "inline"},
+      {"type": "word", "start": 210, "end": 216, "text": "recipe"},
+      {"type": "word", "start": 218, "end": 227, "text": ".SUFFIXES"}
+     ]},
+     {"type": "ERROR", "start": 227, "end": 228, "children": [
+      {"type": ":", "start": 227, "end": 228, "text": ":"}
+     ]},
+     {"type": "word", "start": 229, "end": 231, "text": ".c"},
+     {"type": "word", "start": 232, "end": 234, "text": ".o"},
+     {"type": "word", "start": 235, "end": 239, "text": ".c.o"}
+    ]},
+    {"type": "ERROR", "start": 239, "end": 240, "children": [
+     {"type": ":", "start": 239, "end": 240, "text": ":"}
+    ]},
+    {"type": "variable_reference", "start": 242, "end": 247, "children": [
+     {"type": "$", "start": 242, "end": 243, "text": "$"},
+     {"type": "(", "start": 243, "end": 244, "text": "("},
+     {"type": "word", "start": 244, "end": 246, "text": "CC"},
+     {"type": ")", "start": 246, "end": 247, "text": ")"}
+    ]},
+    {"type": "word", "start": 248, "end": 250, "text": "-c"},
+    {"type": "automatic_variable", "start": 251, "end": 253, "children": [
+     {"type": "$", "start": 251, "end": 252, "text": "$"},
+     {"type": "<", "start": 252, "end": 253, "text": "<"}
+    ]}
+   ]}
+  ]}
+ ]}
+}
