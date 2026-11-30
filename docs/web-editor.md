@@ -370,6 +370,8 @@ is known, which is the useful state for a question nobody has had to answer yet.
 Standalone text input and IME commits enter the vici insert or replace
 session as text. Committed newlines keep the supplied indentation. The host
 continues indentation and comments on keyboard Enter, `o` and `O`.
+The host sends a printable `<`, including Shift+Comma, using vici's `<lt>`
+spelling. The editor command line echoes it as `<`.
 
 ## See also
 

@@ -289,7 +289,7 @@ export class VimEditor {
     // A browser shortcut the page has no business eating. Ctrl-r is vici's
     // redo and is claimed; the rest of the ctrl range that browsers use for
     // navigation is left to the browser on purpose.
-    if ((event.metaKey || event.altKey) && key.length === 1) return;
+    if ((event.metaKey || event.altKey) && (key.length === 1 || key === "<lt>")) return;
     event.preventDefault();
     this.handle(key);
   }
@@ -299,7 +299,7 @@ export class VimEditor {
     this.message = "";
     if (this.ex !== null) return this.exKey(key);
     if (this.leaderPending) return this.leaderKey(key);
-    if (key === this.options.leader && this.editor.mode === NORMAL) {
+    if (this.editor.mode === NORMAL && (key === this.options.leader || keyText(key) === this.options.leader)) {
       this.leaderPending = true;
       return this.render();
     }
@@ -373,8 +373,8 @@ export class VimEditor {
     } else if (key === "<BS>") {
       if (this.ex === "") this.ex = null;
       else this.ex = this.ex.slice(0, -1);
-    } else if (key.length === 1) {
-      this.ex += key;
+    } else {
+      this.ex += keyText(key) ?? "";
     }
     this.render();
   }

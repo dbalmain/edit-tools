@@ -148,6 +148,19 @@ test("the editable view keeps focus and drives the vi buffer through real keys",
   await assertState("editor", "normal", "z" + initial);
 });
 
+test("Shift+Comma types a literal less-than key in insert mode", async () => {
+  await page("editor.focus()");
+  await key("i", "KeyI", 73, "i");
+  await key("x", "KeyX", 88, "x");
+  await key("<", "Comma", 188, "<", 8);
+  await assertState("editor", "insert", "x<" + initial);
+
+  await key("Escape", "Escape", 27);
+  await key(":", "Semicolon", 186, ":", 8);
+  await key("<", "Comma", 188, "<", 8);
+  assert.equal(await page("editor.exEl.textContent"), ":<");
+});
+
 for (const [surface, markdown, text] of [
   ["plain editor", false, "A\nB"],
   ["Markdown editor", true, "A\n    B"],
