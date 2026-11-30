@@ -60,6 +60,8 @@ const ACQUIRES = /^(?:[-+>#=|~]|[0-9]+[.)]|```|~~~|:(?:-+:?)?$)/;
 // deliberately not also block-acquisition hazards.
 export const CONSTRUCTS = new Set(["code_span", "inline_link", "uri_autolink"]);
 
+const DEFINITION_MARKER = /(?:^|(?<=\n))[ \t]*[:~](?=[ \t\r\n]|$)/;
+
 // Unlike the protected-whole constructs, emphasis is traversed. Only its
 // delimiter leaves are opaque, so interior gaps remain layout candidates.
 export const EMPHASIS = new Set(["emphasis", "strong_emphasis"]);
@@ -262,6 +264,7 @@ export function analyse(paragraph, source, secondary) {
   } catch {
     return ["non-ascii", []];
   }
+  if (DEFINITION_MARKER.test(text)) return ["definition list", []];
   if (text.length === 0 || GAPS.has(text[0]) || GAPS.has(text[text.length - 1])) {
     return ["edge whitespace", []];
   }
@@ -390,6 +393,36 @@ export function partition(inline, source, breakable) {
   return out;
 }
 
+function definitionGroups(children, source) {
+  // See prose.py. A verbatim sibling span keeps the term's lines and any
+  // intervening blank lines, including their list or quote prefixes.
+  const groups = [];
+  let previous = null;
+  for (const [index, child] of children.entries()) {
+    if (child.type === "block_continuation") continue;
+    if (child.type !== "paragraph") {
+      previous = null;
+      continue;
+    }
+    const inline = child.children?.[0];
+    if (inline?.type === "inline") {
+      const { start, end } = inline;
+      const raw = source.subarray(start, end);
+      if (raw.includes(0x3a) || raw.includes(0x7e)) {
+        const text = logicalText(source, start, end, continuations(inline, source));
+        const marker = DEFINITION_MARKER.exec(text);
+        if (marker !== null) {
+          let first = marker.index === 0 && previous !== null ? previous : index;
+          if (groups.at(-1)?.[1] === first) [first] = groups.pop();
+          groups.push([first, index]);
+        }
+      }
+    }
+    previous = index;
+  }
+  return groups;
+}
+
 /**
  * Every paragraph the walk reaches, in document order, with its verdict.
  * See `prose.py`'s `reasons` for why the refusals are exposed at all: without
@@ -400,13 +433,19 @@ export function reasons(doc) {
   const source = encoder.encode(doc.source);
   const secondary = secondaryIndex(doc);
   const out = [];
-  const walk = (node) => {
+  const walk = (node, definition = false) => {
     if (CONTAINERS.has(node.type) || node.language !== undefined) return;
     if (node.type === "paragraph") {
-      out.push([node.start, refusal(node, source, secondary) ?? "eligible"]);
+      const verdict = definition ? "definition list" : refusal(node, source, secondary);
+      out.push([node.start, verdict ?? "eligible"]);
       return;
     }
-    for (const child of node.children ?? []) walk(child);
+    const children = node.children ?? [];
+    const definitions = new Set();
+    for (const [first, last] of definitionGroups(children, source)) {
+      for (let index = first; index <= last; index += 1) definitions.add(index);
+    }
+    for (const [index, child] of children.entries()) walk(child, definitions.has(index));
   };
   walk(doc.root);
   return out;
@@ -471,7 +510,15 @@ export function project(doc) {
       }
     }
     const childInListItem = inListItem || node.type === "list_item";
-    for (const child of node.children ?? []) stack.push([child, childInListItem]);
+    const children = node.children ?? [];
+    for (const [first, last] of definitionGroups(children, source).reverse()) {
+      children.splice(first, last - first + 1, {
+        type: "paragraph",
+        start: children[first].start,
+        end: children[last].end,
+      });
+    }
+    for (const child of children) stack.push([child, childInListItem]);
   }
   return doc;
 }

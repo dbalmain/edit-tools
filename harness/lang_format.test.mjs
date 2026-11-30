@@ -21,6 +21,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import MarkdownIt from "markdown-it";
+import deflist from "markdown-it-deflist";
+import runtime from "../runtime-js/bundle.js";
 
 const ROOT = new URL("../", import.meta.url);
 const HARNESS = new URL("harness/", ROOT);
@@ -162,3 +168,41 @@ test("an unfinished opener reported as a host syntax error still refuses", async
     /no rule for node type `ERROR`/,
   );
 });
+
+const markdownIt = new MarkdownIt().use(deflist);
+const rendered = (text) => markdownIt.render(text).replace(/\s+/g, " ");
+const exec = promisify(execFile);
+for (const [label, source, width, definitions] of [
+  ["long term", "A long term with many words\n: a long definition with many words\n", 16, 1],
+  ["two preceding lines", "First term\nSecond term\n: a long definition with many words\n", 80, 0],
+  ["blank before definition", "A long term with many words\n\n: a long definition with many words\n", 16, 1],
+  ["two blanks before marker", "First term\n\n\n: a long definition with many words\n", 80, 0],
+  ["quoted loose term", "> A long term with many words\n>\n> : a long definition with many words\n", 16, 1],
+  ["list with a loose term", "- A long term with many words\n\n  : a long definition with many words\n", 16, 1],
+  ["second term and repeated definitions", "A long term with many words\n: first definition with many words\n: second definition\n\nAnother long term with many words\n: another definition\n", 16, 3],
+  ["tilde after blank", "Another long term with many words\n\n~ a long definition\n", 16, 1],
+  ["indented definition marker", "A long term with many words\n  : a long definition\n", 16, 1],
+  ["inline colon", "Some ordinary prose : with another word\n", 16, 0],
+]) {
+  test(`both prose producers preserve rendered definition-list structure: ${label}`, async () => {
+    prepare();
+    const options = { injections: false };
+    const parsed = await lang.parse(source, "markdown", { ...options, secondaries: true });
+    const projection = exec("python3", ["-B", "-c", [
+      "import json, sys",
+      "from prose import project",
+      "json.dump(project(json.load(sys.stdin)), sys.stdout)",
+    ].join("\n")], { cwd: fileURLToPath(HARNESS) });
+    projection.child.stdin.end(JSON.stringify(parsed));
+    const projected = JSON.parse((await projection).stdout);
+    const pkg = await lang.packageFor("markdown");
+    const python = runtime.format(projected, new Map([["markdown", pkg]]), width);
+    const js = await lang.formatText(source, "markdown", width, options);
+    const expected = rendered(source);
+    assert.equal(expected.match(/<dd>/g)?.length ?? 0, definitions);
+    assert.equal(rendered(python), expected, "Python projection");
+    assert.equal(rendered(js), expected, "JavaScript projection");
+    assert.equal(js, python, "matching layout");
+    if (label === "inline colon") assert.notEqual(js, source, "ordinary prose still wraps");
+  });
+}

@@ -199,13 +199,11 @@ GAPS = (" ", "\n")
 # clause reflow joined it into `Term : definition`, which no longer parses as
 # a definition, and could equally break `a : b` before the colon and make one.
 # The clause is the whole atom `:` and nothing longer, because the marker needs
-# whitespace after it: `:beta` and `10:30` are not markers and still wrap
-# freely. Bilateral protection then keeps both of a marker's gaps, so the
-# source line break before a definition survives and a mid-line ` : ` binds to
-# its neighbours, costing that paragraph two wrap opportunities and nothing
-# else. `~`, the extension's other marker, is already refused by the byte
-# whitelist. The two-character sweep above could not have seen this one: it
-# rendered through micromark+GFM, which has no definition lists.
+# whitespace after it: `:beta` and `10:30` still wrap freely. Bilateral
+# protection binds a mid-line ` : ` to its neighbours. Source line-start
+# markers need the term's line structure as well, so the projection keeps
+# their paragraphs verbatim, including a preceding candidate term across a
+# blank gap. The renderer also accepts `~`, already refused by the whitelist.
 _ACQUIRES = re.compile(r"^(?:[-+>#=|~]|[0-9]+[.)]|```|~~~|:(?:-+:?)?\Z)")
 
 # The inline constructs A2.1 admits, each **protected whole**: the construct's
@@ -228,6 +226,8 @@ _ACQUIRES = re.compile(r"^(?:[-+>#=|~]|[0-9]+[.)]|```|~~~|:(?:-+:?)?\Z)")
 # All four occur in this corpus's secondary trees, so this is live refusal and
 # not a hypothetical.
 CONSTRUCTS = frozenset({"code_span", "inline_link", "uri_autolink"})
+
+_DEFINITION_MARKER = re.compile(r"(?:^|(?<=\n))[ \t]*[:~](?=[ \t\r\n]|$)")
 
 # Emphasis is admitted by descending rather than by joining `CONSTRUCTS`.
 # Its delimiter leaves are opaque bytes, while gaps in the implicit text
@@ -508,6 +508,9 @@ def analyse(
         # of raw bytes cannot be silently walked as Latin-1.
         return "non-ascii", []
 
+    if _DEFINITION_MARKER.search(text):
+        return "definition list", []
+
     # A leading or trailing gap byte would make `partition` emit a zero-width
     # atom, which both runtimes refuse as `source_partitions ... has a
     # zero-width child`. Refusing the paragraph turns a format-time refusal
@@ -744,6 +747,39 @@ def partition(
     return out
 
 
+def _definition_groups(children: list[dict], source: bytes) -> list[tuple[int, int]]:
+    """Inclusive sibling spans whose source lines must survive reflow.
+
+    A line-start marker can reinterpret a whole preceding paragraph. Across
+    paragraphs its blank gap also matters: collapsing two blanks to one would
+    create a list. Keep both paragraphs and any container prefixes between them
+    in one verbatim block. A paragraph with its own term is kept on its own.
+    """
+    groups: list[tuple[int, int]] = []
+    previous = None
+    for index, child in enumerate(children):
+        if child["type"] == "block_continuation":
+            continue
+        if child["type"] != "paragraph":
+            previous = None
+            continue
+        parts = child.get("children", [])
+        if parts and parts[0]["type"] == "inline":
+            inline = parts[0]
+            start, end = inline["start"], inline["end"]
+            raw = source[start:end]
+            if b":" in raw or b"~" in raw:
+                text = _logical_text(source, start, end, _continuations(inline, source))
+                marker = _DEFINITION_MARKER.search(text)
+                if marker:
+                    first = previous if marker.start() == 0 and previous is not None else index
+                    if groups and groups[-1][1] == first:
+                        first, _ = groups.pop()
+                    groups.append((first, index))
+        previous = index
+    return groups
+
+
 def reasons(doc: dict) -> list[tuple[int, str]]:
     """Every paragraph the walk reaches, in document order, with its verdict.
 
@@ -762,14 +798,21 @@ def reasons(doc: dict) -> list[tuple[int, str]]:
     secondary = secondary_index(doc)
     out: list[tuple[int, str]] = []
 
-    def walk(node: dict) -> None:
+    def walk(node: dict, definition: bool = False) -> None:
         if node["type"] in CONTAINERS or "language" in node:
             return
         if node["type"] == "paragraph":
-            out.append((node["start"], refusal(node, source, secondary) or "eligible"))
+            verdict = "definition list" if definition else refusal(node, source, secondary)
+            out.append((node["start"], verdict or "eligible"))
             return
-        for child in node.get("children", []):
-            walk(child)
+        children = node.get("children", [])
+        definitions = {
+            index
+            for first, last in _definition_groups(children, source)
+            for index in range(first, last + 1)
+        }
+        for index, child in enumerate(children):
+            walk(child, index in definitions)
 
     walk(doc["root"])
     return out
@@ -842,7 +885,12 @@ def project(doc: dict) -> dict:
                 node["children"] = [logical, *node["children"][1:]]
                 continue
         child_in_list_item = in_list_item or node["type"] == "list_item"
-        stack.extend(
-            (child, child_in_list_item) for child in node.get("children", [])
-        )
+        children = node.get("children", [])
+        for first, last in reversed(_definition_groups(children, source)):
+            children[first : last + 1] = [{
+                "type": "paragraph",
+                "start": children[first]["start"],
+                "end": children[last]["end"],
+            }]
+        stack.extend((child, child_in_list_item) for child in children)
     return doc

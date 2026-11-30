@@ -19,7 +19,12 @@ either runtime. The highlighter is not started.
 ./fmt-js   corpus/trees/python__calls.tree.json 88
 ```
 
-`./test.sh` is not fully hermetic. Two probes and `harness/lang_format.test.mjs`
+## Tests
+
+Install the Markdown renderers used by the definition-list regression tests
+with `npm ci --prefix harness`, then run `./test.sh`.
+
+Two probes and `harness/lang_format.test.mjs`
 read gitignored parse tables under `web/data/blobs/` and the injection configs
 beside them, written by `./web/gen.py` (sixteen grammars, 22.9 MB raw, so they
 are not committed; `gen.py` needs a vici checkout next to this repo). The

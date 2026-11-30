@@ -397,6 +397,13 @@ and an over-width word format as a thematic break plus a paragraph -- so the
 rule is "both flanking gaps, where they exist", and there is no first-atom
 exception. Measured: the right-gap half alone restores the source tree.
 
+An inline bare colon uses the same two-gap protection. A source line starting
+with a definition marker also depends on the previous paragraph's line
+structure. Both producers keep the paragraph containing the marker verbatim.
+When the marker starts its paragraph, they also keep a preceding candidate
+term and the intervening blank lines verbatim. The formatter tests compare the
+rendered structure using markdown-it-deflist.
+
 **The first-atom policy, stated because nothing stated it.** A hazardous first
 atom is *not* refused. `refusal()` has always refused a match in any atom
 including the first, so there was no exception to preserve; A2.1 replaces that

@@ -201,3 +201,14 @@ alpha <span>x</span> beta gamma delta
 ## An incomplete HTML comment is not protected whole
 
 alpha <!-- beta gamma delta
+
+## Definition-list terms and marker lines
+
+Apple
+: a pomaceous fruit of the rose family, grown in temperate regions
+
+Orange
+: a citrus fruit with a tough bright rind
+: a colour between red and yellow
+
+    Its second paragraph is indented, so CommonMark reads it as code.
