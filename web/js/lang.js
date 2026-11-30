@@ -177,6 +177,9 @@ export async function parse(text, name, options = {}) {
  * embedded region is emitted byte for byte as written, including the
  * delimiters and line endings of Markdown fences. Guest formatter refusals
  * cannot stop the prose and tables around the fences from being laid out.
+ * A fence the host parser recognizes can run to EOF without a closing
+ * delimiter. Host syntax errors, such as a bare opening line before its first
+ * newline, can still cause a refusal.
  */
 export async function formatText(text, name, width, options = {}) {
   const rootPackage = await packageFor(name);

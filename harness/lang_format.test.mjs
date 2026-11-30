@@ -139,3 +139,26 @@ for (const [label, fence] of [
     assert.equal(askedFor("injections.json"), false);
   });
 }
+
+test("injections: false lays out the host before a fence open at EOF", async () => {
+  prepare();
+  const before = DOC.slice(0, DOC.indexOf("```go"));
+  const laidOut = LAID_OUT.slice(0, LAID_OUT.indexOf("```go"));
+  const options = { injections: false };
+  for (const fence of ["```  json  \r\n{\r\n\r\n", "```json\n{", "```json\n{\n\n\n"]) {
+    const source = before + fence;
+    const out = await lang.formatText(source, "markdown", 80, options);
+    assert.equal(out, laidOut + fence);
+    assert.deepEqual(fenceRanges(await lang.parse(out, "markdown", options)), [fence]);
+  }
+  assert.equal(askedFor("injections.json"), false);
+  assert.equal(askedFor("blobs/json.blob.json"), false);
+});
+
+test("an unfinished opener reported as a host syntax error still refuses", async () => {
+  prepare();
+  await assert.rejects(
+    lang.formatText("Some prose is\nsplit.\n\n```json", "markdown", 80, { injections: false }),
+    /no rule for node type `ERROR`/,
+  );
+});
