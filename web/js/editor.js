@@ -195,12 +195,12 @@ export class VimEditor {
 
   /**
    * Type committed browser text at the vici cursor in insert or replace
-   * mode. Return whether the text was accepted.
+   * mode, keeping the supplied indentation. Return whether the text was accepted.
    */
   commitText(text) {
     const mode = this.editor.mode;
     if (!text || this.ex !== null || (mode !== INSERT && mode !== REPLACE)) return false;
-    for (const key of keys(text.replaceAll("<", "<lt>"))) this.dispatch(key);
+    for (const key of keys(text.replaceAll("<", "<lt>"))) this.dispatch(key, { autoIndent: false });
     return true;
   }
 
@@ -308,7 +308,7 @@ export class VimEditor {
   }
 
   /** `handleKey` plus the host-side behaviours its effects imply. */
-  dispatch(key) {
+  dispatch(key, { autoIndent = true } = {}) {
     // Before the key, not after: `>>` shifts by the width in force where the
     // cursor already is, the same way it would in a file of that language.
     this.applySyntax();
@@ -317,7 +317,7 @@ export class VimEditor {
     for (const effect of effects) {
       if (effect.type === "prompt") {
         this.ex = "";
-      } else if (effect.type === "edit" && (wasInsert || this.editor.mode === INSERT)) {
+      } else if (autoIndent && effect.type === "edit" && (wasInsert || this.editor.mode === INSERT)) {
         this.autoIndent(effect.edit);
       }
     }
@@ -327,11 +327,9 @@ export class VimEditor {
    * Continue the previous line's indentation and comment marker into a line
    * an edit has just opened.
    *
-   * `newEndPoint.row > startPoint.row` is the signal: an insert-mode edit that
-   * added a row is a `<CR>`, an `o` or an `O`, and nothing else. Indentation is
-   * fed as keys rather than written into the buffer so that it is part of the
-   * insert session's undo group and part of what `.` replays -- which is what
-   * vim does, and the reason `o` followed by `.` indents twice rather than once.
+   * A keyboard edit that adds a row in insert mode comes from `<CR>`, `o`
+   * or `O`. Feeding the indentation as keys keeps it in the insert session's
+   * undo group and in what `.` replays.
    */
   autoIndent(edit) {
     if (this.replaying) return;

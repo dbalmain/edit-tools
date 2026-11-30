@@ -45,9 +45,10 @@ async function waitFor(expression) {
   assert.fail(`Browser condition timed out: ${expression}`);
 }
 
-async function key(key, code, windowsVirtualKeyCode, text) {
-  await command("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode, text });
-  await command("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode });
+async function key(key, code, windowsVirtualKeyCode, text, modifiers = 0) {
+  const event = { key, code, windowsVirtualKeyCode, modifiers };
+  await command("Input.dispatchKeyEvent", { ...event, type: "keyDown", text });
+  await command("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
 }
 
 async function click(selector) {
@@ -146,6 +147,25 @@ test("the editable view keeps focus and drives the vi buffer through real keys",
   await key("Escape", "Escape", 27);
   await assertState("editor", "normal", "z" + initial);
 });
+
+for (const [surface, markdown, text] of [
+  ["plain editor", false, "A\nB"],
+  ["Markdown editor", true, "A\n    B"],
+]) {
+  test(`a multiline native text commit preserves text and undo in the ${surface}`, async () => {
+    const source = "  abc";
+    await page(`mount({ markdown: ${markdown}, text: ${JSON.stringify(source)} }); editor.focus()`);
+    await key("A", "KeyA", 65, "A");
+    await key("x", "KeyX", 88, "x");
+    await command("Input.insertText", { text });
+    await assertState("editor", "insert", source + "x" + text);
+    await key("Escape", "Escape", 27);
+    await key("u", "KeyU", 85, "u");
+    await assertState("editor", "normal", source);
+    await key("r", "KeyR", 82, undefined, 2);
+    await assertState("editor", "normal", source + "x" + text);
+  });
+}
 
 async function preedit(text) {
   await command("Input.imeSetComposition", {
