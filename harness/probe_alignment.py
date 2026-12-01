@@ -348,7 +348,7 @@ def main() -> int:
             "docs/onboarding/cell-spike.md."
         )
     if not RUST_BIN.is_file():
-        raise Failed("rust/target/release/docfmt is missing; run ./build.sh first")
+        raise Failed(f"{RUST_BIN} is missing; run ./build.sh first")
 
     # Bootstrap before any work so a missing grammar re-execs the script
     # once, rather than reprinting the GOROOT walk.
