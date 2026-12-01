@@ -59,3 +59,4 @@
 {"op":"serialize","len":2,"bytes":"0000"}
 {"op":"deserialize","len":2,"bytes":"0000"}
 {"op":"scan","cur0":124,"la0":10,"valid":"001111111100001000111000110000","ret":0,"sym":-1,"ops":"S124;","cur1":125}
+{"op":"end","source_sha256":"2f8b6d19a9878454e8f6472d9d0457ac1a8b74ce218c309a2d1d03ae04fb48a4","events":61}

@@ -325,3 +325,4 @@
 {"op":"scan","cur0":525,"la0":10,"valid":"0000011","ret":0,"sym":-1,"ops":"S525;","cur1":526}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":527,"la0":10,"valid":"0000011","ret":0,"sym":-1,"ops":"S527;","cur1":528}
+{"op":"end","source_sha256":"fb376c6996dbc00eeb537db26dea183e52b53a4202148da1e6b0ad3a44f442c9","events":327}

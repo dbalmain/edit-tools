@@ -10,6 +10,7 @@
 {"op":"scan","cur0":7,"la0":41,"valid":"1001001","ret":0,"sym":-1,"ops":"","cur1":7}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":8,"la0":10,"valid":"0001001","ret":1,"sym":6,"ops":"S8;A9;A10;M11;","cur1":11}
-{"op":"serialize","len":8,"bytes":"000000008d760000"}
-{"op":"deserialize","len":8,"bytes":"000000008d760000"}
+{"op":"serialize","len":8,"bytes":"00000000de760000"}
+{"op":"deserialize","len":8,"bytes":"00000000de760000"}
 {"op":"scan","cur0":11,"la0":0,"valid":"0001001","ret":0,"sym":-1,"ops":"","cur1":11}
+{"op":"end","source_sha256":"7f0e51ee843c4d578b830cebd207819d6948d1b7f8ef5d6e4bc87b2a6bd77087","events":15}

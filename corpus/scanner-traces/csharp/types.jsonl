@@ -98,3 +98,4 @@
 {"op":"serialize","len":2,"bytes":"0000"}
 {"op":"deserialize","len":2,"bytes":"0000"}
 {"op":"scan","cur0":592,"la0":10,"valid":"01110000010010","ret":0,"sym":-1,"ops":"S592;","cur1":593}
+{"op":"end","source_sha256":"e6ce1b6c3c12b678e46003628e10afe043ad14bb467b4bd82861b5254208ab33","events":100}

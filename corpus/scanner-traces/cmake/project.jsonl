@@ -1030,3 +1030,4 @@
 {"op":"scan","cur0":771,"la0":10,"valid":"0001001","ret":0,"sym":-1,"ops":"S771;","cur1":772}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":772,"la0":0,"valid":"0001001","ret":0,"sym":-1,"ops":"","cur1":772}
+{"op":"end","source_sha256":"281e6bdfed40dc483db01eaeb68dabfaf0ca67098188df2d32d80aa59b743dfb","events":1032}

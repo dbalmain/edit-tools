@@ -872,3 +872,4 @@
 {"op":"scan","cur0":889,"la0":10,"valid":"00000000000000000000011111","ret":0,"sym":-1,"ops":"A889;M890;","cur1":890}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":890,"la0":0,"valid":"00000000000000000000011111","ret":0,"sym":-1,"ops":"","cur1":890}
+{"op":"end","source_sha256":"6ecdccc14540c0f8d889fa42005681214de4565561a633772842e1a98ea08086","events":874}

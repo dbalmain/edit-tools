@@ -49,3 +49,4 @@
 {"op":"scan","cur0":598,"la0":10,"valid":"0100100000","ret":0,"sym":-1,"ops":"S598;","cur1":599}
 {"op":"deserialize","len":1,"bytes":"00"}
 {"op":"scan","cur0":600,"la0":10,"valid":"0100100000","ret":0,"sym":-1,"ops":"S600;","cur1":601}
+{"op":"end","source_sha256":"79666ce3dc4b65422382b7268328370dff65b9816bfa5bf9e73d9c96103deec8","events":51}

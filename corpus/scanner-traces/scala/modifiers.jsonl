@@ -487,3 +487,4 @@
 {"op":"serialize","len":14,"bytes":"ffff00000200760000000400ffff"}
 {"op":"deserialize","len":14,"bytes":"ffff00000200760000000400ffff"}
 {"op":"scan","cur0":506,"la0":0,"valid":"1000000000000000000010000000000000000000000000000000000000","ret":0,"sym":-1,"ops":"","cur1":506}
+{"op":"end","source_sha256":"996e023691cc0ffe69669c963decc4b46e96942040acc7583cd2f99f78f47e08","events":489}

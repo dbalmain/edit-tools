@@ -448,3 +448,4 @@
 {"op":"scan","cur0":609,"la0":41,"valid":"1000100","ret":0,"sym":-1,"ops":"","cur1":609}
 {"op":"deserialize","len":1,"bytes":"00"}
 {"op":"scan","cur0":610,"la0":10,"valid":"1001100","ret":0,"sym":-1,"ops":"S610;","cur1":611}
+{"op":"end","source_sha256":"e4cbd74af88842daed0cbf78a3ff1551d17a5c516c23e9b927d02144cc24d4eb","events":450}

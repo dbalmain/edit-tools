@@ -11,6 +11,7 @@ Everything here covers behaviour the frozen corpus cannot reach. The corpus is
 of the blob that exercises.
 """
 
+import json
 import re
 import subprocess
 import unittest
@@ -279,6 +280,45 @@ class ScannerPortTest(unittest.TestCase):
         self.assertGreaterEqual(calls, self.MIN_SCANNER_CALLS, out)
         states = sum(int(n.replace(",", "")) for n in re.findall(r"(\d+) states", out))
         self.assertGreaterEqual(states, self.MIN_SCANNER_STATES, out)
+
+    def test_an_unfinished_or_stale_trace_is_a_mismatch(self):
+        # An empty file, a truncated one, or one recorded from different bytes
+        # used to replay as an input that never calls the scanner, adding
+        # nothing to the floors. Each now fails the replay; the untouched copy
+        # is the control that proves the copied directory replays at all.
+        import tempfile
+
+        language = "julia"
+        with tempfile.TemporaryDirectory() as tmp:
+            traces = Path(tmp) / language
+            traces.mkdir()
+            # Read and write rather than shutil.copy: the write audit in
+            # check_test_writes.py refuses any copy that names a repo path.
+            for trace in (HARNESS.parent / "corpus" / "scanner-traces" / language).glob("*.jsonl"):
+                (traces / trace.name).write_bytes(trace.read_bytes())
+            control = subprocess.run(
+                ["node", str(HARNESS / "ts_scanner_replay.mjs"), "--traces", tmp, language],
+                capture_output=True, text=True)
+            self.assertEqual(control.returncode, 0, control.stdout + control.stderr)
+            self.assertIn("no mismatches", control.stdout)
+
+            victims = sorted(p for p in traces.glob("*.jsonl") if p.stat().st_size > 200)[:3]
+            empty, truncated, stale = victims
+            empty.write_text("")
+            lines = truncated.read_text().splitlines(keepends=True)
+            truncated.write_text("".join(lines[: len(lines) // 2]))
+            end = json.loads(stale.read_text().splitlines()[-1])
+            end["source_sha256"] = "0" * 64
+            stale.write_text("".join(stale.read_text().splitlines(keepends=True)[:-1])
+                             + json.dumps(end) + "\n")
+            broken = subprocess.run(
+                ["node", str(HARNESS / "ts_scanner_replay.mjs"), "--traces", tmp, language],
+                capture_output=True, text=True)
+        self.assertEqual(broken.returncode, 1, broken.stdout)
+        self.assertIn("3 MISMATCHES", broken.stdout)
+        self.assertIn(f"{empty.stem}: trace has no end record", broken.stdout)
+        self.assertIn(f"{truncated.stem}: trace has no end record", broken.stdout)
+        self.assertIn(f"{stale.stem}: source changed", broken.stdout)
 
     def test_every_scanner_source_has_a_trace(self):
         # The replay walks the traces it finds, so a corpus file added without

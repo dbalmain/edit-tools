@@ -311,3 +311,4 @@
 {"op":"serialize","len":2,"bytes":"0000"}
 {"op":"deserialize","len":2,"bytes":"0000"}
 {"op":"scan","cur0":828,"la0":10,"valid":"000100010001","ret":0,"sym":-1,"ops":"M828;S828;","cur1":829}
+{"op":"end","source_sha256":"bc70570c3248cbc770636783fa1cbd2a032281099315210a97b47c1e6df7cad8","events":313}

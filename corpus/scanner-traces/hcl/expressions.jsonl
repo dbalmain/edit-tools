@@ -670,3 +670,4 @@
 {"op":"scan","cur0":747,"la0":32,"valid":"10000000","ret":0,"sym":-1,"ops":"S747;","cur1":748}
 {"op":"deserialize","len":4,"bytes":"00000000"}
 {"op":"scan","cur0":748,"la0":125,"valid":"10000000","ret":0,"sym":-1,"ops":"","cur1":748}
+{"op":"end","source_sha256":"42a79dfbadb0999b414977c42bc8fc0df357461acb5278ca5f823185541dfe35","events":672}

@@ -806,3 +806,4 @@
 {"op":"scan","cur0":741,"la0":10,"valid":"00000000000000000000111010","ret":0,"sym":-1,"ops":"A741;M742;","cur1":742}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":742,"la0":0,"valid":"00000000000000000000011111","ret":0,"sym":-1,"ops":"","cur1":742}
+{"op":"end","source_sha256":"37891d97fad91eaa4d8e6d9ba36acabc48a7d07ae1c67310ac7007c132d057f9","events":808}

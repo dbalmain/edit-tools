@@ -8,3 +8,4 @@
 {"op":"scan","cur0":8,"la0":0,"valid":"0111000000000000","ret":0,"sym":-1,"ops":"","cur1":8}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":8,"la0":0,"valid":"0111110000000000","ret":0,"sym":-1,"ops":"","cur1":8}
+{"op":"end","source_sha256":"50e7aa641e6a76397afbbb2511f178bb73a9d1f0763dd3a78a1379e9e9c488a8","events":10}

@@ -125,3 +125,4 @@
 {"op":"scan","cur0":520,"la0":41,"valid":"0111000000000000","ret":0,"sym":-1,"ops":"","cur1":520}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":521,"la0":32,"valid":"0111000000000000","ret":0,"sym":-1,"ops":"","cur1":521}
+{"op":"end","source_sha256":"3e93be55a0a80f5f182a4b9de2726f74860fcd8a286ab73e31d5e0c5c523ce39","events":127}

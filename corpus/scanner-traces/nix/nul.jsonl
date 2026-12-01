@@ -36,3 +36,4 @@
 {"op":"scan","cur0":5,"la0":10,"valid":"100010","ret":0,"sym":-1,"ops":"M5;A5;M6;","cur1":6}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":5,"la0":10,"valid":"001000","ret":0,"sym":-1,"ops":"S5;M6;","cur1":6}
+{"op":"end","source_sha256":"1a7ea5735a3780fa24a42a5ed0e557ab4a404df1a40510f4553d58d0330a10ee","events":38}

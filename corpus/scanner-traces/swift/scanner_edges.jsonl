@@ -1139,3 +1139,4 @@
 {"op":"serialize","len":4,"bytes":"00000000"}
 {"op":"deserialize","len":4,"bytes":"00000000"}
 {"op":"scan","cur0":1368,"la0":0,"valid":"1101000100001111100000000001111110","ret":0,"sym":-1,"ops":"","cur1":1368}
+{"op":"end","source_sha256":"6d54810f71f0c5699d8133aa6b3b629034d312f623633ef881ade74ea3b843c7","events":1141}

@@ -48,3 +48,4 @@
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":148,"la0":10,"valid":"1","ret":1,"sym":0,"ops":"M148;","cur1":148}
 {"op":"serialize","len":0,"bytes":""}
+{"op":"end","source_sha256":"25b5eca194b241e16e5435325fc5222471673c05421a15d995bbf8ca68c3560e","events":50}

@@ -267,3 +267,4 @@
 {"op":"scan","cur0":695,"la0":10,"valid":"0111110000000000","ret":0,"sym":-1,"ops":"","cur1":695}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":705,"la0":10,"valid":"0111110000000000","ret":0,"sym":-1,"ops":"","cur1":705}
+{"op":"end","source_sha256":"7f1ed1cc21d2430e53b808b724c382c203e4a1f39c58bd314550d1aa9ec580ff","events":269}

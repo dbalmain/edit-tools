@@ -2588,3 +2588,4 @@
 {"op":"scan","cur0":1384,"la0":0,"valid":"001011001010101","ret":0,"sym":-1,"ops":"","cur1":1384}
 {"op":"deserialize","len":4,"bytes":"00000001"}
 {"op":"scan","cur0":1384,"la0":0,"valid":"001011001010101","ret":0,"sym":-1,"ops":"","cur1":1384}
+{"op":"end","source_sha256":"30d894cc037f129d457916bd0f0e72e56944b393cef1c20fa54812637895146a","events":2590}

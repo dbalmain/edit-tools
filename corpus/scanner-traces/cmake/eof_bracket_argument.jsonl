@@ -12,3 +12,4 @@
 {"op":"scan","cur0":21,"la0":0,"valid":"0010000","ret":0,"sym":-1,"ops":"","cur1":21}
 {"op":"deserialize","len":8,"bytes":"0000000001000000"}
 {"op":"scan","cur0":21,"la0":0,"valid":"0001001","ret":0,"sym":-1,"ops":"","cur1":21}
+{"op":"end","source_sha256":"24bc722fb07878e6fe08f7c41e7d89369ec7abb23793dbd44c5b0ad7635686a1","events":14}

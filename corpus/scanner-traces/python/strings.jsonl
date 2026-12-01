@@ -333,3 +333,4 @@
 {"op":"serialize","len":2,"bytes":"0000"}
 {"op":"deserialize","len":2,"bytes":"0000"}
 {"op":"scan","cur0":911,"la0":10,"valid":"000100010001","ret":0,"sym":-1,"ops":"M911;S911;","cur1":912}
+{"op":"end","source_sha256":"0e13603fdb77d4ab1a444f93bd164db2b24334aedfa3916a0b4b0fd67aac9acb","events":335}

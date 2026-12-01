@@ -333,3 +333,4 @@
 {"op":"scan","cur0":547,"la0":32,"valid":"1001100","ret":0,"sym":-1,"ops":"S547;","cur1":548}
 {"op":"deserialize","len":1,"bytes":"00"}
 {"op":"scan","cur0":549,"la0":10,"valid":"1001100","ret":0,"sym":-1,"ops":"S549;","cur1":550}
+{"op":"end","source_sha256":"5f4c1c703348f9260e9d79b6d59c92845b127652a12c57559db78c15816a1247","events":335}

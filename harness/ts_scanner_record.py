@@ -42,6 +42,7 @@ repairs them; without it, five of these scanners do not compile at all.
 """
 
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -211,7 +212,15 @@ def record(language: str, out: Path, jobs: int) -> dict:
         )
         if done.returncode != 0:
             raise RecordError(f"{language}/{path.name}: {done.stderr.strip()[:2000]}")
-        return path.name, sum(1 for _ in target.open())
+        # The end record says the recorder finished, for these exact bytes.
+        # `ts_scanner_replay.mjs` refuses a trace without one, so a truncated
+        # or empty file cannot pass as an input that never calls the scanner.
+        events = sum(1 for line in target.open() if line.strip())
+        end = {"op": "end", "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+               "events": events}
+        with target.open("a", encoding="utf-8") as trace:
+            trace.write(json.dumps(end, separators=(",", ":")) + "\n")
+        return path.name, events
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         counts = dict(pool.map(one, files))

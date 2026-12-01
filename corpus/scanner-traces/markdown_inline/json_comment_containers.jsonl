@@ -80,3 +80,4 @@
 {"op":"scan","cur0":56,"la0":10,"valid":"001011000010101","ret":0,"sym":-1,"ops":"","cur1":56}
 {"op":"deserialize","len":4,"bytes":"00000000"}
 {"op":"scan","cur0":57,"la0":0,"valid":"001011001010101","ret":0,"sym":-1,"ops":"","cur1":57}
+{"op":"end","source_sha256":"cc560440b33b5bb3d97221e87e67855510f5b9acb0205be06cd3a8ee70e81aff","events":82}

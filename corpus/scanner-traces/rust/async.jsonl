@@ -60,3 +60,4 @@
 {"op":"scan","cur0":366,"la0":100,"valid":"0100100000","ret":0,"sym":-1,"ops":"","cur1":366}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":378,"la0":10,"valid":"0100100000","ret":0,"sym":-1,"ops":"S378;","cur1":379}
+{"op":"end","source_sha256":"967bce35fecbd783a4ab445e9d7030d94d7d7c3701b8847815a68ac0869b1159","events":62}

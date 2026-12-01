@@ -23,3 +23,4 @@
 {"op":"serialize","len":2,"bytes":"0000"}
 {"op":"deserialize","len":2,"bytes":"0000"}
 {"op":"scan","cur0":193,"la0":10,"valid":"01110000010010","ret":0,"sym":-1,"ops":"S193;","cur1":194}
+{"op":"end","source_sha256":"5729f827723a428275c91e071ef04e33021a21ae7f581b25e46788f06abb2f21","events":25}

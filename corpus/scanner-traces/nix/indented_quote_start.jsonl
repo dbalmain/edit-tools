@@ -7,3 +7,4 @@
 {"op":"scan","cur0":6,"la0":39,"valid":"010001","ret":0,"sym":-1,"ops":"M6;A6;A7;M8;","cur1":8}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":8,"la0":10,"valid":"001000","ret":0,"sym":-1,"ops":"S8;M9;","cur1":9}
+{"op":"end","source_sha256":"11d8b2ba614840921244c4b6bd2d9dfdec60103e11b0855b0dbbe717001666d6","events":9}

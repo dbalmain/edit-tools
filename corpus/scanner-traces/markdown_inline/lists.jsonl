@@ -578,3 +578,4 @@
 {"op":"scan","cur0":573,"la0":10,"valid":"001011000010101","ret":0,"sym":-1,"ops":"","cur1":573}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":574,"la0":0,"valid":"001011001010101","ret":0,"sym":-1,"ops":"","cur1":574}
+{"op":"end","source_sha256":"e14459b7c037f36f2b91902ed444ab6f08dfb10650b6e73a815757900566ca7d","events":580}

@@ -3,3 +3,4 @@
 {"op":"serialize","len":1,"bytes":"00"}
 {"op":"deserialize","len":1,"bytes":"00"}
 {"op":"scan","cur0":132,"la0":0,"valid":"1001100","ret":0,"sym":-1,"ops":"","cur1":132}
+{"op":"end","source_sha256":"26087d40bef297f05252892dd23b0c2f6151f0f78e1786462d75e02945e8c5c5","events":5}

@@ -985,3 +985,4 @@
 {"op":"serialize","len":5,"bytes":"0100000000"}
 {"op":"deserialize","len":5,"bytes":"0100000000"}
 {"op":"scan","cur0":888,"la0":0,"valid":"01011111111100111111111111110010111111000000010","ret":0,"sym":-1,"ops":"","cur1":888}
+{"op":"end","source_sha256":"ee59a8342f7ed7953e016c885ac9a5d0a9240a08db66f201b20bc71b7ec64ef4","events":987}

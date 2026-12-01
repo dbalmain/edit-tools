@@ -964,3 +964,4 @@
 {"op":"scan","cur0":747,"la0":10,"valid":"001011000110101","ret":0,"sym":-1,"ops":"","cur1":747}
 {"op":"deserialize","len":4,"bytes":"00000000"}
 {"op":"scan","cur0":748,"la0":0,"valid":"001011001010101","ret":0,"sym":-1,"ops":"","cur1":748}
+{"op":"end","source_sha256":"3d202b40344d53a26e168593a86b59c89beae5a289893e0379ff6bfea2b1603b","events":966}

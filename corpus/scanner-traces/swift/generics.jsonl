@@ -644,3 +644,4 @@
 {"op":"serialize","len":4,"bytes":"00000000"}
 {"op":"deserialize","len":4,"bytes":"00000000"}
 {"op":"scan","cur0":862,"la0":0,"valid":"1101000100001111100000000001111110","ret":0,"sym":-1,"ops":"","cur1":862}
+{"op":"end","source_sha256":"12eb24e3034340643f88cc8e8521c13d0a73284d6cbd1085a50bfeacb5d417ef","events":646}

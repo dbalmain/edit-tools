@@ -691,3 +691,4 @@
 {"op":"serialize","len":2,"bytes":"0000"}
 {"op":"deserialize","len":2,"bytes":"0000"}
 {"op":"scan","cur0":794,"la0":10,"valid":"000100010001","ret":0,"sym":-1,"ops":"M794;S794;","cur1":795}
+{"op":"end","source_sha256":"f4a48a6abd035fe731de524d47470142b254d4ae811802f1c55979ed1addbbc7","events":693}

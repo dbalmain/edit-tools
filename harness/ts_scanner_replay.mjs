@@ -3,6 +3,10 @@
 //
 //     ./harness/ts_scanner_replay.mjs <language> [more languages...]
 //     ./harness/ts_scanner_replay.mjs --all
+//     ./harness/ts_scanner_replay.mjs --traces DIR <language>...
+//
+// `--traces DIR` reads `DIR/<language>/*.jsonl` in place of the committed
+// traces, for a recording made with `ts_scanner_record.py --out`.
 //
 // The oracle is not "the tree matches". It is: for every invocation the real C
 // scanner received, the VM makes the *same lexer calls in the same order* and
@@ -55,6 +59,7 @@
 // a few hundred tags deep would reach the limit, and xml and html carry that
 // as a known bound rather than a silent assumption.
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -64,7 +69,7 @@ import { ByteLexer } from '../spike/scanner-vm/lexer.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
-const TRACES = path.join(ROOT, 'corpus', 'scanner-traces');
+let TRACES = path.join(ROOT, 'corpus', 'scanner-traces');
 const SCANNERS = path.join(HERE, 'scanners');
 
 const manifestRun = spawnSync(
@@ -106,6 +111,28 @@ function sourceFor(grammar, language, stem) {
   return fs.readFileSync(found[0]);
 }
 
+// `ts_scanner_record.py` ends every trace with
+// `{"op":"end","source_sha256":...,"events":N}` once the recorder has exited
+// cleanly. Without it, an empty or truncated trace -- an interrupted
+// recording, or a file created by hand -- replays as a file with nothing to
+// check, and adds nothing to the floors. Some inputs genuinely never call
+// the scanner; their traces are the end record alone. The hash catches a
+// source edited after it was recorded.
+function traceEndProblem(lines, src) {
+  const end = lines.length ? JSON.parse(lines[lines.length - 1]) : null;
+  if (end?.op !== 'end') {
+    return 'trace has no end record (an interrupted or hand-made recording); re-record it';
+  }
+  if (end.events !== lines.length - 1) {
+    return `end record counts ${end.events} events, the trace holds ${lines.length - 1}`;
+  }
+  const sha = createHash('sha256').update(src).digest('hex');
+  if (end.source_sha256 !== sha) {
+    return 'source changed since it was recorded; re-record it';
+  }
+  return null;
+}
+
 function replay(language) {
   const svm = path.join(SCANNERS, `${language}.svm`);
   if (!fs.existsSync(svm)) return { language, skipped: 'no port yet' };
@@ -134,8 +161,14 @@ function replay(language) {
     // scanner lifetime, so nothing should carry across.
     const oursFor = new Map();
     const theirsFor = new Map();
-    for (const line of fs.readFileSync(path.join(traceDir, name), 'utf8').split('\n')) {
-      if (!line) continue;
+    const lines = fs.readFileSync(path.join(traceDir, name), 'utf8').split('\n').filter(Boolean);
+    const unfinished = traceEndProblem(lines, src);
+    if (unfinished) {
+      bad++;
+      if (shown.length < 10) shown.push(`${stem}: ${unfinished}`);
+      continue;
+    }
+    for (const line of lines.slice(0, -1)) {
       const t = JSON.parse(line);
       if (t.op === 'deserialize') {
         // An empty upstream state resets the VM, as VM deserialize always
@@ -218,11 +251,16 @@ function replay(language) {
 }
 
 const args = process.argv.slice(2);
+const tracesAt = args.indexOf('--traces');
+if (tracesAt !== -1) {
+  TRACES = path.resolve(args[tracesAt + 1]);
+  args.splice(tracesAt, 2);
+}
 const languages = args.includes('--all')
   ? fs.readdirSync(SCANNERS).filter((n) => n.endsWith('.svm')).map((n) => n.slice(0, -4)).sort()
   : args;
 if (languages.length === 0) {
-  console.error('usage: ts_scanner_replay.mjs <language>... | --all');
+  console.error('usage: ts_scanner_replay.mjs [--traces DIR] <language>... | --all');
   process.exit(2);
 }
 

@@ -155,3 +155,4 @@
 {"op":"scan","cur0":611,"la0":59,"valid":"001000","ret":0,"sym":-1,"ops":"M611;","cur1":611}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":614,"la0":10,"valid":"001000","ret":0,"sym":-1,"ops":"S614;M615;","cur1":615}
+{"op":"end","source_sha256":"6d750b34233923db3b2aa83b10df8e33f3e8be56d70ff83e50d8e37f2ce8c5f2","events":157}

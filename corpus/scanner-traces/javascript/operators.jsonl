@@ -302,3 +302,4 @@
 {"op":"scan","cur0":792,"la0":59,"valid":"10111000","ret":0,"sym":-1,"ops":"M792;","cur1":792}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":793,"la0":10,"valid":"00010000","ret":0,"sym":-1,"ops":"S793;","cur1":794}
+{"op":"end","source_sha256":"2994043dfb9451d4384895081198010113660f5bf6bdf1d58e49ded60ee07e56","events":304}

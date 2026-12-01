@@ -190,3 +190,4 @@
 {"op":"serialize","len":14,"bytes":"ffff0000ffff000000000200ffff"}
 {"op":"deserialize","len":14,"bytes":"ffff0000ffff000000000200ffff"}
 {"op":"scan","cur0":149,"la0":0,"valid":"1000000000000000000010000000000000000000000000000000000000","ret":0,"sym":-1,"ops":"","cur1":149}
+{"op":"end","source_sha256":"a0c39dffa2cfc62ac606b94739cbae8bf1e2b1be245e52b6096407f866166ea4","events":192}

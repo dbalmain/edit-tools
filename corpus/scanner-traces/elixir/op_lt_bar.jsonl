@@ -50,3 +50,4 @@
 {"op":"scan","cur0":25,"la0":10,"valid":"00000000000000000000011111","ret":0,"sym":-1,"ops":"A25;M26;","cur1":26}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":26,"la0":0,"valid":"00000000000000000000011111","ret":0,"sym":-1,"ops":"","cur1":26}
+{"op":"end","source_sha256":"f926c2c9c7185906667381380ff3e9efc02562b255389cbcb48d30b68b928ef5","events":52}

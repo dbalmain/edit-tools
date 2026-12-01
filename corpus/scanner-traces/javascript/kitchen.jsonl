@@ -478,3 +478,4 @@
 {"op":"serialize","len":0,"bytes":""}
 {"op":"deserialize","len":0,"bytes":""}
 {"op":"scan","cur0":661,"la0":10,"valid":"00010000","ret":0,"sym":-1,"ops":"S661;","cur1":662}
+{"op":"end","source_sha256":"a6e9a3483c5b4d30bc0c7212bbfee60cd81e97dd383c19cdc72ec38a8ee2084d","events":480}

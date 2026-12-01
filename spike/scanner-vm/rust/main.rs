@@ -285,6 +285,8 @@ fn main() {
         for line in fs::read_to_string(&path).unwrap().lines() {
             if line.trim().is_empty() { continue; }
             let op = str_field(line, "op");
+            // The recorder's completion marker; ts_scanner_replay.mjs checks it.
+            if op == "end" { continue; }
             if op == "deserialize" {
                 let theirs = str_field(line, "bytes");
                 if !stateful || theirs.is_empty() {

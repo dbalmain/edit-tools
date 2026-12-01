@@ -8,3 +8,4 @@
 {"op":"deserialize","len":3,"bytes":"247800"}
 {"op":"scan","cur0":57,"la0":10,"valid":"010","ret":1,"sym":1,"ops":"S57;A58;A59;A60;A62;A63;","cur1":64}
 {"op":"serialize","len":0,"bytes":""}
+{"op":"end","source_sha256":"6c6f7de33da44dd9e9f0934776b84e4ee93a30e12a0b9f80f543b5fe52c0ef6f","events":10}

@@ -300,3 +300,4 @@
 {"op":"scan","cur0":528,"la0":10,"valid":"1000000111101111100010011101000000","ret":0,"sym":-1,"ops":"S528;M529;","cur1":529}
 {"op":"deserialize","len":4,"bytes":"00000000"}
 {"op":"scan","cur0":529,"la0":0,"valid":"1101000100001111100000000001111110","ret":0,"sym":-1,"ops":"","cur1":529}
+{"op":"end","source_sha256":"22460b12e4f4ea12d29bf7353ce9c6edadb8f7ddb8e2bf15c78df379875663d4","events":302}

@@ -130,3 +130,4 @@
 {"op":"serialize","len":5,"bytes":"1100000000"}
 {"op":"deserialize","len":5,"bytes":"1100000000"}
 {"op":"scan","cur0":57,"la0":0,"valid":"01001111111100111111111111110010111111000000010","ret":0,"sym":-1,"ops":"","cur1":57}
+{"op":"end","source_sha256":"cc560440b33b5bb3d97221e87e67855510f5b9acb0205be06cd3a8ee70e81aff","events":132}

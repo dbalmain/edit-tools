@@ -255,3 +255,4 @@
 {"op":"scan","cur0":387,"la0":10,"valid":"00000101010000011000000111000","ret":0,"sym":-1,"ops":"","cur1":387}
 {"op":"deserialize","len":4,"bytes":"00000000"}
 {"op":"scan","cur0":388,"la0":0,"valid":"00000100110000001000000000100","ret":0,"sym":-1,"ops":"","cur1":388}
+{"op":"end","source_sha256":"89b1f8a61dfaf3d2afa7716cb22c5331bfa4721d931ffa8282d10c4da409d0e6","events":257}

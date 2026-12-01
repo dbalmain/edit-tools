@@ -700,3 +700,4 @@
 {"op":"serialize","len":6,"bytes":"000000000000"}
 {"op":"deserialize","len":6,"bytes":"000000000000"}
 {"op":"scan","cur0":797,"la0":10,"valid":"00000010001000100000000010000000000011000","ret":0,"sym":-1,"ops":"M797;C797=31;S797;","cur1":798}
+{"op":"end","source_sha256":"48d24a0a70badd2fdce558e80f093736c42cc2fbd7816b5f59b5772071a64b44","events":702}

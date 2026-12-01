@@ -778,3 +778,4 @@
 {"op":"scan","cur0":327,"la0":32,"valid":"10000000","ret":0,"sym":-1,"ops":"S327;","cur1":328}
 {"op":"deserialize","len":4,"bytes":"00000000"}
 {"op":"scan","cur0":328,"la0":49,"valid":"10000000","ret":0,"sym":-1,"ops":"","cur1":328}
+{"op":"end","source_sha256":"c4923db70efc3f72d21ca1bbf0fb7e085831e2432a7e2a71667e678bc7cb0d01","events":780}

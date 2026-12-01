@@ -25,3 +25,4 @@
 {"op":"serialize","len":1,"bytes":"00"}
 {"op":"deserialize","len":1,"bytes":"00"}
 {"op":"scan","cur0":49,"la0":13,"valid":"1001100","ret":0,"sym":-1,"ops":"S49;S50;","cur1":51}
+{"op":"end","source_sha256":"ad78517c8c90dd441b57e4f11d59e5e05dd077ea91cfaba595df11d5711e8485","events":27}
