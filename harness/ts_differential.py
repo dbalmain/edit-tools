@@ -76,6 +76,10 @@ def main() -> int:
 
     import tree_sitter as ts
 
+    # As gen_trees.py does before building its parser: scanners classify
+    # characters with locale-dependent `isw*`, so the reference tree must be
+    # built under the same LC_CTYPE as the corpus it is compared against.
+    gen_trees.pin_ctype()
     grammar = importlib.import_module(args.module)
     parser = ts.Parser(ts.Language(grammar.language()))
 
@@ -130,6 +134,10 @@ def main() -> int:
 
     total = len(paths) - skipped
     print(f"{agree}/{total} agree with tree-sitter ({skipped} skipped as unclean)")
+    if total == 0:
+        # Nothing was compared, so nothing was shown to agree.
+        print("every input was skipped as unclean; nothing was compared", file=sys.stderr)
+        return 1
     for f in failures[:20]:
         print(f"  FAIL {f}", file=sys.stderr)
     if len(failures) > 20:
