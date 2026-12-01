@@ -47,7 +47,9 @@ function checkJsonWithout(suffix) {
 
 test("the checker fails when a formatted language's package is missing", () => {
   const result = checkJsonWithout("/packages/json.json");
-  assert.notEqual(result.status, 0, result.stdout + result.stderr);
+  // 2 is the checker's "cannot run" status; 1 means trees differed, which
+  // would be the wrong diagnosis of a missing input.
+  assert.equal(result.status, 2, result.stdout + result.stderr);
   assert.match(result.stderr, /json is formatted, so its package is required/);
 });
 
