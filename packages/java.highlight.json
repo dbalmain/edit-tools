@@ -332,6 +332,13 @@
       "scope": "constant"
     },
     {
+      "ancestor": "local_variable_declaration",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
       "ancestor": "constant_declaration",
       "parent": "variable_declarator",
       "field": "name",

@@ -523,6 +523,13 @@
       "scope": "property"
     },
     {
+      "ancestor": "local_declaration_statement",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
       "ancestor": "field_declaration",
       "parent": "variable_declarator",
       "field": "name",
