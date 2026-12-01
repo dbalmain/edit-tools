@@ -1,2 +1,2 @@
 #!/bin/sh
-exec "$(dirname "$0")/rust/target/release/reference-fmt" "$@"
+exec "${CARGO_TARGET_DIR:-$(dirname "$0")/rust/target}/release/reference-fmt" "$@"
