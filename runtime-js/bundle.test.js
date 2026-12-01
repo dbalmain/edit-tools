@@ -2318,12 +2318,13 @@ for (const [name, label] of [
   });
 }
 
-test("both runtimes agree on blank_owner's partial-line and whitespace-only blank cases", () => {
+test("both runtimes agree on blank_owner's partial-line and whitespace-only blank cases", (t) => {
   const fs = require("node:fs");
   const os = require("node:os");
   const path = require("node:path");
   const { spawnSync } = require("node:child_process");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blank-owner-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const pkgDir = path.join(dir, "packages");
   fs.mkdirSync(pkgDir);
   const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "rust", "target"), "release", "docfmt");
@@ -2339,7 +2340,6 @@ test("both runtimes agree on blank_owner's partial-line and whitespace-only blan
     assert.strictEqual(result.status, 0, `${name}: ${result.stderr}`);
     assert.strictEqual(result.stdout, runOn(pkg, source, root, 80), name);
   }
-  fs.rmSync(dir, { recursive: true });
 });
 
 test("blank_owner refuses anything but an array of node types", () => {
