@@ -126,6 +126,12 @@ class ScoreTests(unittest.TestCase):
             mock.patch.object(scorer, "GOLDENS", self.goldens),
             mock.patch.object(scorer, "REVIEWS", self.reviews),
         )
+        # `toy` and `outer` stand in for a language with no package on purpose.
+        # The inventory test below removes them to show the gate firing.
+        self.exempt = mock.patch.object(
+            scorer, "NO_PACKAGE", {"toy": "test", "outer": "test"})
+        self.exempt.start()
+        self.addCleanup(self.exempt.stop)
 
     def test_missing_package_is_reported_while_another_tree_is_scored(self):
         ready = self.trees / "ready__sample.tree.json"
@@ -157,12 +163,56 @@ class ScoreTests(unittest.TestCase):
             [{"tree": self.tree.name, "language": "toy"}],
         )
 
+    def test_a_tree_language_without_a_package_fails_the_inventory_gate(self):
+        # Astra's repro: two languages' trees, one package. The scored tree
+        # passes identity, partition and golden at 1/1; the inventory fails.
+        ready = self.trees / "ready__sample.tree.json"
+        ready.write_text(
+            json.dumps(
+                {
+                    "language": "ready",
+                    "source": "x",
+                    "root": {"type": "identifier", "start": 0, "end": 1},
+                }
+            )
+        )
+        package = self.submission / "packages" / "ready.highlight.json"
+        package.write_text(json.dumps({"scopes": ["variable"]}))
+        output = b'[{"start":0,"end":1,"scope":"variable"}]\n'
+        run = scorer.Run(ok=True, output=output)
+        with (
+            self.globals[0],
+            self.globals[1],
+            self.globals[2],
+            mock.patch.object(scorer, "NO_PACKAGE", {}),
+            mock.patch.object(scorer, "invoke", side_effect=[run, run]),
+        ):
+            report = scorer.score(self.submission, None, update=True, verbose=True)
+
+        self.assertTrue(report.failed)
+        self.assertFalse(report.gates["inventory"]["pass"])
+        self.assertEqual(
+            (report.gates["inventory"]["got"], report.gates["inventory"]["of"]), (1, 2))
+        self.assertTrue(report.gates["golden"]["pass"])
+        self.assertIn("toy: has trees but no packages/toy.highlight.json", report.detail)
+
+    def test_every_no_package_exemption_still_has_trees(self):
+        # An exemption outliving its trees would quietly excuse a future
+        # language of the same name.
+        self.exempt.stop()
+        try:
+            languages = {tree["language"] for _, tree in scorer.corpus(None)}
+            self.assertLessEqual(set(scorer.NO_PACKAGE), languages)
+        finally:
+            self.exempt.start()
+
     def test_no_highlight_packages_fails_every_gate_and_review_floor(self):
         # Regression: hiding every package used to print three 0/0 passes.
         with (
             self.globals[0],
             self.globals[1],
             self.globals[2],
+            mock.patch.object(scorer, "NO_PACKAGE", {}),
             mock.patch.object(scorer, "invoke") as invoke,
         ):
             report = scorer.score(self.submission, None, update=False, verbose=True)

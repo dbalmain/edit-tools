@@ -11,7 +11,10 @@
 Unlike the formatter scorer, this has no reference implementation and no
 idempotence or non-destruction gates. Individual trees with no available
 package in any language region are reported as unhighlighted and are not
-failures, but discovering trees without measuring any of them is.
+failures, but discovering trees without measuring any of them is. Nor is a
+tree language with no package of its own, unless `NO_PACKAGE` names it: a
+deleted package would otherwise move its trees to unhighlighted and leave
+every other gate at N/N.
 """
 
 import argparse
@@ -32,6 +35,13 @@ TREE_DIRS = (
     ROOT / "corpus" / "trees-dirty",
     ROOT / "corpus" / "trees-injected",
 )
+# Tree languages that have no highlight package on purpose. Every other
+# language with a tree must ship `packages/<name>.highlight.json`.
+NO_PACKAGE = {
+    "markdown": "painted through its guest regions; it has no package of its own",
+    "perl": "corpus only; its scanner is not ported, so no table ships to paint with",
+    "outer": "a fixture root with no grammar, painted only through its json region",
+}
 GOLDENS = ROOT / "corpus" / "highlight"
 REVIEWS = review_ledger.ROOT
 
@@ -241,6 +251,11 @@ def score(submission: Path, only: str | None, update: bool, verbose: bool) -> Re
         for path in (submission / "packages").glob("*.highlight.json")
     }
 
+    inventory = sorted({tree["language"] for _, tree in all_trees} - set(NO_PACKAGE))
+    missing = [name for name in inventory if name not in package_paths]
+    for name in missing:
+        notes.append(f"{name}: has trees but no packages/{name}.highlight.json")
+
     destinations = {}
     for tree_path, tree in all_trees:
         language = tree["language"]
@@ -362,6 +377,12 @@ def score(submission: Path, only: str | None, update: bool, verbose: bool) -> Re
         "unhighlighted": unhighlighted,
     }
     report.gates = {
+        "inventory": {
+            "pass": not missing,
+            "got": len(inventory) - len(missing),
+            "of": len(inventory),
+            "what": "every tree language not in NO_PACKAGE ships a package",
+        },
         "identity": _gate(identity, total, "hl-rust and hl-js byte-identical"),
         "partition": _gate(partition, total, "ordered, bounded, listed, merged spans"),
         "golden": _gate(golden, total, "span stream matches committed golden"),
