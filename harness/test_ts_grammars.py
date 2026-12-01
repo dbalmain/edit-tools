@@ -12,6 +12,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import ts_grammars as tg
 
@@ -211,6 +212,67 @@ class AgreementTests(unittest.TestCase):
         lib.tree_sitter_agree.restype = ctypes.c_void_p
         with self.assertRaisesRegex(tg.GrammarError, r"small parse state is empty"):
             tg.agree_parser(parser, lib.tree_sitter_agree(), [])
+
+class CacheTests(unittest.TestCase):
+    """A cache hit must be for the spec asked for, not merely for the name."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patch = mock.patch.object(tg, "CACHE", Path(tmp.name))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.dest = Path(tmp.name) / "x"
+
+    def fetch(self, spec):
+        meta = {"urls": [{"packagetype": "sdist"}]}
+        with mock.patch.object(tg, "pypi_release", return_value=meta), \
+                mock.patch.object(tg, "unpack_sdist") as unpack, \
+                mock.patch.object(tg, "incomplete", return_value={}):
+            tg.fetch("x", spec)
+        return unpack
+
+    def test_a_new_version_is_fetched_over_the_old_stamp(self):
+        self.fetch("tree-sitter-x==1.0")
+        (self.dest / "from-1.0").write_text("")
+        unpack = self.fetch("tree-sitter-x==2.0")
+        unpack.assert_called_once()
+        self.assertFalse((self.dest / "from-1.0").exists())
+        self.assertEqual((self.dest / ".verified").read_text().split("\n")[0],
+                         "tree-sitter-x==2.0")
+
+    def test_the_same_version_is_a_hit(self):
+        self.fetch("tree-sitter-x==1.0")
+        self.fetch("tree-sitter-x==1.0").assert_not_called()
+
+
+class WheelOnlyPinTests(unittest.TestCase):
+    """A release with no sdist is cloned at a pinned commit, never a movable tag."""
+
+    def clone(self, version):
+        refs = []
+
+        def fetch_git(url, ref, dest):
+            refs.append(ref)
+            raise tg.GrammarError("stop here")
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(tg, "repo_urls_from_info", return_value=["u"]), \
+                mock.patch.object(tg, "fetch_git", fetch_git):
+            with self.assertRaises(tg.GrammarError) as raised:
+                tg.fetch_tag_for_wheel("php", "tree-sitter-php", version,
+                                       {"info": {}}, Path(tmp) / "php")
+        return refs, str(raised.exception)
+
+    def test_a_pinned_release_clones_its_commit(self):
+        refs, _ = self.clone("0.25.2")
+        self.assertEqual(refs, ["c1e13490bd656b8869cd47e6f74997ed46750a08"])
+
+    def test_an_unpinned_release_is_refused_before_cloning(self):
+        refs, error = self.clone("9.9.9")
+        self.assertEqual(refs, [])
+        self.assertIn("SOURCE_COMMITS", error)
+
 
 if __name__ == "__main__":
     unittest.main()

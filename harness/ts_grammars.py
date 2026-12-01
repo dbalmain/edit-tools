@@ -274,8 +274,14 @@ SHA = re.compile(r"[0-9a-f]{40}")
 # (checked 2026-11-30), plus the headers the sdist omits. A branch moves, so the
 # pin is that branch's commit, and `graft` still proves its tables against the
 # sdist's before taking anything from it.
+#
+# A release with no sdist is cloned from its tag, and a tag can be moved, so
+# every such release is pinned here too: the commit its tag peeled to when the
+# wheel's tables were checked against it (checked 2026-12-01).
 SOURCE_COMMITS = {
     ("tree-sitter-perl", "2.1.2"): "42f05ca7d82fddc9ef3fb58b4d287bda46bebc96",
+    ("tree-sitter-php", "0.25.2"): "c1e13490bd656b8869cd47e6f74997ed46750a08",
+    ("tree-sitter-scala", "0.26.14"): "c79c32802938e735c11877af1cff14a3ef88488e",
 }
 
 # Grammars migrate between these two organisations without their PyPI metadata
@@ -866,13 +872,19 @@ def fetch_tag_for_wheel(language: str, name: str, version: str, meta: dict, dest
     `dest` is replaced. The caller treats a raised `GrammarError` as a failed
     fetch and deletes it.
     """
+    commit = SOURCE_COMMITS.get((name, version))
+    if commit is None:
+        raise GrammarError(
+            f"{name}=={version} has no sdist, so its sources come from a tag, which "
+            "can move; pin the commit the tag peels to in SOURCE_COMMITS"
+        )
     urls = repo_urls_from_info(meta["info"])
     shutil.rmtree(dest, ignore_errors=True)
     tag = None
     errors = []
     for url in urls:
         try:
-            tag = fetch_git(url, version, dest)
+            tag = fetch_git(url, commit, dest)
             break
         except GrammarError as exc:
             errors.append(f"{url}: {exc}")
@@ -929,7 +941,7 @@ def _agree_with_wheel(name: str, version: str, tag: str, dest: Path, language: s
     corpus = sorted((ROOT / "corpus" / "src" / language).glob("*"))
     corpus = [path for path in corpus if path.is_file()]
     print(
-        f"checking {name} tag {tag} against {chosen['filename']}",
+        f"checking {name} commit {tag} against {chosen['filename']}",
         file=sys.stderr,
     )
     for parser in found:
@@ -947,7 +959,7 @@ def _agree_with_wheel(name: str, version: str, tag: str, dest: Path, language: s
         print(f"  {parser.relative_to(dest)}", file=sys.stderr)
         agree_parser(parser, capsule_pointer(capsule), corpus)
     return (
-        f"{name}=={version} has no sdist; sources are tag {tag}, "
+        f"{name}=={version} has no sdist; sources are commit {tag}, "
         f"tables checked against {chosen['filename']}"
     )
 
@@ -958,7 +970,9 @@ def fetch(name: str, spec: str, refresh: bool = False) -> Path:
     stamp = dest / ".verified"
     if refresh:
         shutil.rmtree(dest, ignore_errors=True)
-    if stamp.is_file():
+    # The stamp's first line is the spec it verified. A manifest that moves to
+    # another version must not be served the old one's sources.
+    if stamp.is_file() and stamp.read_text(encoding="utf-8").split("\n", 1)[0] == spec.strip():
         return dest
 
     shutil.rmtree(dest, ignore_errors=True)
@@ -979,7 +993,7 @@ def fetch(name: str, spec: str, refresh: bool = False) -> Path:
                 note = f"{a}=={b} sdist"
                 if gaps := incomplete(dest):
                     note += graft(name, a, b, dest, gaps)
-        stamp.write_text(note + "\n", encoding="utf-8")
+        stamp.write_text(f"{spec.strip()}\n{note}\n", encoding="utf-8")
     except BaseException:
         # A half-unpacked directory would be treated as a cache hit next run.
         shutil.rmtree(dest, ignore_errors=True)
