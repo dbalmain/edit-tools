@@ -189,6 +189,16 @@ for (const [surface, markdown, text] of [
     await key("r", "KeyR", 82, undefined, 2);
     await assertState("editor", "normal", source + "x" + text);
   });
+
+  // The control for the test above: skipping autoindent for committed text
+  // must not skip it for a keyboard Enter.
+  test(`a keyboard Enter still autoindents in the ${surface}`, async () => {
+    const source = "  abc";
+    await page(`mount({ markdown: ${markdown}, text: ${JSON.stringify(source)} }); editor.focus()`);
+    await key("A", "KeyA", 65, "A");
+    await key("Enter", "Enter", 13, "\r");
+    await assertState("editor", "insert", source + "\n  ");
+  });
 }
 
 async function preedit(text) {
