@@ -21,6 +21,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from dataclasses import asdict, dataclass, field
@@ -236,7 +237,10 @@ def package_sizes(submission: Path, only: str | None) -> dict:
 
 def score(submission: Path, only: str | None, update: bool, verbose: bool) -> Report:
     report = Report(submission=submission.name)
-    rust = submission / "rust" / "target" / "release" / "hl-rust"
+    target = submission / "rust" / "target"
+    if os.environ.get("CARGO_TARGET_DIR") and submission.resolve() == ROOT:
+        target = Path(os.environ["CARGO_TARGET_DIR"])
+    rust = target / "release" / "hl-rust"
     js = submission / "hl-js"
     all_trees = corpus(only)
     highlighted = []

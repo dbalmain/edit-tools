@@ -3801,12 +3801,16 @@ try {{
     /// `block` is a leaf whose source range runs past the blank line that ends
     /// it, which is markdown's `indented_code_block`. `p` is a paragraph.
     fn spent_pkg(owner: Option<&[&str]>) -> PackageMap {
+        spent_pkg_capped(owner, 1)
+    }
+
+    fn spent_pkg_capped(owner: Option<&[&str]>, cap: usize) -> PackageMap {
         let mut raw = json!({
             "format": "et-doc-rules/1",
             "indent": 2,
-            "blank_cap": 1,
+            "blank_cap": cap,
             "rules": {
-                "file": ["each", "named", ["blank", 1, ["list", "p", "block"]]],
+                "file": ["each", "named", ["blank", cap, ["list", "p", "block"]]],
                 "p": ["verbatim"],
             },
         });
@@ -3864,46 +3868,60 @@ try {{
     }
 
     /// `SPENT_SRC` with the block's range ending inside the next line, or
-    /// holding a blank line of spaces. Shared with `bundle.test.js`.
-    fn spent_case(case: &str) -> (&'static str, serde_json::Value) {
-        let (src, block_end, p_start, end) = match case {
+    /// holding a blank line of spaces. Fields: source, where the first
+    /// paragraph ends, the block's end, the last paragraph's start and end,
+    /// and the blank cap. Shared with `bundle.test.js`.
+    fn spent_case(case: &str) -> (&'static str, serde_json::Value, PackageMap) {
+        let (src, first_end, block_end, p_start, end, cap) = match case {
             // The block owns the paragraph's indent.
-            "indent" => ("one line\n\n    code\n  last line\n", 21, 21, 31),
+            "indent" => ("one line\n\n    code\n  last line\n", 9, 21, 21, 31, 1),
+            // The same with room for two blanks: owning the indent spends
+            // *every* blank, not one, or the second still breaks the line.
+            // The first paragraph stops before its line break, so the cap of
+            // two keeps the one blank there.
+            "indent_cap_2" => ("one line\n\n    code\n  last line\n", 8, 21, 21, 31, 2),
             // The blank line before the paragraph holds two spaces.
-            "spaces" => ("one line\n\n    code\n  \nlast line\n", 22, 22, 32),
+            "spaces" => ("one line\n\n    code\n  \nlast line\n", 9, 22, 22, 32, 1),
             // The range stops in a line of spaces that the gap then ends.
-            "gap" => ("one line\n\n    code\n  \nlast line\n", 21, 22, 32),
+            "gap" => ("one line\n\n    code\n  \nlast line\n", 9, 21, 22, 32, 1),
             _ => unreachable!(),
         };
         let root = json!({
             "type": "file", "start": 0, "end": end,
             "children": [
-                {"type": "p", "start": 0, "end": 9, "children": []},
+                {"type": "p", "start": 0, "end": first_end, "children": []},
                 {"type": "block", "start": 10, "end": block_end, "text": &src[10..block_end]},
                 {"type": "p", "start": p_start, "end": end, "children": []},
             ],
         });
-        (src, root)
+        (src, root, spent_pkg_capped(Some(&["block"]), cap))
     }
 
     #[test]
     fn a_listed_node_that_owns_the_next_items_indent_gets_no_line_break() {
-        let (src, root) = spent_case("indent");
-        let out = run_on(&spent_pkg(Some(&["block"])), src, root, 80).expect("formats");
+        let (src, root, pkg) = spent_case("indent");
+        let out = run_on(&pkg, src, root, 80).expect("formats");
+        assert_eq!(out, src);
+    }
+
+    #[test]
+    fn owning_the_next_items_indent_spends_every_blank_not_just_one() {
+        let (src, root, pkg) = spent_case("indent_cap_2");
+        let out = run_on(&pkg, src, root, 80).expect("formats");
         assert_eq!(out, src);
     }
 
     #[test]
     fn a_blank_line_of_spaces_counts_as_already_spent() {
-        let (src, root) = spent_case("spaces");
-        let out = run_on(&spent_pkg(Some(&["block"])), src, root, 80).expect("formats");
+        let (src, root, pkg) = spent_case("spaces");
+        let out = run_on(&pkg, src, root, 80).expect("formats");
         assert_eq!(out, src);
     }
 
     #[test]
     fn trailing_spaces_the_gap_ends_are_not_the_next_items_indent() {
-        let (src, root) = spent_case("gap");
-        let out = run_on(&spent_pkg(Some(&["block"])), src, root, 80).expect("formats");
+        let (src, root, pkg) = spent_case("gap");
+        let out = run_on(&pkg, src, root, 80).expect("formats");
         assert_eq!(out, src);
     }
 
