@@ -160,8 +160,14 @@ def blobs(manifests: dict[str, mf.Manifest]) -> tuple[set[str], list[str]]:
     done, failures = set(), []
     for name, target in sorted(mf.grammar_targets(manifests).items()):
         m = manifests[target.source_language]
-        src = tg.src_of(target.source_language, m, target.grammar_symbol)
         blob = out / f"{name}.blob.json"
+        try:
+            src = tg.src_of(target.source_language, m, target.grammar_symbol)
+        except tg.GrammarError as e:
+            blob.unlink(missing_ok=True)
+            print(f"  {name:<12} FAIL {e}", file=sys.stderr)
+            failures.append(f"{name}: cannot resolve sources: {e}")
+            continue
         cmd = [str(ROOT / "harness" / "ts_transcode.py"), str(src / "parser.c"),
                "-o", str(blob)]
         try:
@@ -188,6 +194,23 @@ def blobs(manifests: dict[str, mf.Manifest]) -> tuple[set[str], list[str]]:
         print(f"  {name:<12} {size / 1024:8.0f} KiB")
         done.add(name)
     return done, failures
+
+
+def reusable(manifests: dict[str, mf.Manifest]) -> tuple[set[str], list[str]]:
+    """`--skip-blobs`: the blobs already on disk, and the required ones missing.
+
+    Every grammar target is required unless its manifest declares the scanner
+    unported, the same rule `blobs` builds by. This reads no sources, so a
+    reuse run stays offline.
+    """
+    out = DATA / "blobs"
+    have, missing = set(), []
+    for name, target in sorted(mf.grammar_targets(manifests).items()):
+        if (out / f"{name}.blob.json").is_file():
+            have.add(name)
+        elif not manifests[target.source_language].scanner_unported_reason:
+            missing.append(f"{name}: no {name}.blob.json to reuse")
+    return have, missing
 
 
 def cases(submission: Path, manifests: dict[str, mf.Manifest]) -> dict[str, list[dict]]:
@@ -249,8 +272,14 @@ def main() -> int:
     vendor()
 
     if args.skip_blobs:
-        have = {p.name.removesuffix(".blob.json") for p in (DATA / "blobs").glob("*.blob.json")}
+        have, failures = reusable(selected)
         print(f"blobs        reusing {len(have)}")
+        if failures:
+            print(f"\n{len(failures)} required blob(s) missing; run without --skip-blobs:",
+                  file=sys.stderr)
+            for failure in failures:
+                print(f"  {failure}", file=sys.stderr)
+            return 1
     else:
         print("blobs")
         have, failures = blobs(selected)
