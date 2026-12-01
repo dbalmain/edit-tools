@@ -10,8 +10,7 @@ its port vanish from the web build silently.
 
 import contextlib
 import io
-import os
-import subprocess
+import json
 import sys
 import tempfile
 import unittest
@@ -23,9 +22,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ts_check_all  # noqa: E402
 import ts_grammars as tg  # noqa: E402
 
-HARNESS = Path(__file__).resolve().parent
-
-
 def run_main(*argv: str) -> tuple[int, str]:
     out = io.StringIO()
     with mock.patch.object(sys, "argv", ["ts_check_all.py", *argv]), \
@@ -35,16 +31,64 @@ def run_main(*argv: str) -> tuple[int, str]:
 
 
 class CheckAllTest(unittest.TestCase):
+    """The real `main` and `transcode`, with no grammar fetched or compiled.
+
+    `bootstrap()` would re-exec under uv, and `src_of` would download sources
+    into the checkout, so both are replaced; `run` stands in for the
+    transcoder and `check` for the tree comparison.
+    """
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.src = self.tmp / "src"
+        self.src.mkdir()
+        self.checked = []
+        self.src_errors = {}
+        self.transcode_fails = set()
+
+    def src_of(self, source_language, m, symbol=None):
+        if source_language in self.src_errors:
+            raise tg.GrammarError(self.src_errors[source_language])
+        return self.src
+
+    def main(self, *argv):
+        def check(name, out, injections, secondaries):
+            self.checked.append(name)
+            return []
+
+        def run(*cmd):
+            out = Path(str(cmd[cmd.index("-o") + 1]))
+            if out.name.removesuffix(".blob.json") in self.transcode_fails:
+                return 1, "boom"
+            out.write_text("{}")
+            return 0, ""
+
+        with mock.patch.object(ts_check_all.mf, "bootstrap", ts_check_all.mf.load_all), \
+                mock.patch.object(ts_check_all.tg, "src_of", self.src_of), \
+                mock.patch.object(ts_check_all, "run", run), \
+                mock.patch.object(ts_check_all, "check", check):
+            return run_main(*argv)
+
     def test_declared_unported_scanner_is_skipped_not_failed(self):
-        # The real script: `bootstrap()` re-execs under uv with every grammar.
-        proc = subprocess.run(
-            [str(HARNESS / "ts_check_all.py"), "--language", "perl"],
-            capture_output=True, text=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
-        )
-        text = proc.stdout + proc.stderr
-        self.assertEqual(proc.returncode, 0, text)
+        # Perl's real manifest and the real scanner_plan: a scanner.c and no
+        # perl.svm, with the manifest's declared reason.
+        (self.src / "scanner.c").write_text("")
+        code, text = self.main("--language", "perl")
+        self.assertEqual(code, 0, text)
         self.assertIn("perl         skipped --", text)
         self.assertIn("0/1 languages byte-identical, 1 skipped (perl)", text)
+        self.assertEqual(self.checked, [])
+
+    def test_a_guest_that_cannot_resolve_its_sources_does_not_stop_the_host(self):
+        # Round 2: src_of ran outside the per-target handler, so its
+        # GrammarError unwound the run before any comparison.
+        self.src_errors["json"] = "no such grammar symbol"
+        code, text = self.main("--language", "markdown")
+        self.assertEqual(code, 1, text)
+        self.assertEqual(self.checked, ["markdown"])
+        self.assertIn("json: cannot resolve sources: no such grammar symbol", text)
 
     def test_a_failed_guest_does_not_stop_the_hosts_comparison(self):
         def transcode(target, m, out):
@@ -52,21 +96,63 @@ class CheckAllTest(unittest.TestCase):
                 return "failed", "json: transcode failed"
             return "built", ""
 
-        checked = []
-
-        def check(name, out, injections, secondaries):
-            checked.append(name)
-            return []
-
-        # Transcoding and checking are stubbed, so no grammar has to be
-        # importable and the uv re-exec in `bootstrap()` is not needed.
-        with mock.patch.object(ts_check_all.mf, "bootstrap", ts_check_all.mf.load_all), \
-                mock.patch.object(ts_check_all, "transcode", transcode), \
-                mock.patch.object(ts_check_all, "check", check):
-            code, text = run_main("--language", "markdown")
+        with mock.patch.object(ts_check_all, "transcode", transcode):
+            code, text = self.main("--language", "markdown")
         self.assertEqual(code, 1, text)
-        self.assertEqual(checked, ["markdown"])
+        self.assertEqual(self.checked, ["markdown"])
         self.assertIn("json: transcode failed", text)
+
+    def test_a_kept_blob_of_a_target_not_built_is_not_routed(self):
+        # Round 2: injection routing lists the blobs on disk, so a --keep
+        # directory holding an earlier run's blob routed to a guest this run
+        # had failed. The built guest (javascript) is the control.
+        keep = self.tmp / "keep"
+        keep.mkdir()
+        (keep / "json.blob.json").write_text("{}")
+        self.transcode_fails.add("json")
+        code, text = self.main("--language", "markdown", "--keep", str(keep))
+        self.assertEqual(code, 1, text)
+        blobs = json.loads((keep / "injections.json").read_text())["blobs"]
+        self.assertNotIn("json", blobs)
+        self.assertIn("javascript", blobs)
+        self.assertFalse((keep / "json.blob.json").exists())
+
+
+class LazySecondaryTest(unittest.TestCase):
+    """The real `ts_check_trees.mjs` reads a secondary only for a host that needs it."""
+
+    def test_a_missing_secondary_fails_only_its_host(self):
+        # Round 2: every secondary was opened before the first input, so the
+        # absence of markdown's inline table failed a JSON check that never
+        # uses it. JSON is the unrelated language; markdown is the control
+        # that still fails, naming the missing table.
+        import subprocess
+        import ts_secondaries
+
+        repo = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            for name in ("json", "markdown"):
+                blob = repo / "web" / "data" / "blobs" / f"{name}.blob.json"
+                (tmp / blob.name).write_bytes(blob.read_bytes())
+            config = ts_secondaries.config(ts_check_all.mf.load_all())
+            (tmp / "secondaries.json").write_text(json.dumps(config))
+            self.assertIn("markdown_inline.blob.json", json.dumps(config))
+            self.assertFalse((tmp / "markdown_inline.blob.json").exists())
+
+            def check(name):
+                return subprocess.run(
+                    ["node", str(repo / "harness" / "ts_check_trees.mjs"),
+                     str(tmp / f"{name}.blob.json"), name,
+                     "--secondary", str(tmp / "secondaries.json")],
+                    capture_output=True, text=True)
+
+            unrelated = check("json")
+            host = check("markdown")
+        self.assertEqual(unrelated.returncode, 0, unrelated.stdout + unrelated.stderr)
+        self.assertIn("byte-identical", unrelated.stdout)
+        self.assertNotEqual(host.returncode, 0)
+        self.assertIn("markdown_inline.blob.json", host.stdout + host.stderr)
 
 
 class ScannerPlanTest(unittest.TestCase):

@@ -39,7 +39,8 @@ scanner puts an ERROR in the first corpus file of every such grammar -- unless
 its manifest sets `scanner_unported_reason`. That language is reported as
 skipped, with the reason, and never counted as checked.
 
-One target failing does not stop the others. Every language whose own table
+One target failing does not stop the others, whether it fails resolving its
+sources or transcoding them. Every language whose own table
 was written is still compared, so a broken guest shows up as that guest's
 failure (and as a failure of any host whose fixtures splice it), not as an
 empty run.
@@ -74,7 +75,10 @@ def transcode(target: mf.GrammarTarget, m, out: Path) -> tuple[str, str]:
     declares unported, or `("failed", why)`.
     """
     language = target.name
-    src = tg.src_of(target.source_language, m, target.grammar_symbol)
+    try:
+        src = tg.src_of(target.source_language, m, target.grammar_symbol)
+    except tg.GrammarError as e:
+        return "failed", f"{language}: cannot resolve sources: {e}"
     cmd = [HARNESS / "ts_transcode.py", src / "parser.c",
            "-o", out / f"{language}.blob.json"]
     try:
@@ -144,6 +148,10 @@ def main() -> int:
                 problems.append(detail)
             elif kind == "unported":
                 print(f"  {name:<12} skipped -- {detail}")
+            if kind != "built":
+                # Routing lists the blobs on disk, so one left in a --keep
+                # directory by an earlier run would route to this target.
+                (out / f"{name}.blob.json").unlink(missing_ok=True)
         injections = out / "injections.json"
         injections.write_text(
             json.dumps(tj.config(known, out), indent=1) + "\n", encoding="utf-8")

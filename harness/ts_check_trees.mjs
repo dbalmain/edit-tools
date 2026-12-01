@@ -69,18 +69,25 @@ function loadInjection(configPath) {
   return { config, blobs };
 }
 
+// Each secondary table is read the first time a host asks for it, so a missing
+// one fails only the hosts that declare it (markdown's inline grammar fails
+// markdown), not every language sharing the config.
 function loadSecondaries(configPath) {
   const config = JSON.parse(readFileSync(configPath, "utf8"));
   const dir = dirname(configPath);
-  const blobs = new Map();
+  const files = new Map();
   for (const sites of Object.values(config.sites)) {
-    for (const site of sites) {
-      if (!blobs.has(site.name)) {
-        blobs.set(site.name, JSON.parse(readFileSync(join(dir, site.blob), "utf8")));
-      }
-    }
+    for (const site of sites) files.set(site.name, site.blob);
   }
-  return { config, blobs };
+  const blobs = new Map();
+  const get = (name) => {
+    if (!blobs.has(name)) {
+      const file = files.get(name);
+      blobs.set(name, file ? JSON.parse(readFileSync(join(dir, file), "utf8")) : null);
+    }
+    return blobs.get(name);
+  };
+  return { config, get };
 }
 
 async function parseDoc(blob, language, sourcePath, injection, secondaries) {
@@ -91,7 +98,7 @@ async function parseDoc(blob, language, sourcePath, injection, secondaries) {
       doc,
       source,
       secondaries.config,
-      async (name) => secondaries.blobs.get(name) ?? null,
+      async (name) => secondaries.get(name),
     );
   }
   if (injection) inject(doc, source, injection.config, injection.blobs);
