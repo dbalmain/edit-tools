@@ -142,7 +142,7 @@ def invoke(exe: Path, tree: Path, packages: Path) -> str:
 
 def main() -> int:
     if not RUST_BIN.is_file():
-        raise Failed("rust/target/release/docfmt is missing; run ./build.sh first")
+        raise Failed(f"{RUST_BIN} is missing; run ./build.sh first")
 
     markdown = mf.parse(MARKDOWN_MANIFEST)
     manifests = {**mf.load_all(), markdown.name: markdown}

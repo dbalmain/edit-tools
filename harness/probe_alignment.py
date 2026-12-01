@@ -62,6 +62,11 @@ import manifest as mf  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
 RUST_BIN = RUST_TARGET / "release" / "docfmt"
+# What the probe runs: the wrapper, which execs RUST_BIN with FMT_PACKAGES at
+# the checkout's packages/. The bare binary finds its packages by walking up
+# from itself, which under CARGO_TARGET_DIR is not inside the checkout, so
+# every file came back refused for want of the Go package.
+FMT_RUST = ROOT / "fmt-rust"
 ALIGN_BIN = RUST_TARGET / "release" / "align_pass"
 # gofmt ignores width; 80 is the corpus measurement width and does not
 # change what the alignment pass sees.
@@ -343,7 +348,7 @@ def main() -> int:
             "docs/onboarding/cell-spike.md."
         )
     if not RUST_BIN.is_file():
-        raise Failed("rust/target/release/docfmt is missing; run ./build.sh first")
+        raise Failed(f"{RUST_BIN} is missing; run ./build.sh first")
 
     # Bootstrap before any work so a missing grammar re-execs the script
     # once, rather than reprinting the GOROOT walk.
@@ -379,7 +384,7 @@ def main() -> int:
         if args.align_only:
             return pool.submit(check_align, Path(path), ALIGN_BIN)
         assert go is not None
-        return pool.submit(check_formatter, Path(path), RUST_BIN, go)
+        return pool.submit(check_formatter, Path(path), FMT_RUST, go)
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = {submit(pool, path): path for path in paths}
@@ -411,6 +416,10 @@ def main() -> int:
             print(f"  refused {rel_to(root, path)}: {detail}")
     elif refused:
         print(f"  {len(refused)} refusals; pass --verbose to list them")
+    if compared == 0:
+        # Refusals sit outside the denominator, so a run where everything was
+        # refused (a missing package, say) would otherwise read as 0 mangled.
+        raise Failed("no file was compared; the probe measured nothing")
     return 0
 
 

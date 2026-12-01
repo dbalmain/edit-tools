@@ -1,8 +1,9 @@
 """Gate for the tree checker's view decision, `harness/ts_formatter_view.mjs`.
 
 The suite is `harness/ts_formatter_view.test.mjs`. This file also checks that
-the module's minimal `highlight_only` reader agrees with `manifest.py` on every
-real manifest, since the decision is only as good as that read.
+the module's `highlight_only` answer, which it gets by running `manifest.parse`
+in a Python subprocess, agrees with `manifest.py` on every real manifest: the
+bridge (paths, output, exit status) is the part that can still go wrong.
 """
 
 import json
@@ -18,17 +19,16 @@ HARNESS = Path(__file__).resolve().parent
 
 class FormatterViewTest(unittest.TestCase):
     def test_formatter_view_suite_passes(self):
-        node_suite.assert_passed(self, "ts_formatter_view.test.mjs", 8)
+        node_suite.assert_passed(self, "ts_formatter_view.test.mjs", 13)
 
     def test_highlight_only_agrees_with_manifest_py(self):
         manifests = mf.load_all()
         script = (
-            "import { readFileSync } from 'node:fs';"
             "import { highlightOnly } from "
             f"{json.dumps((HARNESS / 'ts_formatter_view.mjs').as_uri())};"
             "const out = {};"
             "for (const p of JSON.parse(process.argv[1])) {"
-            "  out[p] = highlightOnly(readFileSync(p, 'utf8'), p);"
+            "  out[p] = highlightOnly(p);"
             "}"
             "console.log(JSON.stringify(out));"
         )

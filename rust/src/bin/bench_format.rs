@@ -85,7 +85,13 @@ fn parse_number(label: &str, value: &str) -> Result<usize, Refusal> {
         .map_err(|_| Refusal(format!("{label} `{value}` is not a number")))
 }
 
+/// `FMT_PACKAGES` first, as `docfmt` does: under `CARGO_TARGET_DIR` the
+/// binary does not sit inside the checkout, so the fallback below finds no
+/// `packages/` there. The benchmark script always sets it.
 fn packages_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("FMT_PACKAGES") {
+        return PathBuf::from(dir);
+    }
     std::env::current_exe()
         .ok()
         .and_then(|exe| exe.ancestors().nth(4).map(PathBuf::from))
