@@ -365,14 +365,11 @@ class ScannerPlanError(Exception):
     """A grammar's scanner and its port disagree with what its manifest says."""
 
 
-_EXTERNAL_TOKEN_COUNT = re.compile(r"^#define EXTERNAL_TOKEN_COUNT (\d+)$", re.M)
-
-
 def external_token_count(parser: Path) -> int:
     """`EXTERNAL_TOKEN_COUNT` from a generated `parser.c`; 0 if it has none."""
     if not parser.is_file():
         return 0
-    match = _EXTERNAL_TOKEN_COUNT.search(parser.read_text(encoding="utf-8", errors="replace"))
+    match = EXTERNALS.search(parser.read_text(encoding="utf-8", errors="replace"))
     return int(match.group(1)) if match else 0
 
 
@@ -1013,6 +1010,11 @@ def fetch(name: str, spec: str, refresh: bool = False) -> Path:
                 if gaps := incomplete(dest):
                     note += graft(name, a, b, dest, gaps)
         stamp.write_text(f"{spec.strip()}\n{note}\n", encoding="utf-8")
+    except (OSError, tarfile.TarError, zipfile.BadZipFile) as e:
+        # A dropped connection or a corrupt archive is a fetch failure like
+        # any other; callers contain GrammarError per grammar and nothing else.
+        shutil.rmtree(dest, ignore_errors=True)
+        raise GrammarError(f"{name}: cannot fetch {spec.strip()}: {e}") from e
     except BaseException:
         # A half-unpacked directory would be treated as a cache hit next run.
         shutil.rmtree(dest, ignore_errors=True)
@@ -1063,6 +1065,8 @@ def src_of(source_language: str, m, grammar_symbol: str | None = None) -> Path:
     """
     root = fetch(source_language, m.grammar)
     found = parsers_in(root)
+    if not found:
+        raise GrammarError(f"{source_language}: no src/parser.c under {root}")
     names = [str(p.parent.parent.relative_to(root)) or "." for p in found]
     symbol = m.grammar_symbol if grammar_symbol is None else grammar_symbol
     required = wanted(symbol, names)

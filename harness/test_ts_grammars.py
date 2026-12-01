@@ -12,6 +12,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import ts_grammars as tg
@@ -244,6 +245,40 @@ class CacheTests(unittest.TestCase):
     def test_the_same_version_is_a_hit(self):
         self.fetch("tree-sitter-x==1.0")
         self.fetch("tree-sitter-x==1.0").assert_not_called()
+
+
+class FetchBoundaryTests(unittest.TestCase):
+    """Every way resolving sources fails is a GrammarError.
+
+    Callers contain GrammarError per grammar; anything else unwinds the whole
+    build or check (round 3).
+    """
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cache = Path(tmp.name)
+        patch = mock.patch.object(tg, "CACHE", self.cache)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_a_dropped_archive_download_is_a_grammar_error(self):
+        import urllib.error
+
+        meta = {"urls": [{"packagetype": "sdist", "url": "https://example/x.tar.gz"}]}
+        reset = urllib.error.URLError(ConnectionResetError("reset by peer"))
+        with mock.patch.object(tg, "pypi_release", return_value=meta), \
+                mock.patch.object(tg.urllib.request, "urlopen", side_effect=reset):
+            with self.assertRaisesRegex(tg.GrammarError, "cannot fetch tree-sitter-x==1.0"):
+                tg.fetch("x", "tree-sitter-x==1.0")
+        self.assertFalse((self.cache / "x").exists())
+
+    def test_a_verified_cache_with_no_parser_is_a_grammar_error(self):
+        (self.cache / "x").mkdir()
+        (self.cache / "x" / ".verified").write_text("tree-sitter-x==1.0\nsdist\n")
+        m = SimpleNamespace(grammar="tree-sitter-x==1.0", grammar_symbol="language")
+        with self.assertRaisesRegex(tg.GrammarError, "no src/parser.c"):
+            tg.src_of("x", m)
 
 
 class WheelOnlyPinTests(unittest.TestCase):

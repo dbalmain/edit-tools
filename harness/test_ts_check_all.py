@@ -206,6 +206,13 @@ class ScannerPlanTest(unittest.TestCase):
         (self.src / "parser.c").write_text("#define EXTERNAL_TOKEN_COUNT 0\n")
         self.assertEqual(self.plan(), ("none", None))
 
+    def test_a_tab_before_the_external_token_count_still_counts(self):
+        # Round 3: the plan's reader wanted exactly one space, so a tab let
+        # TOML through as "none" while the transcoder counted five tokens.
+        (self.src / "parser.c").write_text("#define EXTERNAL_TOKEN_COUNT\t5\n")
+        with self.assertRaisesRegex(tg.ScannerPlanError, "declares 5 external tokens"):
+            self.plan()
+
     def test_declaration_without_a_scanner_fails(self):
         with self.assertRaisesRegex(tg.ScannerPlanError, "no external scanner"):
             self.plan("not yet")
