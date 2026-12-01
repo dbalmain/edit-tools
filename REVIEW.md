@@ -34,7 +34,7 @@ findings). Each should name the guard that will eventually retire it.
   generator to `all_cases()` in `harness/parity_fuzz.py`. That tuple is
   hand-maintained, so a missing entry is invisible. *Retired by:* a test that
   asserts the generator count against the site count named in the docstring.
-  Still prose as of 2026-09-12; the count is now 13.
+  Still prose as of 2026-09-12; the count is now 14 (blank_owner, 2026-12-01).
 - **A changed runtime rule must be mirrored, and the refusal text must match
   byte for byte.** Assert the exact message in both suites, not `contains`.
   *Retired by:* the shared-fixture table in `harness/fixtures/`.

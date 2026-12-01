@@ -2210,13 +2210,13 @@ test("table refuses to share its node with another expression", () => {
 
 // `block` is a leaf whose source range runs past the blank line that ends it,
 // which is markdown's `indented_code_block`. `p` is an ordinary paragraph.
-const spentPkg = (owner) => ({
+const spentPkg = (owner, cap = 1) => ({
   format: "et-doc-rules/1",
   indent: 2,
-  blank_cap: 1,
+  blank_cap: cap,
   ...(owner ? { blank_owner: owner } : {}),
   rules: {
-    file: ["each", "named", ["blank", 1, ["list", "p", "block"]]],
+    file: ["each", "named", ["blank", cap, ["list", "p", "block"]]],
     p: ["verbatim"],
   },
 });
@@ -2276,38 +2276,45 @@ test("blank_owner reaches a listed node through the spine that ends where it doe
 });
 
 // `spentSrc` with the block's range ending inside the next line, or holding a
-// blank line of spaces. Mirrors `spent_case` in rust/src/eval.rs.
+// blank line of spaces. Fields: source, where the first paragraph ends, the
+// block's end, the last paragraph's start and end, and the blank cap. Mirrors
+// `spent_case` in rust/src/eval.rs.
 const spentCases = {
   // The block owns the paragraph's indent.
-  indent: ["one line\n\n    code\n  last line\n", 21, 21, 31],
+  indent: ["one line\n\n    code\n  last line\n", 9, 21, 21, 31, 1],
+  // The same with room for two blanks: owning the indent spends *every*
+  // blank, not one, or the second still breaks the line. The first paragraph
+  // stops before its line break, so the cap of two keeps the one blank there.
+  indent_cap_2: ["one line\n\n    code\n  last line\n", 8, 21, 21, 31, 2],
   // The blank line before the paragraph holds two spaces.
-  spaces: ["one line\n\n    code\n  \nlast line\n", 22, 22, 32],
+  spaces: ["one line\n\n    code\n  \nlast line\n", 9, 22, 22, 32, 1],
   // The range stops in a line of spaces that the gap then ends.
-  gap: ["one line\n\n    code\n  \nlast line\n", 21, 22, 32],
+  gap: ["one line\n\n    code\n  \nlast line\n", 9, 21, 22, 32, 1],
 };
 const spentCase = (name) => {
-  const [source, blockEnd, pStart, end] = spentCases[name];
+  const [source, firstEnd, blockEnd, pStart, end, cap] = spentCases[name];
   const root = {
     type: "file",
     start: 0,
     end,
     children: [
-      { type: "p", start: 0, end: 9, children: [] },
+      { type: "p", start: 0, end: firstEnd, children: [] },
       { type: "block", start: 10, end: blockEnd, text: source.slice(10, blockEnd) },
       { type: "p", start: pStart, end, children: [] },
     ],
   };
-  return { source, root };
+  return { source, root, pkg: spentPkg(["block"], cap) };
 };
 
 for (const [name, label] of [
   ["indent", "a listed node that owns the next item's indent gets no line break"],
+  ["indent_cap_2", "owning the next item's indent spends every blank, not just one"],
   ["spaces", "a blank line of spaces counts as already spent"],
   ["gap", "trailing spaces the gap ends are not the next item's indent"],
 ]) {
   test(label, () => {
-    const { source, root } = spentCase(name);
-    assert.strictEqual(runOn(spentPkg(["block"]), source, root, 80), source);
+    const { source, root, pkg } = spentCase(name);
+    assert.strictEqual(runOn(pkg, source, root, 80), source);
   });
 }
 
@@ -2319,10 +2326,10 @@ test("both runtimes agree on blank_owner's partial-line and whitespace-only blan
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blank-owner-"));
   const pkgDir = path.join(dir, "packages");
   fs.mkdirSync(pkgDir);
-  fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(spentPkg(["block"])));
   const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "rust", "target"), "release", "docfmt");
   for (const name of Object.keys(spentCases)) {
-    const { source, root } = spentCase(name);
+    const { source, root, pkg } = spentCase(name);
+    fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
     const treePath = path.join(dir, `${name}.json`);
     fs.writeFileSync(treePath, JSON.stringify({ language: "toy", source, root }));
     const result = spawnSync(rust, [treePath, "80"], {
@@ -2330,7 +2337,7 @@ test("both runtimes agree on blank_owner's partial-line and whitespace-only blan
       encoding: "utf8",
     });
     assert.strictEqual(result.status, 0, `${name}: ${result.stderr}`);
-    assert.strictEqual(result.stdout, runOn(spentPkg(["block"]), source, root, 80), name);
+    assert.strictEqual(result.stdout, runOn(pkg, source, root, 80), name);
   }
   fs.rmSync(dir, { recursive: true });
 });

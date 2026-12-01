@@ -16,7 +16,7 @@ emit and the bytes differ). SOFT (both refuse, different exit codes) is
 reported and does not fail. COSMETIC (same exit, different message) is one
 summary line.
 
-Covers the 13 format-path source-byte sites plus the tree loader. It cannot
+Covers the 14 format-path source-byte sites plus the tree loader. It cannot
 reach the highlighter CLI, printer/aligner IR slices, or cursor/map lookups.
 
 Does not replace or wrap any existing gate.
@@ -89,6 +89,20 @@ PROSE = {
     "rules": {
         "prose_run": ["fill", "t:prose_atom", ["line"]],
         "prose_atom": ["verbatim"],
+    },
+}
+
+# `blank_owner`'s backward scan over the owner's range (site 14), with a blank
+# cap of two: at a cap of one, "every blank spent" and "one blank spent" print
+# the same bytes. language "owner".
+OWNER = {
+    "format": "et-doc-rules/1",
+    "indent": 2,
+    "blank_cap": 2,
+    "blank_owner": ["block"],
+    "rules": {
+        "owner_root": ["each", "named", ["blank", 2, ["list", "p", "block"]]],
+        "p": ["verbatim"],
     },
 }
 
@@ -731,6 +745,49 @@ def newlines_cases() -> Iterator[Case]:
     yield Case("deep_end", "reversed", source, owned(0))  # empty deepest leaf
 
 
+def owner_cases() -> Iterator[Case]:
+    """Site 14: blank_owner scans back through the owner's range.
+
+    The scan reads bytes from `end - 1` down to `start` and the separator after
+    it reads the gap to the next item, so the cases bend both ranges.
+    """
+    # 0        8 10         21         31
+    source = "one line\n\n    code\n  last line\n"
+    nlen = nbytes(source)
+
+    def root(block_start: Any, block_end: Any, p_start: Any = 21, src: str = source) -> dict:
+        text = src.encode("utf-8")
+        lo = block_start if isinstance(block_start, int) else 0
+        hi = block_end if isinstance(block_end, int) else lo
+        snippet = text[max(0, lo) : max(lo, min(hi, len(text)))].decode("utf-8", "replace")
+        return n(
+            "owner_root",
+            0,
+            nbytes(src),
+            children=[
+                n("p", 0, 8, children=[]),
+                n("block", block_start, block_end, text=snippet),
+                n("p", p_start, nbytes(src), children=[]),
+            ],
+        )
+
+    def case(name: str, tree: dict, src: str = source, *, well_formed: bool = False) -> Case:
+        return Case("owner", name, src, tree, language="owner", well_formed=well_formed)
+
+    # The block owns the paragraph's two-space indent: every blank is spent.
+    yield case("owns_indent", root(10, 21), well_formed=True)
+    # A blank line of spaces between the block and the paragraph.
+    spaces = "one line\n\n    code\n  \nlast line\n"
+    yield case("spaces_blank", root(10, 22, 22, spaces), spaces, well_formed=True)
+    yield case("end_past", root(10, nlen + 10))
+    yield case("reversed", root(21, 10))
+    yield case("empty_at_gap", root(19, 19))
+    yield case("overlaps_next", root(10, 25, 21))
+    # The scan stops on a byte inside a two-byte character.
+    utf8 = "one line\n\n    cé\n  last line\n"
+    yield case("mid_utf8", root(10, 16, 20, utf8), utf8)
+
+
 def partition_cases() -> Iterator[Case]:
     """Site 13: source_partitions walks child ranges at node entry."""
     source = "alpha beta gamma"
@@ -933,6 +990,7 @@ def all_cases() -> list[Case]:
         multiline_cases,
         comment_cases,
         newlines_cases,
+        owner_cases,
         partition_cases,
         loader_cases,
         shipped_cases,
@@ -1064,6 +1122,7 @@ def main() -> int:
         packages.mkdir()
         (packages / "toy.json").write_text(json.dumps(TOY), encoding="utf-8")
         (packages / "prose.json").write_text(json.dumps(PROSE), encoding="utf-8")
+        (packages / "owner.json").write_text(json.dumps(OWNER), encoding="utf-8")
         trees = tmp_path / "trees"
         trees.mkdir()
         for i, case in enumerate(cases):
