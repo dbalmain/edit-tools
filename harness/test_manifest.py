@@ -664,7 +664,8 @@ class RuntimePinTests(unittest.TestCase):
     def test_script_headers_pin_the_bootstrap_runtime(self):
         repo = Path(__file__).resolve().parent.parent
         unpinned = []
-        for path in sorted([*repo.glob("harness/*.py"), *repo.glob("web/*.py")]):
+        # Recursive: the adapters and wasm experiments live a level down.
+        for path in sorted([*repo.glob("harness/**/*.py"), *repo.glob("web/**/*.py")]):
             for line in path.read_text(encoding="utf-8").splitlines()[:8]:
                 if line.startswith("# dependencies =") and '"tree-sitter' in line:
                     deps = line.split("=", 1)[1]

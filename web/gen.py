@@ -16,11 +16,13 @@ Everything it writes lands in `web/data/` and `web/vendor/`, both gitignored.
 Nothing here is edited by hand, and nothing hand-written lives in those two
 directories, so `rm -rf` on either is always safe.
 
-Why the blobs are not committed: the 28 total 67.0 MB raw on 2026-11-29 (swift
-alone is 19.0 MB, csharp 10.1 MB). Gzipped they are 3.2 MB, and a page loads
-exactly one, so the worst single load is swift at 449 KB -- an ordinary bundle. Size is a
-distribution problem, not a runtime one, so it is solved by regenerating
-rather than by committing.
+Why the blobs are not committed: the 41 total 134.5 MB raw on 2026-12-01
+(swift alone is 19.0 MB, fsharp 18.8 MB). Gzipped at level 9 they are 6.7 MB.
+One grammar is one blob, and the largest compressed is fsharp at 970 KB (swift,
+the largest raw, compresses to 444 KB). A page that injects guests loads each
+guest's blob as well, so one page can cost several. Size is a distribution
+problem, not a runtime one, so it is solved by regenerating rather than by
+committing.
 
 The parse layer is copied rather than imported out of `../../harness/`, so
 `web/` is a directory a static host can serve by itself.
