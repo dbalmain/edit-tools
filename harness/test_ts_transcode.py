@@ -384,6 +384,29 @@ class ScannerPortTest(unittest.TestCase):
         self.assertEqual(results["nested"].returncode, 0, results["nested"].stdout)
         self.assertIn("no mismatches", results["nested"].stdout)
 
+    def test_a_port_with_no_listed_inputs_is_a_mismatch(self):
+        # Round 3: with no inputs discovered and no traces, the replay printed
+        # "0 files ... no mismatches" and exited 0. The listing stands in for
+        # the recorder's --sources on a checkout missing the corpus; the real
+        # listing for the same language is the control.
+        import os
+        import tempfile
+
+        def replay(env):
+            return subprocess.run(
+                ["node", str(HARNESS / "ts_scanner_replay.mjs"), "julia"],
+                capture_output=True, text=True, env={**os.environ, **env})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            listing = Path(tmp) / "sources.json"
+            listing.write_text(json.dumps({"julia": []}))
+            empty = replay({"TS_SCANNER_SOURCES": str(listing)})
+        control = replay({})
+        self.assertEqual(empty.returncode, 1, empty.stdout)
+        self.assertIn("the recorder lists no inputs", empty.stdout)
+        self.assertEqual(control.returncode, 0, control.stdout)
+        self.assertIn("no mismatches", control.stdout)
+
     def test_every_scanner_source_has_a_trace(self):
         # The replay walks the traces it finds, so a corpus file added without
         # `ts_scanner_record.py` leaves the replay and the floors green while

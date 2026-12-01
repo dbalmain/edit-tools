@@ -84,13 +84,19 @@ const grammarConfig = JSON.parse(manifestRun.stdout).grammars;
 // The inputs each grammar's recording must cover, from the recorder itself. A
 // trace missing for one of them is a mismatch: the replay used to walk only
 // the traces it found, so an absent directory or file passed as a clean run.
-const sourcesRun = spawnSync(
-  'python3', [path.join(HERE, 'ts_scanner_record.py'), '--sources'], { encoding: 'utf8' },
-);
-if (sourcesRun.status !== 0) {
-  throw new Error(`cannot list recorder inputs: ${sourcesRun.stderr.trim()}`);
+// `TS_SCANNER_SOURCES` names a file holding that listing instead, so a test
+// can present the input set a partial checkout would.
+function listSources() {
+  if (process.env.TS_SCANNER_SOURCES) {
+    return fs.readFileSync(process.env.TS_SCANNER_SOURCES, 'utf8');
+  }
+  const run = spawnSync(
+    'python3', [path.join(HERE, 'ts_scanner_record.py'), '--sources'], { encoding: 'utf8' },
+  );
+  if (run.status !== 0) throw new Error(`cannot list recorder inputs: ${run.stderr.trim()}`);
+  return run.stdout;
 }
-const expectedStems = JSON.parse(sourcesRun.stdout);
+const expectedStems = JSON.parse(listSources());
 
 // The recorder writes the valid-symbols vector as a bit string; yaml has 113
 // external tokens and an array of ints per call outweighs the file it came
@@ -160,7 +166,13 @@ function replay(language) {
     ? fs.readdirSync(traceDir).filter((n) => n.endsWith('.jsonl')).sort()
     : [];
   const recorded = new Set(traces.map((n) => path.basename(n, '.jsonl')));
-  for (const stem of expectedStems[language] ?? []) {
+  const expected = expectedStems[language] ?? [];
+  if (expected.length === 0) {
+    // As the recorder refuses: a port with no inputs exercises nothing.
+    bad++;
+    shown.push(`${language}: the recorder lists no inputs, so nothing exercises the port`);
+  }
+  for (const stem of expected) {
     if (!recorded.has(stem)) {
       bad++;
       if (shown.length < 10) shown.push(`${stem}: no trace in ${traceDir}`);
