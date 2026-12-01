@@ -24,6 +24,8 @@ for path in \
     web/data/blobs/markdown_inline.blob.json \
     web/data/blobs/go.blob.json \
     web/data/blobs/json.blob.json \
+    web/data/blobs/java.blob.json \
+    web/data/blobs/csharp.blob.json \
     web/data/injections.json \
     web/data/secondaries.json
 do
