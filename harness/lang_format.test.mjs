@@ -164,8 +164,8 @@ test("injections: false lays out the host before a fence open at EOF", async () 
 // An unclosed fence in a list runs until the outdented paragraph ends the
 // list, so it owns the blank lines before that paragraph. The separator after
 // the list must not add another, or the fence grows on every pass.
-for (const [count, blanks] of [["one", "\n"], ["two", "\n\n"]]) {
-  test(`injections: false preserves an unclosed list fence before outdented prose: ${count} blank lines`, async () => {
+for (const blanks of ["\n", "\n\n"]) {
+  test(`injections: false preserves an unclosed list fence before outdented prose: blank lines = ${blanks.length}`, async () => {
     prepare();
     const options = { injections: false };
     const source = "- ```json\n  x\n" + blanks + "Outside prose.\n";
