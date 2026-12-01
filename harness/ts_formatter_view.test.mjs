@@ -70,8 +70,21 @@ function scratch(t, manifest, pkg) {
   return { languages, packages };
 }
 
-const HIGHLIGHT_ONLY = 'name = "toy"\nhighlight_only = true\nhighlight_only_reason = "no formatter"\n';
-const FORMATTED = 'name = "toy"\nwidths = [80]\n';
+// Valid manifests, because the decision is `manifest.parse()`'s and that
+// refuses a malformed one.
+const GRAMMAR = `name = "toy"
+extensions = [".toy"]
+grammar = "tree-sitter-toy==1.0.0"
+grammar_module = "tree_sitter_toy"
+injection_aliases = []
+`;
+const HIGHLIGHT_ONLY = `${GRAMMAR}highlight_only = true\nhighlight_only_reason = "no formatter"\n`;
+const FORMATTED = `${GRAMMAR}reference = "cat --width {width}"
+reference_version = "1"
+widths = [80]
+reference_width = "flag"
+gate3 = "default"
+`;
 const doc = { source: "x", root: { type: "file", start: 0, end: 1, children: [] } };
 
 test("a highlight-only language uses the parse with no package", (t) => {
@@ -107,14 +120,40 @@ test("a language without a manifest is refused", (t) => {
   );
 });
 
-test("highlight_only is read from the top-level keys only", () => {
-  assert.equal(highlightOnly('name = "x"\n'), false);
-  assert.equal(highlightOnly("highlight_only = true # why\n"), true);
-  assert.equal(highlightOnly("highlight_only = false\n"), false);
-  assert.equal(highlightOnly('name = "x"\n\n[incomparable]\nhighlight_only = true\n'), false);
-  assert.throws(() => highlightOnly('highlight_only = "yes"\n'), /must be a boolean/);
+// Each case below is one a line reader gets wrong: a formatted manifest that
+// reads as highlight-only would skip the package check, and a highlight-only
+// one that reads as formatted would demand a package gen_trees never reads.
+// So each is driven through the real decision with no package present.
+const FAKE_KEY_IN_STRING = `${FORMATTED}
+  [corpus_thresholds.comments]
+inapplicable = true
+reason = """
+highlight_only = true
+"""
+`;
+
+test("a key-shaped line in an indented table's multiline string is not the key", (t) => {
   assert.throws(
-    () => highlightOnly("highlight_only = true\nhighlight_only = false\n"),
-    /set twice/,
+    () => formatterViewFor("toy", scratch(t, FAKE_KEY_IN_STRING, null)),
+    /toy is formatted, so its package is required/,
+  );
+});
+
+for (const [what, line] of [
+  ["indented", "  highlight_only = true"],
+  ["quoted", '"highlight_only" = true'],
+  ["literal-quoted", "'highlight_only' = true"],
+]) {
+  test(`a top-level key written ${what} is the key`, (t) => {
+    const manifest = `${GRAMMAR}${line}\nhighlight_only_reason = "no formatter"\n`;
+    const view = formatterViewFor("toy", scratch(t, manifest, null));
+    assert.equal(view(doc), doc);
+  });
+}
+
+test("a manifest manifest.py rejects is refused with its reason", (t) => {
+  assert.throws(
+    () => formatterViewFor("toy", scratch(t, `${FORMATTED}highlight_only = "yes"\n`, { indent: 2 })),
+    /toy manifest: toy\.toml: `highlight_only` must be a boolean/,
   );
 });

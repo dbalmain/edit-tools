@@ -16,29 +16,44 @@
 // views are identical, so the comparison passes and the missing input is
 // never reported.
 
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { project } from "./prose.mjs";
 
-// `highlight_only` as `manifest.py` reads it. Not a TOML parser: the key is a
-// top-level boolean, so it is read from the lines before the first table
-// header, where every manifest keeps its top-level keys. Anything other than
-// a bare `true` / `false` there is refused rather than guessed at, and
-// `test_ts_formatter_view.py` checks this agrees with `manifest.py` on every
-// real manifest.
-export function highlightOnly(toml, file = "manifest") {
-  let found = null;
-  for (const line of toml.split(/\r?\n/)) {
-    if (/^\[/.test(line)) break;
-    const m = /^highlight_only\s*=\s*(.*?)\s*(?:#.*)?$/.exec(line);
-    if (!m) continue;
-    if (found !== null) throw new Error(`${file}: \`highlight_only\` is set twice`);
-    if (m[1] !== "true" && m[1] !== "false") {
-      throw new Error(`${file}: \`highlight_only\` must be a boolean, got ${m[1]}`);
-    }
-    found = m[1] === "true";
+const HARNESS = fileURLToPath(new URL(".", import.meta.url));
+
+// Asks `manifest.parse()` itself, because that is what `gen_trees.py` asks.
+// An earlier line reader here matched `highlight_only` only as a bare key at
+// column zero before a column-zero table header. TOML allows indentation,
+// quoted keys and indented headers, and a multiline string can hold a line
+// that looks like the key, so that reader both missed a real key and found a
+// fake one. A second TOML reader can only ever approximate the first; there is
+// no TOML parser in harness/node_modules, and one Python start (~60 ms) per
+// checker run is cheaper than keeping two parsers in agreement. A manifest
+// `manifest.py` rejects is refused here with its message, as gen_trees would.
+const ASK = `
+import json, pathlib, sys
+sys.path.insert(0, sys.argv[1])
+import manifest
+try:
+    m = manifest.parse(pathlib.Path(sys.argv[2]))
+except manifest.ManifestError as err:
+    sys.exit(str(err))
+print(json.dumps(m.highlight_only))
+`;
+
+export function highlightOnly(manifestPath) {
+  if (!existsSync(manifestPath)) throw new Error(`no such file ${manifestPath}`);
+  const result = spawnSync("python3", ["-I", "-c", ASK, HARNESS, manifestPath], {
+    encoding: "utf8",
+  });
+  if (result.error) throw new Error(`python3 for manifest.py: ${result.error.message}`);
+  if (result.status !== 0) {
+    throw new Error(result.stderr.trim() || `python3 exited ${result.status} on ${manifestPath}`);
   }
-  return found ?? false;
+  return JSON.parse(result.stdout);
 }
 
 function readOrExplain(path, what) {
@@ -55,7 +70,13 @@ function readOrExplain(path, what) {
 // the frozen tree holds.
 export function formatterViewFor(language, { languages, packages }) {
   const manifestPath = join(languages, `${language}.toml`);
-  if (highlightOnly(readOrExplain(manifestPath, `${language} manifest`), manifestPath)) {
+  let highlight;
+  try {
+    highlight = highlightOnly(manifestPath);
+  } catch (err) {
+    throw new Error(`${language} manifest: ${err.message}`);
+  }
+  if (highlight) {
     return (doc) => doc;
   }
   const packagePath = join(packages, `${language}.json`);
