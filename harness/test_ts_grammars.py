@@ -273,6 +273,36 @@ class FetchBoundaryTests(unittest.TestCase):
                 tg.fetch("x", "tree-sitter-x==1.0")
         self.assertFalse((self.cache / "x").exists())
 
+    @staticmethod
+    def short_response():
+        """A real HTTPResponse that promises 500 bytes and delivers three."""
+        import http.client
+        import io as stdio
+
+        class Sock:
+            def makefile(self, mode):
+                return stdio.BytesIO(b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\nabc")
+
+        response = http.client.HTTPResponse(Sock())
+        response.begin()
+        return response
+
+    def test_a_short_archive_body_is_a_grammar_error(self):
+        # Round 4: IncompleteRead is an HTTPException, not an OSError.
+        meta = {"urls": [{"packagetype": "sdist", "url": "https://example/x.tar.gz"}]}
+        with mock.patch.object(tg, "pypi_release", return_value=meta), \
+                mock.patch.object(tg.urllib.request, "urlopen",
+                                  side_effect=lambda url: self.short_response()):
+            with self.assertRaisesRegex(tg.GrammarError, "cannot fetch tree-sitter-x==1.0"):
+                tg.fetch("x", "tree-sitter-x==1.0")
+        self.assertFalse((self.cache / "x").exists())
+
+    def test_a_short_metadata_body_is_a_grammar_error(self):
+        with mock.patch.object(tg.urllib.request, "urlopen",
+                               side_effect=lambda url: self.short_response()):
+            with self.assertRaisesRegex(tg.GrammarError, "cannot read tree-sitter-x==1.0"):
+                tg.pypi_release("tree-sitter-x", "1.0")
+
     def test_a_verified_cache_with_no_parser_is_a_grammar_error(self):
         (self.cache / "x").mkdir()
         (self.cache / "x" / ".verified").write_text("tree-sitter-x==1.0\nsdist\n")

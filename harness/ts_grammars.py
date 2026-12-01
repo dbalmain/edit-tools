@@ -127,6 +127,7 @@ need today is still a grammar someone will ask about.
 
 import argparse
 import ctypes
+import http.client
 import importlib.util
 import io
 import json
@@ -183,7 +184,7 @@ def pypi_release(name: str, version: str) -> dict:
             f"https://pypi.org/pypi/{name}/{version}/json"
         ) as resp:
             return json.load(resp)
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, http.client.HTTPException, ValueError, KeyError) as exc:
         raise GrammarError(f"cannot read {name}=={version} from PyPI ({exc})") from exc
 
 
@@ -933,7 +934,8 @@ def fetch_tag_for_wheel(language: str, name: str, version: str, meta: dict, dest
             binding, binding_c = load_binding(unpacked)
             chosen = wheel
             break
-        except (GrammarError, OSError, ImportError) as exc:
+        except (GrammarError, OSError, http.client.HTTPException, zipfile.BadZipFile,
+                ImportError) as exc:
             load_error = exc
             binding = None
             shutil.rmtree(unpacked, ignore_errors=True)
@@ -1010,9 +1012,10 @@ def fetch(name: str, spec: str, refresh: bool = False) -> Path:
                 if gaps := incomplete(dest):
                     note += graft(name, a, b, dest, gaps)
         stamp.write_text(f"{spec.strip()}\n{note}\n", encoding="utf-8")
-    except (OSError, tarfile.TarError, zipfile.BadZipFile) as e:
-        # A dropped connection or a corrupt archive is a fetch failure like
-        # any other; callers contain GrammarError per grammar and nothing else.
+    except (OSError, http.client.HTTPException, tarfile.TarError, zipfile.BadZipFile) as e:
+        # A dropped connection, a short body (IncompleteRead, which is not an
+        # OSError) or a corrupt archive is a fetch failure like any other;
+        # callers contain GrammarError per grammar and nothing else.
         shutil.rmtree(dest, ignore_errors=True)
         raise GrammarError(f"{name}: cannot fetch {spec.strip()}: {e}") from e
     except BaseException:
