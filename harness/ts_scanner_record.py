@@ -6,6 +6,7 @@
 """Record every call a grammar's real external scanner makes, per corpus file.
 
     ./harness/ts_scanner_record.py <grammar> [--out DIR] [--keep] [--jobs N]
+    ./harness/ts_scanner_record.py [<grammar>] --sources
 
 Twelve of the sixteen languages still need their external scanner, and however
 those scanners get produced -- hand-compiled to VM bytecode, compiled from C,
@@ -236,13 +237,26 @@ def record(language: str, out: Path, jobs: int) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("language", nargs="?", help="omit to record every language with a scanner")
-    ap.add_argument("--out", type=Path, help=f"default {TRACES.relative_to(ROOT)}/<language>")
+    ap.add_argument("--out", type=Path,
+                    help=f"traces go to DIR/<language>; default DIR is {TRACES.relative_to(ROOT)}")
+    ap.add_argument("--sources", action="store_true",
+                    help="print each grammar's input stems as JSON and exit; builds nothing")
     ap.add_argument("--keep", action="store_true", help="keep the build directory")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
     manifests = mf.load_all()
+    if args.sources:
+        # What `ts_scanner_replay.mjs` requires a trace for: this function's
+        # inputs, so the recorder and the replay cannot disagree.
+        targets = mf.grammar_targets(manifests)
+        print(json.dumps({
+            name: [path.stem for path in sources(target, manifests[target.source_language])]
+            for name, target in sorted(targets.items())
+            if args.language in (None, name)
+        }))
+        return 0
     names = (
         [args.language]
         if args.language
@@ -250,7 +264,7 @@ def main() -> int:
     )
     results, failures = [], []
     for name in names:
-        out = args.out or TRACES / name
+        out = (args.out or TRACES) / name
         try:
             results.append(record(name, out, args.jobs))
         except RecordError as e:

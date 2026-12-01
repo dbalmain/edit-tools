@@ -6,7 +6,8 @@
 //     ./harness/ts_scanner_replay.mjs --traces DIR <language>...
 //
 // `--traces DIR` reads `DIR/<language>/*.jsonl` in place of the committed
-// traces, for a recording made with `ts_scanner_record.py --out`.
+// traces, for a recording made with `ts_scanner_record.py --out DIR`. Every
+// input the recorder lists for a ported language needs a trace, in either.
 //
 // The oracle is not "the tree matches". It is: for every invocation the real C
 // scanner received, the VM makes the *same lexer calls in the same order* and
@@ -80,6 +81,17 @@ if (manifestRun.status !== 0) {
 }
 const grammarConfig = JSON.parse(manifestRun.stdout).grammars;
 
+// The inputs each grammar's recording must cover, from the recorder itself. A
+// trace missing for one of them is a mismatch: the replay used to walk only
+// the traces it found, so an absent directory or file passed as a clean run.
+const sourcesRun = spawnSync(
+  'python3', [path.join(HERE, 'ts_scanner_record.py'), '--sources'], { encoding: 'utf8' },
+);
+if (sourcesRun.status !== 0) {
+  throw new Error(`cannot list recorder inputs: ${sourcesRun.stderr.trim()}`);
+}
+const expectedStems = JSON.parse(sourcesRun.stdout);
+
 // The recorder writes the valid-symbols vector as a bit string; yaml has 113
 // external tokens and an array of ints per call outweighs the file it came
 // from.
@@ -137,7 +149,6 @@ function replay(language) {
   const svm = path.join(SCANNERS, `${language}.svm`);
   if (!fs.existsSync(svm)) return { language, skipped: 'no port yet' };
   const traceDir = path.join(TRACES, language);
-  if (!fs.existsSync(traceDir)) return { language, skipped: 'no recorded traces' };
 
   const program = decode(new Uint8Array(fs.readFileSync(svm)));
   const vm = new ScannerVM(program);
@@ -145,8 +156,18 @@ function replay(language) {
     program.regPersist !== 0 || (program.stacks || []).some((s) => s && s.persist);
   let files = 0, calls = 0, bad = 0, states = 0;
   const shown = [];
+  const traces = fs.existsSync(traceDir)
+    ? fs.readdirSync(traceDir).filter((n) => n.endsWith('.jsonl')).sort()
+    : [];
+  const recorded = new Set(traces.map((n) => path.basename(n, '.jsonl')));
+  for (const stem of expectedStems[language] ?? []) {
+    if (!recorded.has(stem)) {
+      bad++;
+      if (shown.length < 10) shown.push(`${stem}: no trace in ${traceDir}`);
+    }
+  }
 
-  for (const name of fs.readdirSync(traceDir).filter((n) => n.endsWith('.jsonl')).sort()) {
+  for (const name of traces) {
     const stem = path.basename(name, '.jsonl');
     const sourceLanguage = grammarConfig[language]?.source_language;
     if (sourceLanguage === undefined) {

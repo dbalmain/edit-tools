@@ -320,6 +320,70 @@ class ScannerPortTest(unittest.TestCase):
         self.assertIn(f"{truncated.stem}: trace has no end record", broken.stdout)
         self.assertIn(f"{stale.stem}: source changed", broken.stdout)
 
+    def test_record_out_and_replay_traces_agree_and_require_coverage(self):
+        # Round 2: the recorder wrote `--out DIR` flat while the replay read
+        # DIR/<language>, and the replay skipped a missing directory and
+        # walked only the files it found. So a flat recording, an empty
+        # directory and a missing file all exited 0.
+        import contextlib
+        import io
+        import sys
+        import tempfile
+        from unittest import mock
+
+        import ts_scanner_record as rec
+
+        language = "julia"
+        committed = HARNESS.parent / "corpus" / "scanner-traces" / language
+
+        def replay(root):
+            return subprocess.run(
+                ["node", str(HARNESS / "ts_scanner_replay.mjs"), "--traces", str(root), language],
+                capture_output=True, text=True)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # The recorder's real main decides where a language's traces go.
+            seen = []
+            # --keep: without it main deletes the build directory in the checkout.
+            argv = ["ts_scanner_record.py", language, "--out", str(root / "rec"), "--keep"]
+            def record(name, out, jobs):
+                seen.append(out)
+                return {"language": name, "externals": 0, "files": 0, "calls": 0,
+                        "per_file": {}}
+
+            with mock.patch.object(rec, "record", record), \
+                    mock.patch.object(sys, "argv", argv), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                rec.main()
+            self.assertEqual(seen, [root / "rec" / language])
+
+            flat = root / "flat"
+            flat.mkdir()
+            for trace in committed.glob("*.jsonl"):
+                (flat / trace.name).write_bytes(trace.read_bytes())
+            (root / "empty" / language).mkdir(parents=True)
+            partial = root / "partial" / language
+            partial.mkdir(parents=True)
+            traces = sorted(committed.glob("*.jsonl"))
+            for trace in traces[1:]:
+                (partial / trace.name).write_bytes(trace.read_bytes())
+            nested = root / "nested" / language
+            nested.mkdir(parents=True)
+            for trace in traces:
+                (nested / trace.name).write_bytes(trace.read_bytes())
+
+            results = {name: replay(root / name) for name in ("flat", "empty", "partial", "nested")}
+
+        for name in ("flat", "empty"):
+            self.assertEqual(results[name].returncode, 1, results[name].stdout)
+            self.assertIn(f"{len(traces)} MISMATCHES", results[name].stdout)
+        self.assertEqual(results["partial"].returncode, 1, results["partial"].stdout)
+        self.assertIn(f"{traces[0].stem}: no trace in", results["partial"].stdout)
+        # The control: the same files in the agreed layout replay clean.
+        self.assertEqual(results["nested"].returncode, 0, results["nested"].stdout)
+        self.assertIn("no mismatches", results["nested"].stdout)
+
     def test_every_scanner_source_has_a_trace(self):
         # The replay walks the traces it finds, so a corpus file added without
         # `ts_scanner_record.py` leaves the replay and the floors green while
