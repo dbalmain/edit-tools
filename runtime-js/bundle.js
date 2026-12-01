@@ -1397,7 +1397,14 @@ class Ctx {
    *
    *  Declared, never inferred. Subtracting whenever a node's *source* ends in
    *  blank lines would be wrong for any rule that reconstructs rather than
-   *  slices, since that rule never emitted them. */
+   *  slices, since that rule never emitted them.
+   *
+   *  A line holding only spaces or tabs is blank, so the count reads through
+   *  them. And when the range stops partway into a line of whitespace with
+   *  the next item on that same line, the node owns the next item's indent:
+   *  a markdown paragraph outdented by less than a list item's content, after
+   *  an unclosed fence. Any line break there would turn the indent into a
+   *  blank line of the node, so every blank counts as spent. */
   blanksAlreadySpent() {
     if (this.cursor === 0 || this.fmt.blankOwner.size === 0) return 0;
     const prev = this.items[this.cursor - 1].node;
@@ -1413,11 +1420,20 @@ class Ctx {
         : null;
     }
     if (owner === null) return 0;
+    const bytes = this.fmt.bytes;
+    const horiz = (b) => b === 0x20 || b === 0x09;
+    let at = prev.end - 1;
+    while (at >= prev.start && horiz(bytes[at])) at--;
+    const next = this.items[this.cursor].node;
+    if (at < prev.end - 1 && at >= prev.start && bytes[at] === 0x0a &&
+        newlinesBetween(bytes, prev.end, next.start) === 0) {
+      return Infinity;
+    }
     let newlines = 0;
-    for (let at = prev.end - 1; at >= prev.start; at--) {
-      const byte = this.fmt.bytes[at];
+    for (; at >= prev.start; at--) {
+      const byte = bytes[at];
       if (byte === 0x0a) newlines++;
-      else if (byte !== 0x0d) break;
+      else if (byte !== 0x0d && !horiz(byte)) break;
     }
     return Math.max(newlines - 1, 0);
   }

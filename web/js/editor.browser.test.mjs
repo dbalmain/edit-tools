@@ -161,6 +161,35 @@ test("Shift+Comma types a literal less-than key in insert mode", async () => {
   assert.equal(await page("editor.exEl.textContent"), ":<");
 });
 
+test("Shift+Comma arms a custom less-than leader", async () => {
+  await page(`mount({ leader: "<" }); editor.focus()`);
+  await key("<", "Comma", 188, "<", 8);
+  assert.equal(await page("editor.leaderPending"), true);
+  await assertState("editor", "normal", initial);
+});
+
+for (const [label, modifiers] of [["Alt", 1 | 8], ["Meta", 4 | 8]]) {
+  test(`${label}+Shift+Comma is left to the browser as a shortcut`, async () => {
+    await page(`editor.focus();
+      window.prevented = [];
+      window.addEventListener("keydown", (event) => prevented.push([event.key, event.defaultPrevented]))`);
+    await key("<", "Comma", 188, "<", modifiers);
+    assert.deepEqual(await page("prevented"), [["<", false]]);
+    await assertState("editor", "normal", initial);
+  });
+}
+
+test("Backspace on the command line deletes a whole character outside the BMP", async () => {
+  await page("editor.focus()");
+  await key(":", "Semicolon", 186, ":", 8);
+  await key("a", "KeyA", 65, "a");
+  await key("😀", "", 0, "😀");
+  assert.equal(await page("editor.ex"), "a😀");
+  await key("Backspace", "Backspace", 8);
+  assert.equal(await page("editor.ex"), "a");
+  assert.equal(await page("editor.exEl.textContent"), ":a");
+});
+
 for (const [surface, markdown, text] of [
   ["plain editor", false, "A\nB"],
   ["Markdown editor", true, "A\n    B"],
@@ -177,6 +206,16 @@ for (const [surface, markdown, text] of [
     await assertState("editor", "normal", source);
     await key("r", "KeyR", 82, undefined, 2);
     await assertState("editor", "normal", source + "x" + text);
+  });
+
+  // The control for the test above: skipping autoindent for committed text
+  // must not skip it for a keyboard Enter.
+  test(`a keyboard Enter still autoindents in the ${surface}`, async () => {
+    const source = "  abc";
+    await page(`mount({ markdown: ${markdown}, text: ${JSON.stringify(source)} }); editor.focus()`);
+    await key("A", "KeyA", 65, "A");
+    await key("Enter", "Enter", 13, "\r");
+    await assertState("editor", "insert", source + "\n  ");
   });
 }
 

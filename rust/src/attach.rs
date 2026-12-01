@@ -126,7 +126,7 @@ fn content_end(src: &[u8], node: &Node) -> usize {
 /// `slice::get` returns `None` / `subarray` clamps asymmetry, and the same
 /// choice `Pred::SourceMultiline` already made. Generated corpus trees never
 /// exceed the source, so no gate could see it.
-fn newlines(src: &[u8], from: usize, to: usize) -> usize {
+pub(crate) fn newlines(src: &[u8], from: usize, to: usize) -> usize {
     let to = to.min(src.len());
     if from >= to {
         return 0;

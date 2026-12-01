@@ -164,8 +164,8 @@ test("injections: false lays out the host before a fence open at EOF", async () 
 // An unclosed fence in a list runs until the outdented paragraph ends the
 // list, so it owns the blank lines before that paragraph. The separator after
 // the list must not add another, or the fence grows on every pass.
-for (const [count, blanks] of [["one", "\n"], ["two", "\n\n"]]) {
-  test(`injections: false preserves an unclosed list fence before outdented prose: ${count} blank lines`, async () => {
+for (const blanks of ["\n", "\n\n"]) {
+  test(`injections: false preserves an unclosed list fence before outdented prose: blank lines = ${blanks.length}`, async () => {
     prepare();
     const options = { injections: false };
     const source = "- ```json\n  x\n" + blanks + "Outside prose.\n";
@@ -177,6 +177,36 @@ for (const [count, blanks] of [["one", "\n"], ["two", "\n\n"]]) {
     assert.equal(await lang.formatText(out, "markdown", 80, options), out);
   });
 }
+
+// The fence can also end inside the next line, owning the indent of a
+// paragraph outdented by less than the item's content. The separator must not
+// break that line, or the indent becomes a blank line of the fence. A blank
+// line holding only spaces or a tab is still a blank the fence already spent.
+for (const [label, tail] of [
+  ["a partially outdented paragraph", " Outside prose.\n"],
+  ["a blank line of spaces", "  \nOutside prose.\n"],
+  ["a blank line holding a tab", "\t\nOutside prose.\n"],
+]) {
+  test(`injections: false preserves an unclosed list fence before ${label}`, async () => {
+    prepare();
+    const options = { injections: false };
+    const source = "- ```json\n  x\n" + tail;
+    const before = await lang.parse(source, "markdown", options);
+    const out = await lang.formatText(source, "markdown", 80, options);
+    const after = await lang.parse(out, "markdown", options);
+    assert.equal(fenceRanges(before).length, 1);
+    assert.deepEqual(fenceRanges(after), fenceRanges(before));
+    assert.equal(await lang.formatText(out, "markdown", 80, options), out);
+  });
+}
+
+// The same accounting outside fences: an indented code block owns the indent
+// of a quote marker that follows it, and the marker keeps it.
+test("indented code keeps the indent of a quote marker that follows it", async () => {
+  prepare();
+  const source = "    abc\n    xyz\n  >\nOutside prose.\n";
+  assert.equal(await lang.formatText(source, "markdown", 80), source);
+});
 
 test("an unfinished opener reported as a host syntax error still refuses", async () => {
   prepare();

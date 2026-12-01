@@ -8,7 +8,7 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 
-use crate::attach::{split, whitespace_node, Comment, Item};
+use crate::attach::{newlines, split, whitespace_node, Comment, Item};
 use crate::doc::Doc;
 use crate::pkg::{CommentCells, Expr, Package, Pred, PrefixMode, Sel};
 use crate::tree::{Node, TreeDoc};
@@ -435,6 +435,13 @@ impl<'a> Ctx<'a> {
     /// `indented_code_block` is the case: every reformat added another line
     /// and the file grew without bound. Declared, never inferred, because a
     /// rule that reconstructs rather than slices never emitted those newlines.
+    ///
+    /// A line holding only spaces or tabs is blank, so the count reads through
+    /// them. And when the range stops partway into a line of whitespace with
+    /// the next item on that same line, the node owns the next item's indent:
+    /// a markdown paragraph outdented by less than a list item's content,
+    /// after an unclosed fence. Any line break there would turn the indent
+    /// into a blank line of the node, so every blank counts as spent.
     fn blanks_already_spent(&self, f: &Fmt<'a>) -> usize {
         if self.cursor == 0 || f.pkg.blank_owner.is_empty() {
             return 0;
@@ -456,15 +463,27 @@ impl<'a> Ctx<'a> {
         if !found {
             return 0;
         }
-        let mut newlines: usize = 0;
-        for &byte in f.src[prev.start..prev.end].iter().rev() {
+        let range = &f.src[prev.start..prev.end];
+        let horiz = |b: u8| b == b' ' || b == b'\t';
+        let body = range.len() - range.iter().rev().take_while(|&&b| horiz(b)).count();
+        let next = self.items[self.cursor].node;
+        if body < range.len()
+            && body > 0
+            && range[body - 1] == b'\n'
+            && newlines(f.src, prev.end, next.start) == 0
+        {
+            return usize::MAX;
+        }
+        let mut breaks: usize = 0;
+        for &byte in range[..body].iter().rev() {
             match byte {
-                b'\n' => newlines += 1,
+                b'\n' => breaks += 1,
                 b'\r' => {}
+                b if horiz(b) => {}
                 _ => break,
             }
         }
-        newlines.saturating_sub(1)
+        breaks.saturating_sub(1)
     }
 
     fn keeps_gap(&self, spellings: &[String]) -> bool {
@@ -3842,6 +3861,50 @@ try {{
         let pkg = spent_pkg(Some(&["block"]));
         let out = run_on(&pkg, src, root, 80).expect("formats");
         assert_eq!(out, "- a\n\n      code\n\n- b\n");
+    }
+
+    /// `SPENT_SRC` with the block's range ending inside the next line, or
+    /// holding a blank line of spaces. Shared with `bundle.test.js`.
+    fn spent_case(case: &str) -> (&'static str, serde_json::Value) {
+        let (src, block_end, p_start, end) = match case {
+            // The block owns the paragraph's indent.
+            "indent" => ("one line\n\n    code\n  last line\n", 21, 21, 31),
+            // The blank line before the paragraph holds two spaces.
+            "spaces" => ("one line\n\n    code\n  \nlast line\n", 22, 22, 32),
+            // The range stops in a line of spaces that the gap then ends.
+            "gap" => ("one line\n\n    code\n  \nlast line\n", 21, 22, 32),
+            _ => unreachable!(),
+        };
+        let root = json!({
+            "type": "file", "start": 0, "end": end,
+            "children": [
+                {"type": "p", "start": 0, "end": 9, "children": []},
+                {"type": "block", "start": 10, "end": block_end, "text": &src[10..block_end]},
+                {"type": "p", "start": p_start, "end": end, "children": []},
+            ],
+        });
+        (src, root)
+    }
+
+    #[test]
+    fn a_listed_node_that_owns_the_next_items_indent_gets_no_line_break() {
+        let (src, root) = spent_case("indent");
+        let out = run_on(&spent_pkg(Some(&["block"])), src, root, 80).expect("formats");
+        assert_eq!(out, src);
+    }
+
+    #[test]
+    fn a_blank_line_of_spaces_counts_as_already_spent() {
+        let (src, root) = spent_case("spaces");
+        let out = run_on(&spent_pkg(Some(&["block"])), src, root, 80).expect("formats");
+        assert_eq!(out, src);
+    }
+
+    #[test]
+    fn trailing_spaces_the_gap_ends_are_not_the_next_items_indent() {
+        let (src, root) = spent_case("gap");
+        let out = run_on(&spent_pkg(Some(&["block"])), src, root, 80).expect("formats");
+        assert_eq!(out, src);
     }
 
     #[test]
