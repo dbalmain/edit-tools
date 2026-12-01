@@ -1321,7 +1321,7 @@ test("both runtimes refuse the same corrupt verbatim tree", () => {
   fs.mkdirSync(pkgDir);
   fs.writeFileSync(treePath, JSON.stringify({ language: "toy", source, root }));
   fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
-  const rust = path.join(__dirname, "..", "rust", "target", "release", "docfmt");
+  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "rust", "target"), "release", "docfmt");
   const result = spawnSync(rust, [treePath, "80"], {
     env: { ...process.env, FMT_PACKAGES: pkgDir },
     encoding: "utf8",
@@ -2275,6 +2275,66 @@ test("blank_owner reaches a listed node through the spine that ends where it doe
   );
 });
 
+// `spentSrc` with the block's range ending inside the next line, or holding a
+// blank line of spaces. Mirrors `spent_case` in rust/src/eval.rs.
+const spentCases = {
+  // The block owns the paragraph's indent.
+  indent: ["one line\n\n    code\n  last line\n", 21, 21, 31],
+  // The blank line before the paragraph holds two spaces.
+  spaces: ["one line\n\n    code\n  \nlast line\n", 22, 22, 32],
+  // The range stops in a line of spaces that the gap then ends.
+  gap: ["one line\n\n    code\n  \nlast line\n", 21, 22, 32],
+};
+const spentCase = (name) => {
+  const [source, blockEnd, pStart, end] = spentCases[name];
+  const root = {
+    type: "file",
+    start: 0,
+    end,
+    children: [
+      { type: "p", start: 0, end: 9, children: [] },
+      { type: "block", start: 10, end: blockEnd, text: source.slice(10, blockEnd) },
+      { type: "p", start: pStart, end, children: [] },
+    ],
+  };
+  return { source, root };
+};
+
+for (const [name, label] of [
+  ["indent", "a listed node that owns the next item's indent gets no line break"],
+  ["spaces", "a blank line of spaces counts as already spent"],
+  ["gap", "trailing spaces the gap ends are not the next item's indent"],
+]) {
+  test(label, () => {
+    const { source, root } = spentCase(name);
+    assert.strictEqual(runOn(spentPkg(["block"]), source, root, 80), source);
+  });
+}
+
+test("both runtimes agree on blank_owner's partial-line and whitespace-only blank cases", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const { spawnSync } = require("node:child_process");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blank-owner-"));
+  const pkgDir = path.join(dir, "packages");
+  fs.mkdirSync(pkgDir);
+  fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(spentPkg(["block"])));
+  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "rust", "target"), "release", "docfmt");
+  for (const name of Object.keys(spentCases)) {
+    const { source, root } = spentCase(name);
+    const treePath = path.join(dir, `${name}.json`);
+    fs.writeFileSync(treePath, JSON.stringify({ language: "toy", source, root }));
+    const result = spawnSync(rust, [treePath, "80"], {
+      env: { ...process.env, FMT_PACKAGES: pkgDir },
+      encoding: "utf8",
+    });
+    assert.strictEqual(result.status, 0, `${name}: ${result.stderr}`);
+    assert.strictEqual(result.stdout, runOn(spentPkg(["block"]), source, root, 80), name);
+  }
+  fs.rmSync(dir, { recursive: true });
+});
+
 test("blank_owner refuses anything but an array of node types", () => {
   assert.throws(
     () => runOn(spentPkg("block"), spentSrc, spentTree(), 80),
@@ -2495,7 +2555,7 @@ test("both runtimes refuse the same corrupt source partition", () => {
   fs.mkdirSync(pkgDir);
   fs.writeFileSync(treePath, JSON.stringify({ language: "toy", source, root }));
   fs.writeFileSync(path.join(pkgDir, "toy.json"), JSON.stringify(pkg));
-  const rust = path.join(__dirname, "..", "rust", "target", "release", "docfmt");
+  const rust = path.join(process.env.CARGO_TARGET_DIR || path.join(__dirname, "..", "rust", "target"), "release", "docfmt");
   const result = spawnSync(rust, [treePath, "80"], {
     env: { ...process.env, FMT_PACKAGES: pkgDir },
     encoding: "utf8",

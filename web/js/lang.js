@@ -178,8 +178,11 @@ export async function parse(text, name, options = {}) {
  * delimiters and line endings of Markdown fences. Guest formatter refusals
  * cannot stop the prose and tables around the fences from being laid out.
  * A fence the host parser recognizes can run to EOF without a closing
- * delimiter. Host syntax errors, such as a bare opening line before its first
- * newline, can still cause a refusal.
+ * delimiter. An unclosed fence inside a list keeps the blank lines that end
+ * it, including lines of only spaces or tabs, and no separator is added after
+ * them. When it ends inside the indent of a paragraph outdented by less than
+ * the item's content, that line is not broken. Host syntax errors, such as a bare
+ * opening line before its first newline, can still cause a refusal.
  */
 export async function formatText(text, name, width, options = {}) {
   const rootPackage = await packageFor(name);
@@ -191,7 +194,15 @@ export async function formatText(text, name, width, options = {}) {
   const tree = projects ? project(parsed) : parsed;
   const keepFences = name === "markdown" && options.injections === false;
   const pkg = keepFences
-    ? { ...rootPackage, rules: { ...rootPackage.rules, fenced_code_block: ["verbatim"] } }
+    ? {
+      ...rootPackage,
+      // A verbatim fence emits its own trailing line breaks. An unclosed fence
+      // inside a list keeps the blank lines before outdented text, and can end
+      // inside that text's indent, so the separator after the list must count
+      // them as already spent.
+      blank_owner: [...(rootPackage.blank_owner ?? []), "fenced_code_block"],
+      rules: { ...rootPackage.rules, fenced_code_block: ["verbatim"] },
+    }
     : rootPackage;
   const pkgs = new Map([[name, pkg]]);
   for (const lang of treeLanguages(tree)) {

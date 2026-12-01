@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -45,9 +45,10 @@ async function waitFor(expression) {
   assert.fail(`Browser condition timed out: ${expression}`);
 }
 
-async function key(key, code, windowsVirtualKeyCode, text) {
-  await command("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode, text });
-  await command("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode });
+async function key(key, code, windowsVirtualKeyCode, text, modifiers = 0) {
+  const event = { key, code, windowsVirtualKeyCode, modifiers };
+  await command("Input.dispatchKeyEvent", { ...event, type: "keyDown", text });
+  await command("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
 }
 
 async function click(selector) {
@@ -147,6 +148,77 @@ test("the editable view keeps focus and drives the vi buffer through real keys",
   await assertState("editor", "normal", "z" + initial);
 });
 
+test("Shift+Comma types a literal less-than key in insert mode", async () => {
+  await page("editor.focus()");
+  await key("i", "KeyI", 73, "i");
+  await key("x", "KeyX", 88, "x");
+  await key("<", "Comma", 188, "<", 8);
+  await assertState("editor", "insert", "x<" + initial);
+
+  await key("Escape", "Escape", 27);
+  await key(":", "Semicolon", 186, ":", 8);
+  await key("<", "Comma", 188, "<", 8);
+  assert.equal(await page("editor.exEl.textContent"), ":<");
+});
+
+test("Shift+Comma arms a custom less-than leader", async () => {
+  await page(`mount({ leader: "<" }); editor.focus()`);
+  await key("<", "Comma", 188, "<", 8);
+  assert.equal(await page("editor.leaderPending"), true);
+  await assertState("editor", "normal", initial);
+});
+
+for (const [label, modifiers] of [["Alt", 1 | 8], ["Meta", 4 | 8]]) {
+  test(`${label}+Shift+Comma is left to the browser as a shortcut`, async () => {
+    await page(`editor.focus();
+      window.prevented = [];
+      window.addEventListener("keydown", (event) => prevented.push([event.key, event.defaultPrevented]))`);
+    await key("<", "Comma", 188, "<", modifiers);
+    assert.deepEqual(await page("prevented"), [["<", false]]);
+    await assertState("editor", "normal", initial);
+  });
+}
+
+test("Backspace on the command line deletes a whole character outside the BMP", async () => {
+  await page("editor.focus()");
+  await key(":", "Semicolon", 186, ":", 8);
+  await key("a", "KeyA", 65, "a");
+  await key("😀", "", 0, "😀");
+  assert.equal(await page("editor.ex"), "a😀");
+  await key("Backspace", "Backspace", 8);
+  assert.equal(await page("editor.ex"), "a");
+  assert.equal(await page("editor.exEl.textContent"), ":a");
+});
+
+for (const [surface, markdown, text] of [
+  ["plain editor", false, "A\nB"],
+  ["Markdown editor", true, "A\n    B"],
+]) {
+  test(`a multiline native text commit preserves text and undo in the ${surface}`, async () => {
+    const source = "  abc";
+    await page(`mount({ markdown: ${markdown}, text: ${JSON.stringify(source)} }); editor.focus()`);
+    await key("A", "KeyA", 65, "A");
+    await key("x", "KeyX", 88, "x");
+    await command("Input.insertText", { text });
+    await assertState("editor", "insert", source + "x" + text);
+    await key("Escape", "Escape", 27);
+    await key("u", "KeyU", 85, "u");
+    await assertState("editor", "normal", source);
+    await key("r", "KeyR", 82, undefined, 2);
+    await assertState("editor", "normal", source + "x" + text);
+  });
+
+  // The control for the test above: skipping autoindent for committed text
+  // must not skip it for a keyboard Enter.
+  test(`a keyboard Enter still autoindents in the ${surface}`, async () => {
+    const source = "  abc";
+    await page(`mount({ markdown: ${markdown}, text: ${JSON.stringify(source)} }); editor.focus()`);
+    await key("A", "KeyA", 65, "A");
+    await key("Enter", "Enter", 13, "\r");
+    await assertState("editor", "insert", source + "\n  ");
+  });
+}
+
 async function preedit(text) {
   await command("Input.imeSetComposition", {
     text, selectionStart: text.length, selectionEnd: text.length,
@@ -220,6 +292,47 @@ test("the opted-in extension blur is restored as Escape", async () => {
   await waitFor('state().mode === "normal"');
   await assertState("editor", "normal", initial);
 });
+
+for (const name of ["language", "markdown"]) {
+  test(`the shipped ${name} page restores extension blur as Escape`, async () => {
+    const url = new URL(`../${name}.html`, import.meta.url);
+    if (name === "language") {
+      const index = new URL("../data/languages.json", import.meta.url);
+      const languages = JSON.parse(await readFile(index, "utf8"));
+      const entry = languages.find(({ divergences }) => divergences > 0);
+      assert.ok(entry, "the generated data contains a discrepancy to open");
+      url.searchParams.set("lang", entry.name);
+    }
+    await command("Page.navigate", { url: url.href });
+    await waitFor(`location.pathname === ${JSON.stringify(url.pathname)} &&
+      document.activeElement.matches("#editor .vici-view[contenteditable=true]")`);
+    const mode = 'document.querySelector("#editor .vici-mode").textContent';
+    await key("i", "KeyI", 73, "i");
+    assert.equal(await page(mode), "-- INSERT --");
+
+    await page("document.activeElement.blur()");
+    await waitFor(`${mode} === ""`);
+    assert.equal(await page('document.activeElement.matches("#editor .vici-view")'), true);
+  });
+}
+
+for (const type of ["paste", "cut", "drop"]) {
+  test(`the mounted editable view cancels ${type}`, async () => {
+    await page("editor.focus()");
+    await key("i", "KeyI", 73, "i");
+    assert.equal(await page(`(() => {
+      const type = ${JSON.stringify(type)};
+      const data = new DataTransfer();
+      data.setData("text/plain", "browser edit");
+      const event = type === "drop"
+        ? new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })
+        : new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData: data });
+      editor.view.dispatchEvent(event);
+      return event.defaultPrevented;
+    })()`), true);
+    await assertState("editor", "insert", initial);
+  });
+}
 
 test("an opted-in host can deliberately blur the editor", async () => {
   await page('mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i"); editor.blur()');

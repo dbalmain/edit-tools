@@ -54,6 +54,7 @@ test("keyOf spells browser keys the way vici does", () => {
   assert.equal(keyOf({ key: "R", ctrlKey: true }), "<C-r>");
   assert.equal(keyOf({ key: "ArrowLeft", ctrlKey: false }), "<Left>");
   assert.equal(keyOf({ key: "é", ctrlKey: false }), "é");
+  assert.equal(keyOf({ key: "<", shiftKey: true }), "<lt>");
 });
 
 test("keyOf declines keys vici has no name for", () => {
