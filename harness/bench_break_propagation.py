@@ -12,6 +12,7 @@ Run from the repository root after `./build.sh`:
     ./harness/bench_break_propagation.py
 """
 
+import os
 import argparse
 import json
 import platform
@@ -22,9 +23,10 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
+RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
 RUNTIMES = (("rust", ROOT / "fmt-rust"), ("js", ROOT / "fmt-js"))
 BENCH_DRIVERS = (
-    ("rust", ROOT / "rust" / "target" / "release" / "bench_format"),
+    ("rust", RUST_TARGET / "release" / "bench_format"),
     ("js", ROOT / "harness" / "bench_format_js.js"),
 )
 WIDTH = 1_000_000

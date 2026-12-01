@@ -60,8 +60,9 @@ import gen_trees  # noqa: E402
 import manifest as mf  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-RUST_BIN = ROOT / "rust" / "target" / "release" / "docfmt"
-ALIGN_BIN = ROOT / "rust" / "target" / "release" / "align_pass"
+RUST_TARGET = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else ROOT / "rust" / "target"
+RUST_BIN = RUST_TARGET / "release" / "docfmt"
+ALIGN_BIN = RUST_TARGET / "release" / "align_pass"
 # gofmt ignores width; 80 is the corpus measurement width and does not
 # change what the alignment pass sees.
 WIDTH = 80
