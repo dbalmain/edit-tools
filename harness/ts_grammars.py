@@ -365,6 +365,17 @@ class ScannerPlanError(Exception):
     """A grammar's scanner and its port disagree with what its manifest says."""
 
 
+_EXTERNAL_TOKEN_COUNT = re.compile(r"^#define EXTERNAL_TOKEN_COUNT (\d+)$", re.M)
+
+
+def external_token_count(parser: Path) -> int:
+    """`EXTERNAL_TOKEN_COUNT` from a generated `parser.c`; 0 if it has none."""
+    if not parser.is_file():
+        return 0
+    match = _EXTERNAL_TOKEN_COUNT.search(parser.read_text(encoding="utf-8", errors="replace"))
+    return int(match.group(1)) if match else 0
+
+
 def scanner_plan(target: str, m, src: Path) -> tuple[str, Path | str | None]:
     """How to transcode grammar target `target`, whose sources are in `src`.
 
@@ -378,6 +389,14 @@ def scanner_plan(target: str, m, src: Path) -> tuple[str, Path | str | None]:
     svm = SCANNERS / f"{target}.svm"
     declared = m.scanner_unported_reason
     if scanner is None:
+        # The parser, not the presence of a file, says whether a scanner is
+        # needed: without one, a table with external tokens transcodes with
+        # only a warning and puts an ERROR wherever they occur.
+        externals = external_token_count(src / "parser.c")
+        if externals:
+            raise ScannerPlanError(
+                f"{target}: parser.c declares {externals} external tokens but "
+                f"{src} has no scanner source")
         if declared:
             raise ScannerPlanError(
                 f"{target}: declares `scanner_unported_reason` but has no external scanner")

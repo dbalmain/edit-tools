@@ -194,6 +194,18 @@ class ScannerPlanTest(unittest.TestCase):
         with self.assertRaisesRegex(tg.ScannerPlanError, "x.svm exists"):
             self.plan("not yet")
 
+    def test_external_tokens_without_a_scanner_source_fail(self):
+        # Round 2: a cache missing scanner.c planned "none" and shipped a
+        # scannerless table, even with the port present.
+        (self.src / "parser.c").write_text("#define EXTERNAL_TOKEN_COUNT 5\n")
+        (self.scanners / "x.svm").write_bytes(b"")
+        with self.assertRaisesRegex(tg.ScannerPlanError, "declares 5 external tokens"):
+            self.plan()
+
+    def test_no_external_tokens_and_no_scanner_is_none(self):
+        (self.src / "parser.c").write_text("#define EXTERNAL_TOKEN_COUNT 0\n")
+        self.assertEqual(self.plan(), ("none", None))
+
     def test_declaration_without_a_scanner_fails(self):
         with self.assertRaisesRegex(tg.ScannerPlanError, "no external scanner"):
             self.plan("not yet")
