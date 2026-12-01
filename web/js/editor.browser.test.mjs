@@ -161,6 +161,24 @@ test("Shift+Comma types a literal less-than key in insert mode", async () => {
   assert.equal(await page("editor.exEl.textContent"), ":<");
 });
 
+test("Shift+Comma arms a custom less-than leader", async () => {
+  await page(`mount({ leader: "<" }); editor.focus()`);
+  await key("<", "Comma", 188, "<", 8);
+  assert.equal(await page("editor.leaderPending"), true);
+  await assertState("editor", "normal", initial);
+});
+
+for (const [label, modifiers] of [["Alt", 1 | 8], ["Meta", 4 | 8]]) {
+  test(`${label}+Shift+Comma is left to the browser as a shortcut`, async () => {
+    await page(`editor.focus();
+      window.prevented = [];
+      window.addEventListener("keydown", (event) => prevented.push([event.key, event.defaultPrevented]))`);
+    await key("<", "Comma", 188, "<", modifiers);
+    assert.deepEqual(await page("prevented"), [["<", false]]);
+    await assertState("editor", "normal", initial);
+  });
+}
+
 test("Backspace on the command line deletes a whole character outside the BMP", async () => {
   await page("editor.focus()");
   await key(":", "Semicolon", 186, ":", 8);
