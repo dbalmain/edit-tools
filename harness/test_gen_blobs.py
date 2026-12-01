@@ -146,6 +146,19 @@ class ReuseTest(unittest.TestCase):
         self.assertFalse((self.data / "injections.json").exists())
         self.assertFalse((self.data / "languages.json").exists())
 
+    def test_a_targeted_build_does_not_route_to_a_stale_unported_guest(self):
+        # Round 4: --language julia validated only Julia, while the routing
+        # table, built for every language, listed a stale perl.blob.json.
+        # json.blob.json, a built guest, is the control.
+        targets = gen.mf.grammar_targets(gen.mf.load_all())
+        for name in ("julia", "perl", "json"):
+            (self.data / "blobs" / f"{name}.blob.json").write_text("{}")
+        self.assertEqual([n for n, t in targets.items() if t.source_language == "julia"],
+                         ["julia"])
+        config = gen.tj.config(gen.mf.load_all(), self.data / "blobs")
+        self.assertIn("json", config["blobs"])
+        self.assertNotIn("perl", config["blobs"])
+
     def test_main_refuses_to_publish_without_the_selected_table(self):
         out = io.StringIO()
         with mock.patch.object(gen, "vendor", lambda: None), \

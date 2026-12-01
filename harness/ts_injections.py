@@ -44,8 +44,15 @@ def config(manifests: dict[str, mf.Manifest], blob_dir: Path) -> dict:
         for name, m in sorted(manifests.items())
         if m.injections
     }
-    # Only languages something can actually route to need a blob listed.
-    wanted = set(aliases.values())
+    # Only languages something can actually route to need a blob listed, and
+    # never one whose scanner is declared unported: no build writes its table,
+    # so a blob on disk under that name is stale whichever language a targeted
+    # build selected.
+    unported = {
+        guest.name for guest in mf.injection_map(manifests).values()
+        if guest.scanner_unported_reason
+    }
+    wanted = set(aliases.values()) - unported
     blobs = {
         name: (blob_dir / f"{name}.blob.json").name
         for name in sorted(wanted)
