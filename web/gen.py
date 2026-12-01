@@ -197,18 +197,26 @@ def blobs(manifests: dict[str, mf.Manifest]) -> tuple[set[str], list[str]]:
 
 
 def reusable(manifests: dict[str, mf.Manifest]) -> tuple[set[str], list[str]]:
-    """`--skip-blobs`: the blobs already on disk, and the required ones missing.
+    """`--skip-blobs`: the blobs already on disk, and what is wrong with the rest.
 
     Every grammar target is required unless its manifest declares the scanner
-    unported, the same rule `blobs` builds by. This reads no sources, so a
+    unported, the same rule `blobs` builds by, and such a target's blob must be
+    absent. This reads no sources, so a
     reuse run stays offline.
     """
     out = DATA / "blobs"
     have, missing = set(), []
     for name, target in sorted(mf.grammar_targets(manifests).items()):
-        if (out / f"{name}.blob.json").is_file():
+        on_disk = (out / f"{name}.blob.json").is_file()
+        if manifests[target.source_language].scanner_unported_reason:
+            # A build deletes this table, so one on disk is stale, and
+            # publishing it would route fences to a grammar the build skips.
+            if on_disk:
+                missing.append(f"{name}: {name}.blob.json is stale; its scanner is "
+                               "declared unported, so no build writes it")
+        elif on_disk:
             have.add(name)
-        elif not manifests[target.source_language].scanner_unported_reason:
+        else:
             missing.append(f"{name}: no {name}.blob.json to reuse")
     return have, missing
 
@@ -275,7 +283,7 @@ def main() -> int:
         have, failures = reusable(selected)
         print(f"blobs        reusing {len(have)}")
         if failures:
-            print(f"\n{len(failures)} required blob(s) missing; run without --skip-blobs:",
+            print(f"\n{len(failures)} problem(s) with the blobs on disk; run without --skip-blobs:",
                   file=sys.stderr)
             for failure in failures:
                 print(f"  {failure}", file=sys.stderr)

@@ -124,6 +124,28 @@ class ReuseTest(unittest.TestCase):
     def test_a_declared_unported_grammar_is_not_required(self):
         self.assertEqual(self.reusable(reason="not yet"), (set(), []))
 
+    def test_a_stale_blob_of_a_declared_unported_grammar_is_refused(self):
+        # Round 3: it was accepted as present before the exemption was read,
+        # then indexed and routed to.
+        (self.data / "blobs" / "x.blob.json").write_text("{}")
+        have, missing = self.reusable(reason="not yet")
+        self.assertEqual(have, set())
+        self.assertEqual(len(missing), 1)
+        self.assertIn("x.blob.json is stale", missing[0])
+
+    def test_main_refuses_a_stale_perl_blob(self):
+        (self.data / "blobs" / "perl.blob.json").write_text("{}")
+        out = io.StringIO()
+        with mock.patch.object(gen, "vendor", lambda: None), \
+                mock.patch.object(gen.mf, "bootstrap", gen.mf.load_all), \
+                mock.patch.object(sys, "argv", ["gen.py", "--skip-blobs", "--language", "perl"]), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = gen.main()
+        self.assertEqual(code, 1, out.getvalue())
+        self.assertIn("perl.blob.json is stale", out.getvalue())
+        self.assertFalse((self.data / "injections.json").exists())
+        self.assertFalse((self.data / "languages.json").exists())
+
     def test_main_refuses_to_publish_without_the_selected_table(self):
         out = io.StringIO()
         with mock.patch.object(gen, "vendor", lambda: None), \
