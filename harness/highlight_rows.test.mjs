@@ -73,3 +73,30 @@ test("csharp: a local in a field initializer's lambda is a variable at its decla
   const source = "class C { System.Func<int> f = () => { int local = 1; return local; }; }";
   assert.deepEqual(scopesOf("csharp", source, "local"), ["variable", "variable"]);
 });
+
+// Round 2: a local need not sit in a local declaration statement. Each case
+// checks the declaration and its uses, inside a field initializer's lambda.
+test("csharp: a for-initializer local in a field initializer's lambda is a variable", () => {
+  const source = "class C { System.Func<int> f = () => { for (int index = 0; index < 3; index++) {} return 0; }; }";
+  assert.deepEqual(scopesOf("csharp", source, "index"), ["variable", "variable", "variable"]);
+});
+
+test("csharp: a using-resource local in a field initializer's lambda is a variable", () => {
+  const source = "class C { System.Action f = () => { using (var stream = Open()) { stream.Close(); } }; }";
+  assert.deepEqual(scopesOf("csharp", source, "stream"), ["variable", "variable"]);
+});
+
+test("csharp: a fixed-statement local in a field initializer's lambda is a variable", () => {
+  const source = "class C { System.Action f = () => { unsafe { fixed (int* ptr = arr) { ptr[0] = 1; } } }; }";
+  assert.deepEqual(scopesOf("csharp", source, "ptr"), ["variable", "variable"]);
+});
+
+test("java: a for-initializer local in a field initializer's lambda is a variable", () => {
+  const source = "class T { Runnable r = () -> { for (int index = 0; index < 3; index++) {} }; }";
+  assert.deepEqual(scopesOf("java", source, "index"), ["variable", "variable", "variable"]);
+});
+
+test("java: a try-with-resources local in a field initializer's lambda is a variable", () => {
+  const source = "class T { Runnable r = () -> { try (var stream = open()) { stream.close(); } catch (Exception e) {} }; }";
+  assert.deepEqual(scopesOf("java", source, "stream"), ["variable", "variable"]);
+});

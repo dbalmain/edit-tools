@@ -530,6 +530,27 @@
       "scope": "variable"
     },
     {
+      "ancestor": "for_statement",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "using_statement",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
+      "ancestor": "fixed_statement",
+      "parent": "variable_declarator",
+      "field": "name",
+      "type": "identifier",
+      "scope": "variable"
+    },
+    {
       "ancestor": "field_declaration",
       "parent": "variable_declarator",
       "field": "name",

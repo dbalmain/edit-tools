@@ -12,7 +12,7 @@ import node_suite
 
 class HighlightRowsTest(unittest.TestCase):
     def test_highlight_rows(self):
-        node_suite.assert_passed(self, "highlight_rows.test.mjs", 7)
+        node_suite.assert_passed(self, "highlight_rows.test.mjs", 12)
 
 
 if __name__ == "__main__":
