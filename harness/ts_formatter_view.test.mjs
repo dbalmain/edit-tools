@@ -106,6 +106,37 @@ test("a formatted language without source_partitions uses the parse", (t) => {
   assert.equal(view(doc), doc);
 });
 
+test("a formatted language with source_partitions is projected", (t) => {
+  // One eligible paragraph, so the projection has something to rewrite: a
+  // view that skipped it would hand back the inline node unchanged.
+  const paragraph = {
+    source: "ab cd\n",
+    root: {
+      type: "document", start: 0, end: 6,
+      children: [{
+        type: "paragraph", start: 0, end: 6,
+        children: [{ type: "inline", start: 0, end: 5, children: [] }],
+      }],
+    },
+    secondary: [{
+      within: "inline", start: 0, end: 5, outcome: "clean",
+      root: { type: "inline", start: 0, end: 5, children: [] },
+    }],
+  };
+  const view = formatterViewFor(
+    "toy",
+    scratch(t, FORMATTED, { source_partitions: ["prose_run", "prose_atom"] }),
+  );
+  const atom = (start, text) => ({
+    type: "prose_atom", start, end: start + 2,
+    children: [{ type: "prose_segment", start, end: start + 2, text }],
+  });
+  assert.deepEqual(view(paragraph).root.children[0].children, [{
+    type: "prose_run", start: 0, end: 5,
+    children: [atom(0, "ab"), { type: "prose_gap", start: 2, end: 3, text: " " }, atom(3, "cd")],
+  }]);
+});
+
 test("a formatted language without a package is refused", (t) => {
   assert.throws(
     () => formatterViewFor("toy", scratch(t, FORMATTED, null)),

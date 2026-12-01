@@ -19,7 +19,7 @@ HARNESS = Path(__file__).resolve().parent
 
 class FormatterViewTest(unittest.TestCase):
     def test_formatter_view_suite_passes(self):
-        node_suite.assert_passed(self, "ts_formatter_view.test.mjs", 12)
+        node_suite.assert_passed(self, "ts_formatter_view.test.mjs", 13)
 
     def test_highlight_only_agrees_with_manifest_py(self):
         manifests = mf.load_all()
