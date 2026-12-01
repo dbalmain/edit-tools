@@ -30,6 +30,12 @@ BENCH_DRIVERS = (
     ("js", ROOT / "harness" / "bench_format_js.js"),
 )
 WIDTH = 1_000_000
+# Every command reads the repository's packages. bench_format_js.js always
+# does; bench_format and docfmt would otherwise find theirs by walking up from
+# the binary, which under CARGO_TARGET_DIR is not inside the checkout. Forcing
+# this also keeps an inherited FMT_PACKAGES from timing Rust and JavaScript
+# against different packages.
+ENV = {**os.environ, "FMT_PACKAGES": str(ROOT / "packages")}
 
 
 @dataclass(frozen=True)
@@ -107,6 +113,7 @@ def invoke(executable: Path, tree: Path, capture: bool) -> subprocess.CompletedP
         stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         check=False,
+        env=ENV,
     )
 
 
@@ -123,6 +130,7 @@ def elapsed(driver: Path, tree: Path, iterations: int) -> float:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
+        env=ENV,
     )
     if run.returncode:
         raise SystemExit(f"{driver.name} refused {tree.name}: {run.stderr.decode().strip()}")
