@@ -461,7 +461,7 @@ def experiment_gaps_are_fine() -> None:
 
 def main() -> int:
     if not RUST_BIN.is_file():
-        raise Failed("rust/target/release/docfmt is missing; run ./build.sh first")
+        raise Failed(f"{RUST_BIN} is missing; run ./build.sh first")
 
     print("JSON corpus (hand-rolled parser vs committed tree-sitter trees)")
     pairs = probe_json_trees()
