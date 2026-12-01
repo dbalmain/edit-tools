@@ -20,7 +20,7 @@ import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { parseDoc as buildDoc, parseRoot } from "./ts_doc.mjs";
 import { inject } from "./ts_inject.mjs";
 import { attachSecondaries } from "./ts_secondary.mjs";
-import { project } from "./prose.mjs";
+import { formatterViewFor } from "./ts_formatter_view.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -28,22 +28,11 @@ const ROOT = resolve(import.meta.dirname, "..");
 // passes every parse through `formatter_view()`, which applies the prose
 // projection when the language's package declares `source_partitions`. The
 // clean comparison has to build the same view, or every projected file differs
-// at its first `prose_run`. A language with no package (highlight-only) has no
-// formatter view, so its frozen tree is the parse as-is -- same rule as
-// `gen_trees.py`. `--emit` and `--edited` stay on the syntax view: they are
-// compared against real tree-sitter and against unprojected fixtures.
-function packageFor(language) {
-  try {
-    return JSON.parse(readFileSync(join(ROOT, "packages", `${language}.json`), "utf8"));
-  } catch (err) {
-    if (err.code === "ENOENT") return {};
-    throw err;
-  }
-}
-
-function formatterView(doc, pkg) {
-  return (pkg.source_partitions?.length ?? 0) > 0 ? project(doc) : doc;
-}
+// at its first `prose_run`. Whether there is a package to ask is the
+// manifest's call (`highlight_only`), as in `gen_trees.py`, and a formatted
+// language with no package fails: see `ts_formatter_view.mjs`. `--emit` and
+// `--edited` stay on the syntax view: they are compared against real
+// tree-sitter and against unprojected fixtures.
 
 // --inject <injections.json>: run the second pass, so a fenced region is
 // reparsed with its guest grammar and spliced in. `corpus/trees/` is frozen
@@ -189,7 +178,16 @@ async function main(argv) {
   if (writeDir) mkdirSync(writeDir, { recursive: true });
 
   const blob = JSON.parse(readFileSync(blobPath, "utf8"));
-  const pkg = packageFor(language);
+  let formatterView;
+  try {
+    formatterView = formatterViewFor(language, {
+      languages: join(ROOT, "harness", "languages"),
+      packages: join(ROOT, "packages"),
+    });
+  } catch (err) {
+    console.error(err.message);
+    return 2;
+  }
   const srcDir = join(ROOT, "corpus", "src", language);
   const files = readdirSync(srcDir).filter((f) => extname(f) !== "").sort();
 
@@ -210,7 +208,6 @@ async function main(argv) {
     try {
       const doc = formatterView(
         await parseDoc(blob, language, join(srcDir, file), injection, secondaries),
-        pkg,
       );
       actual = JSON.stringify(doc, null, 1) + "\n";
     } catch (err) {
