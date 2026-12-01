@@ -161,6 +161,17 @@ test("Shift+Comma types a literal less-than key in insert mode", async () => {
   assert.equal(await page("editor.exEl.textContent"), ":<");
 });
 
+test("Backspace on the command line deletes a whole character outside the BMP", async () => {
+  await page("editor.focus()");
+  await key(":", "Semicolon", 186, ":", 8);
+  await key("a", "KeyA", 65, "a");
+  await key("😀", "", 0, "😀");
+  assert.equal(await page("editor.ex"), "a😀");
+  await key("Backspace", "Backspace", 8);
+  assert.equal(await page("editor.ex"), "a");
+  assert.equal(await page("editor.exEl.textContent"), ":a");
+});
+
 for (const [surface, markdown, text] of [
   ["plain editor", false, "A\nB"],
   ["Markdown editor", true, "A\n    B"],

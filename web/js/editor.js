@@ -371,8 +371,10 @@ export class VimEditor {
       this.ex = null;
       this.runEx(line.trim());
     } else if (key === "<BS>") {
+      // By code point: a printable key outside the BMP appends two UTF-16
+      // units, and removing one would leave a lone surrogate behind.
       if (this.ex === "") this.ex = null;
-      else this.ex = this.ex.slice(0, -1);
+      else this.ex = Array.from(this.ex).slice(0, -1).join("");
     } else {
       this.ex += keyText(key) ?? "";
     }
