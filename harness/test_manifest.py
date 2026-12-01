@@ -499,6 +499,23 @@ class HighlightOnlyManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(manifest.ManifestError, "no reference"):
             parsed.reference_command(80)
 
+    def test_scanner_unported_reason_is_read_and_must_not_be_empty(self):
+        base = (
+            'name = "sql"\n'
+            'extensions = [".sql"]\n'
+            'grammar = "tree-sitter-sql==0.3.11"\n'
+            'grammar_module = "tree_sitter_sql"\n'
+            'injection_aliases = ["sql"]\n'
+            "highlight_only = true\n"
+            'highlight_only_reason = "formatting is deferred"\n'
+        )
+        self.assertEqual(
+            self.parse(base + 'scanner_unported_reason = "not yet"\n').scanner_unported_reason,
+            "not yet")
+        self.assertEqual(self.parse(base).scanner_unported_reason, "")
+        with self.assertRaisesRegex(manifest.ManifestError, "scanner_unported_reason"):
+            self.parse(base + 'scanner_unported_reason = " "\n')
+
     def test_reason_is_required(self):
         with self.assertRaisesRegex(manifest.ManifestError, "highlight_only_reason"):
             self.parse(

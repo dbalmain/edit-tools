@@ -143,30 +143,49 @@ def vendor() -> None:
     )
 
 
-def blobs(manifests: dict[str, mf.Manifest]) -> set[str]:
-    """Transcode each grammar to `web/data/blobs/<lang>.blob.json`. Returns the names done."""
+def blobs(manifests: dict[str, mf.Manifest]) -> tuple[set[str], list[str]]:
+    """Transcode each grammar to `web/data/blobs/<lang>.blob.json`.
+
+    Returns the names written and the failures. A grammar whose manifest
+    declares its scanner unported is skipped and is not a failure; any other
+    grammar that cannot be built is one. A grammar not built this run has its
+    blob deleted, because `ts_injections.config` routes fences to whatever
+    blobs are on disk, and a table left from an earlier run would be served
+    against packages and a scanner it no longer matches.
+    """
     out = DATA / "blobs"
     out.mkdir(parents=True, exist_ok=True)
-    done = set()
+    done, failures = set(), []
     for name, target in sorted(mf.grammar_targets(manifests).items()):
         m = manifests[target.source_language]
         src = tg.src_of(target.source_language, m, target.grammar_symbol)
+        blob = out / f"{name}.blob.json"
         cmd = [str(ROOT / "harness" / "ts_transcode.py"), str(src / "parser.c"),
-               "-o", str(out / f"{name}.blob.json")]
-        scanner = ROOT / "harness" / "scanners" / f"{name}.svm"
-        if tg.scanner_of(src) is not None:
-            if not scanner.is_file():
-                print(f"  {name:<12} SKIP -- external scanner with no {scanner.name}", file=sys.stderr)
-                continue
-            cmd += ["--scanner", str(scanner)]
+               "-o", str(blob)]
+        try:
+            kind, detail = tg.scanner_plan(name, m, src)
+        except tg.ScannerPlanError as e:
+            blob.unlink(missing_ok=True)
+            print(f"  {name:<12} FAIL {e}", file=sys.stderr)
+            failures.append(str(e))
+            continue
+        if kind == "unported":
+            blob.unlink(missing_ok=True)
+            print(f"  {name:<12} SKIP -- {detail}", file=sys.stderr)
+            continue
+        if kind == "ported":
+            cmd += ["--scanner", str(detail)]
         p = subprocess.run(cmd, capture_output=True, text=True)
         if p.returncode != 0:
-            print(f"  {name:<12} FAIL {(p.stdout + p.stderr).strip()[:200]}", file=sys.stderr)
+            blob.unlink(missing_ok=True)
+            why = (p.stdout + p.stderr).strip()[:200]
+            print(f"  {name:<12} FAIL {why}", file=sys.stderr)
+            failures.append(f"{name}: transcode failed: {why}")
             continue
-        size = (out / f"{name}.blob.json").stat().st_size
+        size = blob.stat().st_size
         print(f"  {name:<12} {size / 1024:8.0f} KiB")
         done.add(name)
-    return done
+    return done, failures
 
 
 def cases(submission: Path, manifests: dict[str, mf.Manifest]) -> dict[str, list[dict]]:
@@ -232,7 +251,12 @@ def main() -> int:
         print(f"blobs        reusing {len(have)}")
     else:
         print("blobs")
-        have = blobs(selected)
+        have, failures = blobs(selected)
+        if failures:
+            print(f"\n{len(failures)} grammar(s) failed to build:", file=sys.stderr)
+            for failure in failures:
+                print(f"  {failure}", file=sys.stderr)
+            return 1
 
     print("packages")
     packages = DATA / "packages"

@@ -35,7 +35,14 @@ transcodes only itself.
 
 The scanner is passed when the language has a ported one. A language with an
 external scanner and no `.svm` is a failure, not a skip -- transcoding with no
-scanner puts an ERROR in the first corpus file of every such grammar.
+scanner puts an ERROR in the first corpus file of every such grammar -- unless
+its manifest sets `scanner_unported_reason`. That language is reported as
+skipped, with the reason, and never counted as checked.
+
+One target failing does not stop the others. Every language whose own table
+was written is still compared, so a broken guest shows up as that guest's
+failure (and as a failure of any host whose fixtures splice it), not as an
+empty run.
 """
 import argparse
 import json
@@ -60,19 +67,26 @@ def run(*cmd: str) -> tuple[int, str]:
     return p.returncode, (p.stdout + p.stderr).strip()
 
 
-def transcode(target: mf.GrammarTarget, m, out: Path) -> list[str]:
-    """Write `<out>/<language>.blob.json`, or say why it could not be written."""
+def transcode(target: mf.GrammarTarget, m, out: Path) -> tuple[str, str]:
+    """Write `<out>/<language>.blob.json`.
+
+    Returns `("built", "")`, `("unported", reason)` for a scanner the manifest
+    declares unported, or `("failed", why)`.
+    """
     language = target.name
     src = tg.src_of(target.source_language, m, target.grammar_symbol)
     cmd = [HARNESS / "ts_transcode.py", src / "parser.c",
            "-o", out / f"{language}.blob.json"]
-    svm = SCANNERS / f"{language}.svm"
-    if tg.scanner_of(src) is not None:
-        if not svm.is_file():
-            return [f"{language}: has {tg.scanner_of(src).name} but no ported {svm.name}"]
-        cmd += ["--scanner", svm]
+    try:
+        kind, detail = tg.scanner_plan(language, m, src)
+    except tg.ScannerPlanError as e:
+        return "failed", str(e)
+    if kind == "unported":
+        return "unported", detail
+    if kind == "ported":
+        cmd += ["--scanner", detail]
     code, text = run(*cmd)
-    return [] if code == 0 else [f"{language}: transcode failed\n{text}"]
+    return ("built", "") if code == 0 else ("failed", f"{language}: transcode failed\n{text}")
 
 
 def check(
@@ -120,9 +134,16 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         out = ctx or Path(tmp)
         problems: list[str] = []
+        status: dict[str, tuple[str, str]] = {}
         participating = {**manifests, **extra}
         for target in mf.grammar_targets(participating).values():
-            problems += transcode(target, participating[target.source_language], out)
+            status[target.name] = transcode(
+                target, participating[target.source_language], out)
+        for name, (kind, detail) in sorted(status.items()):
+            if kind == "failed":
+                problems.append(detail)
+            elif kind == "unported":
+                print(f"  {name:<12} skipped -- {detail}")
         injections = out / "injections.json"
         injections.write_text(
             json.dumps(tj.config(known, out), indent=1) + "\n", encoding="utf-8")
@@ -131,8 +152,13 @@ def main() -> int:
             json.dumps(secondary.config(participating), indent=1) + "\n",
             encoding="utf-8",
         )
-        if not problems:
-            for name in manifests:
+        checked, skipped = [], []
+        for name in manifests:
+            kind = status.get(name, ("built", ""))[0]
+            if kind == "unported":
+                skipped.append(name)
+            elif kind == "built":
+                checked.append(name)
                 problems += check(name, out, injections, secondaries)
 
     if problems:
@@ -140,7 +166,8 @@ def main() -> int:
         for p in problems:
             print(f"  {p}", file=sys.stderr)
         return 1
-    print(f"\n{len(manifests)}/{len(manifests)} languages byte-identical")
+    note = f", {len(skipped)} skipped ({', '.join(skipped)})" if skipped else ""
+    print(f"\n{len(checked)}/{len(manifests)} languages byte-identical{note}")
     return 0
 
 

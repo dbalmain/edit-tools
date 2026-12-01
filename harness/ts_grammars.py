@@ -352,6 +352,40 @@ def scanner_of(src: Path) -> Path | None:
     )
 
 
+SCANNERS = Path(__file__).resolve().parent / "scanners"
+
+
+class ScannerPlanError(Exception):
+    """A grammar's scanner and its port disagree with what its manifest says."""
+
+
+def scanner_plan(target: str, m, src: Path) -> tuple[str, Path | str | None]:
+    """How to transcode grammar target `target`, whose sources are in `src`.
+
+    `("none", None)`: no external scanner. `("ported", svm)`: pass the `.svm`.
+    `("unported", reason)`: skip it; its manifest declares the scanner unported.
+    Anything else raises, so a scanner that loses its port, or a port that
+    lands without the declaration being dropped, stops the build instead of
+    shipping a table that puts an ERROR in every file.
+    """
+    scanner = scanner_of(src)
+    svm = SCANNERS / f"{target}.svm"
+    declared = m.scanner_unported_reason
+    if scanner is None:
+        if declared:
+            raise ScannerPlanError(
+                f"{target}: declares `scanner_unported_reason` but has no external scanner")
+        return "none", None
+    if svm.is_file():
+        if declared:
+            raise ScannerPlanError(
+                f"{target}: declares `scanner_unported_reason` but {svm.name} exists")
+        return "ported", svm
+    if declared:
+        return "unported", declared
+    raise ScannerPlanError(f"{target}: has {scanner.name} but no ported {svm.name}")
+
+
 def src_dirs(root: Path) -> list[Path]:
     """Every grammar's `src/`, which is also the compiler's `-I` path."""
     return sorted({p.parent for p in parsers_in(root)})

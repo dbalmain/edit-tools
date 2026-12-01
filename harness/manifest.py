@@ -52,6 +52,7 @@ _FORMATTER_FIELDS = ("reference", "reference_version", "widths", "reference_widt
                      "gate3", "gate3_requires", "incomparable", "corpus_thresholds")
 _KNOWN = set(_REQUIRED) | set(_FORMATTER_FIELDS) | {
     "grammar_symbol", "highlight_only", "highlight_only_reason",
+    "scanner_unported_reason",
     "transparent_wrappers", "equivalent_kinds",
     "comment_kinds", "layout_leaves", "whitespace_nodes", "optional_tokens", "equivalent_tokens",
     "prose_nodes", "prose_prefix_nodes",
@@ -171,6 +172,11 @@ class Manifest:
     # required so a skip is a decision someone can read, not a missing key.
     highlight_only: bool = False
     highlight_only_reason: str = ""
+    # Set when the grammar has an external scanner that is deliberately not
+    # ported to the scanner VM yet. The web build and `ts_check_all.py` skip
+    # such a grammar and say so; any other grammar whose scanner has no `.svm`
+    # is a failure. See `ts_grammars.scanner_plan`.
+    scanner_unported_reason: str = ""
 
     @property
     def token_canon(self) -> dict[str, str]:
@@ -463,6 +469,12 @@ def parse(path: Path) -> Manifest:
             f"(`tree-sitter-x==1.2.3`, or `name @ git+https://...`), got {grammar!r}"
         )
 
+    unported = raw.get("scanner_unported_reason", "")
+    if not isinstance(unported, str) or ("scanner_unported_reason" in raw and not unported.strip()):
+        raise ManifestError(
+            f"{path.name}: `scanner_unported_reason` must be a non-empty string"
+        )
+
     highlight_only = raw.get("highlight_only", False)
     if not isinstance(highlight_only, bool):
         raise ManifestError(f"{path.name}: `highlight_only` must be a boolean")
@@ -610,6 +622,7 @@ def parse(path: Path) -> Manifest:
         gate3=gate3,
         highlight_only=highlight_only,
         highlight_only_reason=reason.strip(),
+        scanner_unported_reason=unported.strip(),
         gate3_requires=tuple(raw.get("gate3_requires", [])),
         transparent_wrappers=frozenset(raw.get("transparent_wrappers", [])),
         equivalent_kinds=tuple(equiv),
