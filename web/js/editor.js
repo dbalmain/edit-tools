@@ -314,6 +314,10 @@ export class VimEditor {
       this.composing = false;
       this.committed = false;
       this.forgetView();
+      // Now, not after the key: a modifier or a browser shortcut returns
+      // below without drawing, and the preedit would stay on screen and in a
+      // native copy.
+      this.render();
     }
     const key = keyOf(event);
     if (key === null) return;

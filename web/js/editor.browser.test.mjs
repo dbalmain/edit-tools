@@ -513,6 +513,10 @@ test("a cancelled IME preedit doesn't hide the next key", async () => {
       getSelection().collapse(editor.view, editor.view.childNodes.length)`);
     await command("Input.imeSetComposition", { text: "漢", selectionStart: 1, selectionEnd: 1 });
     await command("Input.imeSetComposition", { text: "", selectionStart: 0, selectionEnd: 0 });
+    // A lone Shift first: it draws nothing itself, so only the recovery can
+    // clear the cancelled preedit.
+    await key("Shift", "ShiftLeft", 16, "");
+    assert.equal(await page("editor.code.textContent.includes('漢')"), false, "cleared by Shift");
     await key("x", "KeyX", 88, "x");
     await delay(100);
     assert.equal(await page("editor.text()"), "First.x\n\nSecond.\n", `markdown: ${markdown}`);
