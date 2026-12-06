@@ -86,8 +86,9 @@ export async function packageFor(name) {
  *
  * Kilobytes, fetched on the first fence in that language. A missing (404)
  * or refused package is cached as null, so a fence in it stays plain rather
- * than refetching on every reparse. A network error or another failed status
- * is not cached, so the next reparse tries again (Neon paint review P3.1).
+ * than refetching on every reparse. A network error, another failed status or
+ * a body cut off while reading is not cached, so the next reparse tries again
+ * (Neon paint review P3.1; Astra review).
  */
 export async function highlightFor(name) {
   if (!highlights.has(name)) {
@@ -108,8 +109,14 @@ export async function highlightFor(name) {
       }
       if (response.status === 404) return null;
       if (!response.ok) return forget();
+      let text;
       try {
-        return loadPackage(await response.json());
+        text = await response.text();
+      } catch {
+        return forget(); // the body broke off in transit (Astra review P2)
+      }
+      try {
+        return loadPackage(JSON.parse(text));
       } catch {
         return null; // a refused or malformed package stays refused
       }

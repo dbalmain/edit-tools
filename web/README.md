@@ -92,8 +92,10 @@ Three things follow, and all are visible:
 - The fence is **coloured** by the guest's highlight rules, raw or rendered.
   Only code blocks are painted; markdown prose stays plain.
 
-Guest tables and highlight rules are fetched only when a document routes to them, so a markdown
-page with no fences never pays for one.
+Guest tables are fetched only when a document routes to them, and highlight
+rules only when a code block holds that guest, so a markdown page with no fences
+never pays for either. An HTML block fetches the HTML table, for syntax, but not
+its colour rules.
 
 ## The inline grammar is a second table, fetched the same way
 

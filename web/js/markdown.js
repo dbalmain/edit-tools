@@ -406,6 +406,9 @@ function shift(ranges, edit, { gaps = true } = {}) {
   return out;
 }
 
+/** The blocks whose guests are coloured, raw or rendered alike. */
+const PAINTED = new Set(["fenced_code_block", "indented_code_block"]);
+
 /**
  * Whether the caret at `cursor` is inside the block `[start, end)`. A block
  * that ends with its newline does not hold the offset after it: that is the
@@ -546,7 +549,12 @@ export class MarkdownEditor extends VimEditor {
           if (this.syntaxes.has(guest.language)) continue;
           this.syntaxes.set(guest.language, await syntaxOf(guest.language));
         }
-        spans = await guestSpans(tree, guests);
+        // Only guests a draw paints -- inside a top-level code block -- need
+        // colour rules; an HTML block's guest is routed for syntax but never
+        // painted, so fetching its rules only held the parse up (Astra review).
+        const painted = blocks.filter((block) => PAINTED.has(block.type));
+        const inPainted = (guest) => painted.some((block) => guest.start >= block.start && guest.end <= block.end);
+        spans = await guestSpans(tree, guests.filter(inPainted));
       } catch {
         blocks = null;
         guests = [];
@@ -719,7 +727,6 @@ export class MarkdownEditor extends VimEditor {
       spanAt = found.next;
       return found.spans;
     };
-    const PAINTED_BLOCKS = new Set(["fenced_code_block", "indented_code_block"]);
 
     for (const block of blocks) {
       const start = Math.min(block.start, bytes.length);
@@ -752,11 +759,11 @@ export class MarkdownEditor extends VimEditor {
         // Only code blocks are coloured, raw or rendered alike: an HTML block
         // holds guest spans too, but its rendered form is prose (Neon paint
         // review P3.2).
-        paint(span, text, start, PAINTED_BLOCKS.has(block.type) ? spansFor(start, end) : [], cursor - start, draw);
+        paint(span, text, start, PAINTED.has(block.type) ? spansFor(start, end) : [], cursor - start, draw);
         built(slot, span);
         drewCursor = true;
       } else {
-        const spans = PAINTED_BLOCKS.has(block.type) ? spansFor(start, end) : [];
+        const spans = PAINTED.has(block.type) ? spansFor(start, end) : [];
         const colours = spans.map((span) => `${span.start - start},${span.end - start},${span.scope}`).join(";");
         cached(slot, `${slot}\0${colours}`, () => renderBlock({ type: block.type, text, start }, spans));
       }

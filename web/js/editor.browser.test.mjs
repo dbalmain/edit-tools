@@ -466,6 +466,32 @@ test("a browser edit inside a reused block is redrawn from the buffer", async ()
   assert.equal(await page("editor.code.textContent.startsWith('First paragraph.')"), true, await page("editor.code.textContent"));
 });
 
+test("an IME commit with the native selection at the view's end lands once, and the next key shows", async () => {
+  for (const markdown of [false, true]) {
+    await page(`mount({ markdown: ${markdown}, text: "First.\\n\\nSecond.\\n" })`);
+    if (markdown) await waitFor("editor.blocks?.length === 2");
+    await page(`editor.focus(); editor.handle("A");
+      getSelection().collapse(editor.view, editor.view.childNodes.length)`);
+    await command("Input.imeSetComposition", { text: "漢", selectionStart: 1, selectionEnd: 1 });
+    await command("Input.insertText", { text: "漢字" });
+    await delay(100);
+    assert.equal(await page("editor.text()"), "First.漢字\n\nSecond.\n", `markdown: ${markdown}`);
+    await page(`editor.handle("x")`);
+    assert.equal(await page("editor.text()"), "First.漢字x\n\nSecond.\n");
+    assert.equal(await page("editor.code.textContent.startsWith('First.漢字x')"), true, await page("editor.code.textContent"));
+    assert.equal(await page("editor.code.textContent.split('漢').length"), 2, "one 漢 drawn");
+  }
+});
+
+test("a page with an HTML block and no fence never fetches colour rules", async () => {
+  await page(`window.asked = []; const real = window.realFetch = window.fetch;
+    window.fetch = (url, ...rest) => { window.asked.push(String(url)); return real(url, ...rest); };
+    mount({ markdown: true, text: "# Title\\n\\n<div>only html</div>\\n" })`);
+  await waitFor("editor.blocks?.length === 2");
+  await page("window.fetch = window.realFetch");
+  assert.deepEqual(await page("window.asked.filter((url) => url.includes('/highlight/'))"), []);
+});
+
 test("a slow parse of an earlier buffer never installs its ranges over a newer one", async () => {
   const first = "# A\n\n```rust\nfn main() { let x = 1; }\n```\n";
   const second = "# 你好世界\n\nAnother paragraph with 中文 characters here.\n";
@@ -509,7 +535,14 @@ test("a dotted scope paints with both classes, and the caret draws once at every
       const caret = clone.querySelector(".vici-cursor");
       if (caret && caret.textContent === " " && (at >= bytes.length || bytes[at] === 10)) caret.textContent = "";
       const text = clone.textContent;
-      if (carets !== 1 || !text.startsWith(editor.text().replace(/\\n$/, ""))) bad.push([at, carets, text]);
+      // And it draws where the cursor is (normal mode clamps a jump onto a
+      // line's end back to its last character): the drawn text before it is
+      // exactly the buffer's bytes before the cursor (Astra review).
+      const before = document.createRange();
+      before.setStart(editor.code, 0);
+      before.setEndBefore(editor.code.querySelector(".vici-cursor"));
+      const placed = new TextEncoder().encode(before.toString()).length;
+      if (carets !== 1 || placed !== editor.editor.cursor || !text.startsWith(editor.text().replace(/\\n$/, ""))) bad.push([at, carets, placed, text]);
     }
     return bad;
   })()`);

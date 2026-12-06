@@ -227,9 +227,14 @@ export function inject(doc, source, config, blobs) {
  * two rounds.
  */
 export async function injectAll(doc, source, config, load, blobs = new Map(), rounds = 4) {
+  // The first splice runs even when nothing new loaded: a guest whose table is
+  // already in hand (a markdown fence in a markdown page) still has to be
+  // spliced before its own guests can be seen. Skipping it left a python
+  // fence inside a ````markdown fence unparsed unless some other fence on the
+  // page needed a table (Astra review).
+  let injected = false;
   for (let round = 0; round < rounds; round++) {
     const pending = pendingGuests(doc, source, config, blobs);
-    if (pending.size === 0) break;
     let loaded = 0;
     for (const language of pending) {
       const blob = await load(language);
@@ -237,8 +242,9 @@ export async function injectAll(doc, source, config, load, blobs = new Map(), ro
       blobs.set(language, blob ?? null);
       if (blob) loaded += 1;
     }
-    if (loaded === 0) break;
+    if (loaded === 0 && injected) break;
     inject(doc, source, config, blobs);
+    injected = true;
   }
   return doc;
 }

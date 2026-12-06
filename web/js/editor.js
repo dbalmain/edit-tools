@@ -136,10 +136,17 @@ export class VimEditor {
     view.addEventListener("beforeinput", (event) => {
       if (event.defaultPrevented) return;
       event.preventDefault();
-      if (event.cancelable && event.inputType === "insertText" &&
-          !event.isComposing && !this.composing && this.commitText(event.data)) {
-        this.render();
+      if (!event.cancelable || event.inputType !== "insertText" || event.isComposing) return;
+      // Chromium can end a composition with a plain insertText and no
+      // compositionend, when the native selection sits on the view itself
+      // rather than in its text. Then this is the commit: take it, and let a
+      // late compositionend know it has nothing left to add.
+      if (this.composing) {
+        this.composing = false;
+        this.committed = true;
+        this.forgetView();
       }
+      if (this.commitText(event.data)) this.render();
     });
     view.addEventListener("paste", refuse);
     view.addEventListener("cut", refuse);
@@ -151,10 +158,12 @@ export class VimEditor {
     });
     view.addEventListener("compositionstart", () => {
       this.composing = true;
+      this.committed = false;
     });
     view.addEventListener("compositionend", (event) => {
       this.composing = false;
-      this.commitText(event.data);
+      if (!this.committed) this.commitText(event.data);
+      this.committed = false;
       this.forgetView();
       this.render();
     });
