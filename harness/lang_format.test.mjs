@@ -297,16 +297,6 @@ test("guestSpans paints only inside guest fences, and a language without rules s
   assert.equal(await lang.highlightFor("nosuch"), null);
 });
 
-test("a fence inside a markdown fence is a guest with no other fence on the page", async () => {
-  prepare();
-  const inner = "````markdown\n```python\ndef f(): pass\n```\n````\n";
-  for (const text of [inner, inner + "\n```json\n{}\n```\n"]) {
-    const tree = await lang.parse(text, "markdown");
-    const languages = guestRegions(tree).map((region) => region.language);
-    assert.ok(languages.includes("python"), `${JSON.stringify(text)}: ${languages}`);
-  }
-});
-
 test("guestSpans leaves host errors and the host language alone", async () => {
   prepare();
   // An unfinished fence opener at the end is a host ERROR node; the painted

@@ -141,12 +141,15 @@ export class VimEditor {
       // compositionend, when the native selection sits on the view itself
       // rather than in its text. Then this is the commit: take it, and let a
       // late compositionend know it has nothing left to add.
-      if (this.composing) {
+      // Redraw even when the mode refuses the text (normal mode): the
+      // browser's preedit is still on screen and only a redraw removes it.
+      const endedPreedit = this.composing;
+      if (endedPreedit) {
         this.composing = false;
         this.committed = true;
         this.forgetView();
       }
-      if (this.commitText(event.data)) this.render();
+      if (this.commitText(event.data) || endedPreedit) this.render();
     });
     view.addEventListener("paste", refuse);
     view.addEventListener("cut", refuse);

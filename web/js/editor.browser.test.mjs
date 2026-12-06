@@ -492,6 +492,19 @@ test("a page with an HTML block and no fence never fetches colour rules", async 
   assert.deepEqual(await page("window.asked.filter((url) => url.includes('/highlight/'))"), []);
 });
 
+test("an IME commit refused in normal mode leaves no preedit on screen", async () => {
+  for (const markdown of [false, true]) {
+    await page(`mount({ markdown: ${markdown}, text: "First.\\n\\nSecond.\\n" })`);
+    if (markdown) await waitFor("editor.blocks?.length === 2");
+    await page(`editor.focus(); getSelection().collapse(editor.view, editor.view.childNodes.length)`);
+    await command("Input.imeSetComposition", { text: "漢", selectionStart: 1, selectionEnd: 1 });
+    await command("Input.insertText", { text: "漢字" });
+    await delay(100);
+    assert.equal(await page("editor.text()"), "First.\n\nSecond.\n");
+    assert.equal(await page("editor.code.textContent.includes('漢')"), false, await page("editor.code.textContent"));
+  }
+});
+
 test("a slow parse of an earlier buffer never installs its ranges over a newer one", async () => {
   const first = "# A\n\n```rust\nfn main() { let x = 1; }\n```\n";
   const second = "# 你好世界\n\nAnother paragraph with 中文 characters here.\n";
