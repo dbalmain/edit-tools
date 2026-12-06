@@ -197,6 +197,12 @@
   "context": [
     {
       "parent": "property_hook",
+      "field": "body",
+      "type": "name",
+      "scope": "variable"
+    },
+    {
+      "parent": "property_hook",
       "type": "name",
       "scope": "keyword"
     },

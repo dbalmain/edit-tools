@@ -172,9 +172,11 @@ test("c and cpp: identifiers inside a GNU attribute's argument expressions stay 
 });
 
 test("php: property hooks are keywords; a static variable in a catch block is a variable", () => {
-  const source = "<?php\nclass A { public string $n { get => 1; set(string $v) {} } }\ntry {} catch (E $e) { static $count = 0; }\n";
+  const source = "<?php\nclass A { public string $n { get => MY_CONST; set(string $v) {} } }\ntry {} catch (E $e) { static $count = 0; }\n";
   assert.deepEqual(scopesOf("php", source, "get"), ["keyword"]);
   assert.deepEqual(scopesOf("php", source, "set"), ["keyword"]);
+  // An arrow hook's bare constant body is the hook's body field, not its name.
+  assert.deepEqual(scopesOf("php", source, "MY_CONST"), ["variable"]);
   assert.deepEqual(scopesOf("php", source, "$count"), ["variable"]);
   assert.deepEqual(scopesOf("php", source, "$e"), ["parameter"]);
 });
@@ -195,4 +197,5 @@ test("csharp: a file-based app directive is painted in full", () => {
   assert.deepEqual(scopesOf("csharp", source, "#:package"), ["keyword"]);
   assert.deepEqual(scopesOf("csharp", source, "Newtonsoft.Json"), ["string"]);
   assert.deepEqual(scopesOf("csharp", source, "13.0.3"), ["string"]);
+  assert.deepEqual(scopesOf("csharp", source, "@"), ["punctuation"]);
 });
