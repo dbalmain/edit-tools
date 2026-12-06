@@ -282,12 +282,48 @@ test("deleting a fence before the reparse never paints the text that moves into 
   assert.equal(await page("editor.spans.every((s, i, a) => i === 0 || a[i - 1].start <= s.start)"), true);
 });
 
+test("deleting the last block before the reparse keeps the block before it whole", async () => {
+  // Each case deletes the block at the end with the reparse held, so only the
+  // edit's own range update is drawn. The deleted range used to slide back over
+  // the block before it, splitting a character or hiding its tail.
+  const cases = [
+    { text: "# A\n\n0123456789中文abcdef\n\n123456789\n", keys: ["d", "d"], line: "123456789" },
+    { text: "# Title\n\nImportant paragraph text that must not vanish.\n\n---\n", keys: ["d", "d"], line: "---" },
+    { text: "# Title\n\nParagraph with 中文 characters here.\n\n```python\ndef foo():\n    return 1\n```\n", keys: ["4", "d", "d"], line: "```python" },
+  ];
+  for (const { text, keys, line } of cases) {
+    await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);
+    await waitFor("editor.blocks !== null");
+    const at = new TextEncoder().encode(text.slice(0, text.lastIndexOf(line))).length;
+    await page(`editor.scheduleReparse = () => {}; editor.editor.jumpTo(${at}); editor.render()`);
+    for (const k of keys) await page(`editor.handle(${JSON.stringify(k)})`);
+    await page("editor.editor.jumpTo(0); editor.render()");
+    const shown = await page("editor.code.textContent");
+    assert.equal(shown.includes("�"), false, shown);
+    assert.equal(await page("editor.code.querySelector('pre.md-code') === null"), true, text);
+    const prose = text.split("\n")[2];
+    assert.ok(shown.includes(prose), `${JSON.stringify(prose)} in ${JSON.stringify(shown)}`);
+  }
+});
+
+test("a deleted fence's language never moves onto the prose before it", async () => {
+  const text = "# Title\n\nPlain markdown prose line here.\n\n```python\ndef f():\n    return 1\n```\n";
+  await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);
+  await waitFor("editor.guests.length === 1");
+  const at = new TextEncoder().encode(text.slice(0, text.indexOf("```python"))).length;
+  await page(`editor.scheduleReparse = () => {}; editor.editor.jumpTo(${at}); editor.render()`);
+  for (const k of ["4", "d", "d"]) await page(`editor.handle(${JSON.stringify(k)})`);
+  await page(`editor.editor.jumpTo(${text.indexOf("Plain")}); editor.render()`);
+  assert.equal(await page("editor.syntax().language"), "markdown");
+  assert.deepEqual(await page("editor.guests"), []);
+});
+
 test("a slow parse of an earlier buffer never installs its ranges over a newer one", async () => {
   const first = "# A\n\n```rust\nfn main() { let x = 1; }\n```\n";
   const second = "# 你好世界\n\nAnother paragraph with 中文 characters here.\n";
   await page(`
     window.release = null;
-    const real = window.fetch;
+    const real = window.realFetch = window.fetch;
     window.fetch = async (url, ...rest) => {
       if (String(url).endsWith("highlight/rust.json") && window.release === null) await new Promise((go) => { window.release = go; });
       return real(url, ...rest);
@@ -299,6 +335,7 @@ test("a slow parse of an earlier buffer never installs its ranges over a newer o
   await waitFor("editor.blocks?.length === 2");
   await page("window.release(); window.release = () => {}");
   await delay(300);
+  await page("window.fetch = window.realFetch");
   await page("editor.editor.jumpTo(1); editor.render()");
   assert.equal(await page("editor.code.textContent.includes('\\uFFFD')"), false);
   assert.equal(await page("editor.code.querySelector(\"[class^='hl-']\")"), null);

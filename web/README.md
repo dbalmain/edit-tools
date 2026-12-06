@@ -78,7 +78,7 @@ text. `js/lang.js` runs the same second pass `harness/injection.py` does --
 slice the fence's content, parse it with the guest grammar, rebase every offset
 and splice it in -- so a markdown buffer holding ruby holds a real ruby tree.
 
-Two things follow, and both are visible:
+Three things follow, and all are visible:
 
 - `:w` and `\F` **format the code inside the fence**, because the formatter is
   handed a tree that knows what the fence is. Without it, `web/` disagreed with

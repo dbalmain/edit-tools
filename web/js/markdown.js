@@ -241,32 +241,40 @@ function paint(into, text, base, spans, cursor = null, plain = (el, t) => el.app
 }
 
 /**
- * Highlight spans carried across one edit, from `old` bytes to `now` bytes.
+ * Highlight spans carried across one edit (see `editRegion`).
  *
- * Not `shift`: that moves coarse ranges by the cursor, and the cursor after
- * `dd` or `x` is not where the bytes changed, so leaf spans slid backwards
- * onto earlier text (Neon paint review P2.1). Here the changed region is
- * found exactly, as the common prefix and suffix of the two buffers. A span
- * before it stays, a span after it slides by the size change, and a span
- * touching it is dropped until the next reparse colours it again. The result
- * stays sorted.
+ * A span before the change stays, a span after it slides by the size change,
+ * and a span touching it is dropped until the next reparse colours it again --
+ * unlike `shift`, a leaf span never grows, since new text inside a token is
+ * not known to be part of it. The result stays sorted. Following the cursor
+ * instead slid deleted spans back onto earlier text (Neon paint review P2.1).
  */
-function editedSpans(spans, old, now) {
-  if (spans.length === 0) return spans;
-  const limit = Math.min(old.length, now.length);
-  let prefix = 0;
-  while (prefix < limit && old[prefix] === now[prefix]) prefix++;
-  let suffix = 0;
-  while (suffix < limit - prefix && old[old.length - 1 - suffix] === now[now.length - 1 - suffix]) suffix++;
-  const changedEnd = old.length - suffix;
-  if (prefix === changedEnd && old.length === now.length) return spans;
-  const delta = now.length - old.length;
+function editedSpans(spans, edit) {
+  const { prefix, changedEnd, delta } = edit;
   const out = [];
   for (const span of spans) {
     if (span.end <= prefix) out.push(span);
     else if (span.start >= changedEnd) out.push({ start: span.start + delta, end: span.end + delta, scope: span.scope });
   }
   return out;
+}
+
+/**
+ * Where one edit changed the buffer, from `old` bytes to `now` bytes: the old
+ * bytes `[prefix, changedEnd)` became `delta` more (or fewer) bytes. Found as
+ * the common prefix and suffix, so it is exact whatever the cursor did; an
+ * ambiguous edit (`ll` to `lll`) lands at the rightmost place, which yields the
+ * same text either way. Null when nothing changed.
+ */
+function editRegion(old, now) {
+  const limit = Math.min(old.length, now.length);
+  let prefix = 0;
+  while (prefix < limit && old[prefix] === now[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < limit - prefix && old[old.length - 1 - suffix] === now[now.length - 1 - suffix]) suffix++;
+  const changedEnd = old.length - suffix;
+  if (prefix === changedEnd && old.length === now.length) return null;
+  return { prefix, changedEnd, delta: now.length - old.length };
 }
 
 /**
@@ -333,26 +341,66 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /**
- * Absorb an edit's size delta into the range holding the cursor, and slide
- * every range after it.
+ * Carry block or guest ranges across one edit (see `editRegion`).
+ *
+ * A range wholly before the change stays and one wholly after it slides. A
+ * range that encloses the change grew or shrank, so it absorbs the delta --
+ * tested per range, because guest regions nest: a json fence inside a markdown
+ * fence is inside its parent's range too. An insertion exactly at a boundary
+ * grows the range starting there (blocks end in their newline, so that is
+ * typing at the start of the next line), and grows the range ending there only
+ * when none starts there (typing at the end of a last line with no newline),
+ * so neighbours never overlap. A range the change cut into is dropped until the reparse:
+ * its text is drawn plain, never sliced at stale offsets.
+ *
+ * This used to follow the cursor, which after `dd` or `4dd` is not where the
+ * bytes changed, so the deleted range slid back over the block before it
+ * (Neon paint review round 2, P2.2).
  *
  * Shared by the block list and the guest list because they are the same shape
- * and the same edit moved both -- and a second copy of this arithmetic that
- * drifted from the first would put the caret in one block and the syntax rules
- * of another.
+ * and the same edit moved both; a second copy that drifted would put the caret
+ * in one block and the syntax rules of another.
  */
-function shift(ranges, delta, cursor) {
+function shift(ranges, edit) {
+  const { prefix, changedEnd, delta } = edit;
+  const insertion = prefix === changedEnd;
+  const startsHere = insertion && ranges.some((range) => range.start === prefix);
+  const out = [];
   for (const range of ranges) {
-    if (cursor <= range.start) {
-      range.start += delta;
-      range.end += delta;
-    } else if (cursor <= range.end + Math.max(delta, 0)) {
-      // The cursor is inside this range, so the range grew rather than moved.
-      // Tested per range rather than by "everything after the edited one",
-      // because guest regions nest: a json fence inside a markdown fence is
-      // inside its parent's range, and sliding it whole would tear it loose.
-      range.end += delta;
+    const encloses = insertion
+      ? range.start <= prefix && (prefix < range.end || (prefix === range.end && !startsHere))
+      : range.start <= prefix && range.end >= changedEnd;
+    if (encloses) {
+      if (range.end + delta > range.start) out.push({ ...range, end: range.end + delta });
+    } else if (range.end <= prefix) {
+      out.push(range);
+    } else if (range.start >= changedEnd) {
+      out.push({ ...range, start: range.start + delta, end: range.end + delta });
     }
+  }
+  return out;
+}
+
+/**
+ * Make `parent`'s children exactly `nodes`, in order, leaving any node that is
+ * already in the right place untouched so the browser need not restyle it.
+ */
+function reconcile(parent, nodes) {
+  const keep = new Set(nodes);
+  let current = parent.firstChild;
+  for (const node of nodes) {
+    while (current !== null && current !== node && !keep.has(current)) {
+      const after = current.nextSibling;
+      current.remove();
+      current = after;
+    }
+    if (current === node) current = current.nextSibling;
+    else parent.insertBefore(node, current);
+  }
+  while (current !== null) {
+    const after = current.nextSibling;
+    current.remove();
+    current = after;
   }
 }
 
@@ -520,7 +568,22 @@ export class MarkdownEditor extends VimEditor {
     // The blocks are byte ranges from a possibly-stale parse; clamp them and
     // drop any that no longer fit, so a stale list degrades to less rendering
     // rather than to wrong text.
-    this.code.textContent = "";
+    //
+    // The nodes are collected, then reconciled into the view: a block that is
+    // not holding the caret and whose text and colours are unchanged reuses
+    // last draw's node, which stays in place. Rebuilding every node on every
+    // keystroke cost a full style and layout pass over the page -- 24 ms of a
+    // 33 ms draw on a 2,000-line page with 125 fences (Neon paint review
+    // round 2, P2.1).
+    const parts = [];
+    const previous = this.rendered ?? new Map();
+    const next = new Map();
+    const cached = (key, make) => {
+      const node = previous.get(key)?.pop() ?? make();
+      if (!next.has(key)) next.set(key, []);
+      next.get(key).push(node);
+      return node;
+    };
     let at = 0;
     let drewCursor = false;
     const slice = (from, to) => decoder.decode(bytes.subarray(from, to));
@@ -534,10 +597,10 @@ export class MarkdownEditor extends VimEditor {
       if (!drewCursor && cursor >= from && cursor < to) {
         const span = document.createElement("span");
         this.drawText(span, text, cursor - from);
-        this.code.append(span);
+        parts.push(span);
         drewCursor = true;
       } else {
-        this.code.append(document.createTextNode(text));
+        parts.push(cached(`gap\0${text}`, () => document.createTextNode(text)));
       }
     };
 
@@ -563,11 +626,15 @@ export class MarkdownEditor extends VimEditor {
       // hold the caret it cannot be used, or the caret would vanish -- so the
       // ordinary raw path takes over, which is also what a stale block range
       // and a half-typed row land on.
-      const table =
-        block.type === "pipe_table" ? renderTable(text, inBlock ? cursor - start : null, draw) : null;
-      if (table !== null && (!inBlock || table.drewCursor)) {
-        this.code.append(table.node);
-        if (table.drewCursor) drewCursor = true;
+      if (block.type === "pipe_table" && !inBlock) {
+        parts.push(cached(`table\0${text}`, () => renderTable(text, null, draw).node));
+        at = end;
+        continue;
+      }
+      const table = block.type === "pipe_table" ? renderTable(text, cursor - start, draw) : null;
+      if (table !== null && table.drewCursor) {
+        parts.push(table.node);
+        drewCursor = true;
       } else if (inBlock) {
         const span = document.createElement("span");
         span.className = "md-block-raw";
@@ -575,17 +642,21 @@ export class MarkdownEditor extends VimEditor {
         // holds guest spans too, but its rendered form is prose (Neon paint
         // review P3.2).
         paint(span, text, start, PAINTED_BLOCKS.has(block.type) ? spansFor(start, end) : [], cursor - start, draw);
-        this.code.append(span);
+        parts.push(span);
         drewCursor = true;
       } else {
-        this.code.append(renderBlock({ type: block.type, text, start }, PAINTED_BLOCKS.has(block.type) ? spansFor(start, end) : []));
+        const spans = PAINTED_BLOCKS.has(block.type) ? spansFor(start, end) : [];
+        const colours = spans.map((span) => `${span.start - start},${span.end - start},${span.scope}`).join(";");
+        parts.push(cached(`${block.type}\0${text}\0${colours}`, () => renderBlock({ type: block.type, text, start }, spans)));
       }
       at = end;
     }
     gap(at, bytes.length);
     // A cursor past everything the stale block list covers still has to be
     // drawn, or the caret vanishes until the next parse lands.
-    if (!drewCursor) this.code.append(this.caret(" "));
+    if (!drewCursor) parts.push(this.caret(" "));
+    this.rendered = next;
+    reconcile(this.code, parts);
     this.drawStatus();
   }
 
@@ -615,22 +686,15 @@ export class MarkdownEditor extends VimEditor {
   }
 
   /**
-   * Shift cached block ranges by an edit's size delta.
-   *
-   * The edited block is the one holding the cursor, so it absorbs the delta and
-   * every later block slides. Blocks before it are untouched, and their text is
-   * unchanged, which is what makes rendering them from the cache correct rather
-   * than merely fast.
+   * Carry cached block, guest and span ranges across one edit, so the render
+   * before the reparse lands is drawn from ranges that still fit the text.
    */
   patch(before, after) {
     if (!this.blocks) return;
-    const old = encoder.encode(before);
-    const now = encoder.encode(after);
-    this.spans = editedSpans(this.spans, old, now);
-    const delta = now.length - old.length;
-    if (delta === 0) return;
-    const cursor = this.editor.cursor;
-    shift(this.blocks, delta, cursor);
-    shift(this.guests, delta, cursor);
+    const edit = editRegion(encoder.encode(before), encoder.encode(after));
+    if (edit === null) return;
+    this.blocks = shift(this.blocks, edit);
+    this.guests = shift(this.guests, edit);
+    this.spans = editedSpans(this.spans, edit);
   }
 }

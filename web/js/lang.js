@@ -91,25 +91,29 @@ export async function packageFor(name) {
  */
 export async function highlightFor(name) {
   if (!highlights.has(name)) {
-    const pending = (async () => {
+    let pending;
+    // A failure worth retrying forgets this attempt, unless a newer one (after
+    // `resetAssets`) already replaced it. Set before the attempt starts, so a
+    // synchronous throw cannot run the forget first.
+    const forget = () => {
+      if (highlights.get(name) === pending) highlights.delete(name);
+      return null;
+    };
+    pending = Promise.resolve().then(async () => {
       let response;
       try {
         response = await fetch(new URL(`highlight/${name}.json`, DATA));
       } catch {
-        highlights.delete(name);
-        return null;
+        return forget();
       }
       if (response.status === 404) return null;
-      if (!response.ok) {
-        highlights.delete(name);
-        return null;
-      }
+      if (!response.ok) return forget();
       try {
         return loadPackage(await response.json());
       } catch {
         return null; // a refused or malformed package stays refused
       }
-    })();
+    });
     highlights.set(name, pending);
   }
   return highlights.get(name);

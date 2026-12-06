@@ -310,3 +310,32 @@ test("guestSpans leaves host errors and the host language alone", async () => {
   assert.ok(spans.every((span) => span.end <= fenceEnd), JSON.stringify(spans));
   assert.ok(!askedFor("highlight/markdown.json"), "the host language's rules are never fetched");
 });
+
+test("highlightFor caches a missing or refused package, and retries a failed fetch", async () => {
+  prepare();
+  const real = globalThis.fetch;
+  const calls = new Map();
+  const replies = {
+    "gone.json": () => ({ ok: false, status: 404, json: async () => ({}) }),
+    "bad.json": () => ({ ok: true, status: 200, json: async () => ({ not: "a package" }) }),
+    "busy.json": () => ({ ok: false, status: 503, json: async () => ({}) }),
+    "offline.json": () => { throw new TypeError("network down"); },
+  };
+  globalThis.fetch = async (url) => {
+    const name = String(url).split("/").pop();
+    calls.set(name, (calls.get(name) ?? 0) + 1);
+    return replies[name]();
+  };
+  try {
+    for (const name of ["gone", "bad", "busy", "offline"]) {
+      assert.equal(await lang.highlightFor(name), null, name);
+      assert.equal(await lang.highlightFor(name), null, name);
+    }
+    assert.equal(calls.get("gone.json"), 1, "a 404 is cached");
+    assert.equal(calls.get("bad.json"), 1, "a refused package is cached");
+    assert.equal(calls.get("busy.json"), 2, "a 503 is retried");
+    assert.equal(calls.get("offline.json"), 2, "a thrown fetch is retried");
+  } finally {
+    globalThis.fetch = real;
+  }
+});
