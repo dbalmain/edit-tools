@@ -274,7 +274,15 @@ function editRegion(old, now) {
   while (suffix < limit - prefix && old[old.length - 1 - suffix] === now[now.length - 1 - suffix]) suffix++;
   const changedEnd = old.length - suffix;
   if (prefix === changedEnd && old.length === now.length) return null;
-  return { prefix, changedEnd, delta: now.length - old.length };
+  const delta = now.length - old.length;
+  return {
+    prefix,
+    changedEnd,
+    delta,
+    // For an insertion: whether it ends a line, and whether it follows one.
+    insertsLine: prefix === changedEnd && now[prefix + delta - 1] === 10,
+    afterLine: prefix > 0 && old[prefix - 1] === 10,
+  };
 }
 
 /**
@@ -346,12 +354,19 @@ const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
  * A range wholly before the change stays and one wholly after it slides. A
  * range that encloses the change grew or shrank, so it absorbs the delta --
  * tested per range, because guest regions nest: a json fence inside a markdown
- * fence is inside its parent's range too. An insertion exactly at a boundary
- * grows the range starting there (blocks end in their newline, so that is
- * typing at the start of the next line), and grows the range ending there only
- * when none starts there (typing at the end of a last line with no newline),
- * so neighbours never overlap. A range the change cut into is dropped until the reparse:
- * its text is drawn plain, never sliced at stale offsets.
+ * fence is inside its parent's range too. A range the change cut into is
+ * dropped until the reparse: its text is drawn plain, never sliced at stale
+ * offsets.
+ *
+ * An insertion exactly at a boundary is the hard case. Blocks end in their
+ * newline, so text typed at a block's start is that block's first line and
+ * grows it -- unless the insertion itself ends a line (`o`, `<CR>`, a pasted
+ * line), which is a new line before the block and slides it. A range ending
+ * at the insertion grows only when it has no final newline (typing at the
+ * end of a last line); after a newline the text is on the next line, in the
+ * gap, and stays plain until the reparse rather than hiding inside a heading
+ * or a rule (Neon paint review round 3, P2.3). At most one range grows, so
+ * neighbours never overlap.
  *
  * This used to follow the cursor, which after `dd` or `4dd` is not where the
  * bytes changed, so the deleted range slid back over the block before it
@@ -362,13 +377,16 @@ const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
  * in one block and the syntax rules of another.
  */
 function shift(ranges, edit) {
-  const { prefix, changedEnd, delta } = edit;
+  const { prefix, changedEnd, delta, insertsLine, afterLine } = edit;
   const insertion = prefix === changedEnd;
-  const startsHere = insertion && ranges.some((range) => range.start === prefix);
+  const growsStart = insertion && !insertsLine;
+  const startsHere = growsStart && ranges.some((range) => range.start === prefix);
   const out = [];
   for (const range of ranges) {
     const encloses = insertion
-      ? range.start <= prefix && (prefix < range.end || (prefix === range.end && !startsHere))
+      ? (range.start < prefix && prefix < range.end) ||
+        (range.start === prefix && growsStart && range.end > prefix) ||
+        (range.end === prefix && range.start < prefix && !afterLine && !startsHere)
       : range.start <= prefix && range.end >= changedEnd;
     if (encloses) {
       if (range.end + delta > range.start) out.push({ ...range, end: range.end + delta });
@@ -561,6 +579,7 @@ export class MarkdownEditor extends VimEditor {
     const blocks = this.blocks;
 
     if (!blocks || blocks.length === 0) {
+      this.rendered = null; // super.draw() replaces every node
       super.draw();
       return;
     }
@@ -578,12 +597,21 @@ export class MarkdownEditor extends VimEditor {
     const parts = [];
     const previous = this.rendered ?? new Map();
     const next = new Map();
-    const cached = (key, make) => {
-      const node = previous.get(key)?.pop() ?? make();
+    // Identical blocks (every blank-line gap) share a key, so they are taken
+    // in document order: reversing them moved every node on every draw
+    // (Neon paint review round 3, P2.1).
+    const taken = new Map();
+    const reuse = (key) => {
+      const index = taken.get(key) ?? 0;
+      taken.set(key, index + 1);
+      return previous.get(key)?.[index] ?? null;
+    };
+    const keep = (key, node) => {
       if (!next.has(key)) next.set(key, []);
       next.get(key).push(node);
       return node;
     };
+    const cached = (key, make) => keep(key, reuse(key) ?? make());
     let at = 0;
     let drewCursor = false;
     const slice = (from, to) => decoder.decode(bytes.subarray(from, to));
@@ -627,9 +655,15 @@ export class MarkdownEditor extends VimEditor {
       // ordinary raw path takes over, which is also what a stale block range
       // and a half-typed row land on.
       if (block.type === "pipe_table" && !inBlock) {
-        parts.push(cached(`table\0${text}`, () => renderTable(text, null, draw).node));
-        at = end;
-        continue;
+        // A stale range may no longer hold a table; then it renders as a
+        // plain block below (Neon paint review round 3, P1.2).
+        const key = `table\0${text}`;
+        const node = reuse(key) ?? renderTable(text, null, draw)?.node ?? null;
+        if (node !== null) {
+          parts.push(keep(key, node));
+          at = end;
+          continue;
+        }
       }
       const table = block.type === "pipe_table" ? renderTable(text, cursor - start, draw) : null;
       if (table !== null && table.drewCursor) {
@@ -677,7 +711,12 @@ export class MarkdownEditor extends VimEditor {
   }
 
   /** A whole-buffer replacement invalidates every cached range. */
+  forgetView() {
+    this.rendered = null;
+  }
+
   replaceAll(text) {
+    this.rendered = null;
     this.blocks = null;
     this.guests = [];
     this.spans = [];

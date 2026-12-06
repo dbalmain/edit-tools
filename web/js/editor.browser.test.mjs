@@ -318,6 +318,63 @@ test("a deleted fence's language never moves onto the prose before it", async ()
   assert.deepEqual(await page("editor.guests"), []);
 });
 
+test("new lines and text at a block boundary draw before the reparse, near a table too", async () => {
+  // Reparse held: the draw sees only the edit's own range update. A new line
+  // above a block used to be prepended to it (so a heading drew "\n# Heading",
+  // and a table's range stopped holding a table and draw() threw), and text
+  // typed after a rule was hidden under the <hr>.
+  const cases = [
+    { text: "hello\n\n# Heading\n", at: 0, keys: ["o", "n", "e", "w", "<Esc>"], want: ["hello", "new", "Heading"] },
+    { text: "hello\n\n| a | b |\n| - | - |\n| 1 | 2 |\n", at: 0, keys: ["o", "n", "e", "w", "<Esc>", "j", "j"], want: ["hello", "new"] },
+    { text: "---\n\nnext\n", at: 4, keys: ["i", "h", "i", "<Esc>", "j"], want: ["hi", "next"] },
+    { text: "Top.\n\n| a | b |\n| - | - |\n| 1 | 2 |\n", at: 16, keys: ["d", "d", "k", "k", "k"], want: ["Top."] },
+  ];
+  for (const { text, at, keys, want } of cases) {
+    await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);
+    await waitFor("editor.blocks !== null");
+    await page(`editor.scheduleReparse = () => {}; editor.editor.jumpTo(${at}); editor.render()`);
+    for (const k of keys) await page(`editor.handle(${JSON.stringify(k)})`);
+    const shown = await page("editor.code.textContent");
+    for (const word of want) assert.ok(shown.includes(word), `${JSON.stringify(word)} in ${JSON.stringify(shown)} for ${JSON.stringify(text)}`);
+    assert.equal(await page("[...editor.code.querySelectorAll('pre.md-code')].some((pre) => pre.textContent.startsWith('\\n'))"), false);
+  }
+});
+
+test("a cursor move redraws only the blocks it touched", async () => {
+  const sections = Array.from({ length: 40 }, (_, i) => `## Section ${i}\n\nText ${i}.\n\n\`\`\`python\nx = ${i}\n\`\`\`\n`);
+  await page(`mount({ markdown: true, text: ${JSON.stringify(sections.join("\n"))} })`);
+  await waitFor("editor.spans.length > 0");
+  await page(`editor.handle("j"); editor.handle("j");
+    window.inserts = 0;
+    const real = Node.prototype.insertBefore;
+    editor.code.insertBefore = function (...args) { inserts++; return real.apply(this, args); };`);
+  for (const k of ["j", "j", "j", "k"]) await page(`editor.handle(${JSON.stringify(k)})`);
+  assert.ok(await page("inserts") <= 8, `insertBefore ran ${await page("inserts")} times for 4 moves`);
+});
+
+test("a browser edit inside a reused block is redrawn from the buffer", async () => {
+  const text = "First paragraph.\n\nSecond paragraph.\n";
+  await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);
+  await waitFor("editor.blocks?.length === 2");
+  await page(`editor.focus(); editor.editor.jumpTo(18); editor.handle("A")`);
+  // An edit the browser would not let us cancel, inside the block the caret
+  // is not in: that block's node is reused across draws, so it must be dropped.
+  await page(`const first = editor.code.querySelector(".md-rendered");
+    const walker = document.createTreeWalker(first, NodeFilter.SHOW_TEXT);
+    walker.nextNode().data = "AUTOCORRECTED ";
+    editor.view.dispatchEvent(new InputEvent("input", { inputType: "insertReplacementText" }))`);
+  assert.equal(await page("editor.code.textContent.includes('AUTOCORRECTED')"), false);
+  // IME composition with the native selection inside that block.
+  await page(`const sel = getSelection(); sel.removeAllRanges();
+    const range = document.createRange(); range.setStart(editor.code.querySelector(".md-rendered").firstChild, 0);
+    range.collapse(true); sel.addRange(range)`);
+  await command("Input.imeSetComposition", { text: "漢", selectionStart: 1, selectionEnd: 1 });
+  await command("Input.insertText", { text: "漢字" });
+  await waitFor("!editor.composing");
+  assert.equal(await page("editor.text()"), "First paragraph.\n\nSecond paragraph.漢字\n");
+  assert.equal(await page("editor.code.textContent.startsWith('First paragraph.')"), true, await page("editor.code.textContent"));
+});
+
 test("a slow parse of an earlier buffer never installs its ranges over a newer one", async () => {
   const first = "# A\n\n```rust\nfn main() { let x = 1; }\n```\n";
   const second = "# 你好世界\n\nAnother paragraph with 中文 characters here.\n";

@@ -421,12 +421,6 @@ pre.diff .hunk { color: var(--ink-faint); display: block; }
 /* Rendered markdown, drawn over the same monospace grid the raw block uses so
  * a block does not jump when the cursor enters it. */
 .md-rendered { font-family: var(--ui); display: block; margin: 0; }
-/* Off-screen blocks skip layout. Every keystroke redraws the caret's block and
-   scrolls to it, which forces layout; without this a 2,000-line page with 125
-   coloured fences took 27.5 ms a keystroke, with it 7.4 ms. `auto` remembers each
-   block's last rendered height, so the scrollbar settles once a block has been
-   seen. (Neon paint review round 2, P2.1.) */
-.vici-code > .md-rendered { content-visibility: auto; contain-intrinsic-size: auto 1.5em; }
 .md-h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; }
 .md-h2 { font-size: 1.3rem; font-weight: 700; }
 .md-h3 { font-size: 1.1rem; font-weight: 600; }

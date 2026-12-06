@@ -145,7 +145,9 @@ export class VimEditor {
     view.addEventListener("cut", refuse);
     view.addEventListener("drop", refuse);
     view.addEventListener("input", (event) => {
-      if (!event.isComposing) this.render();
+      if (event.isComposing) return;
+      this.forgetView();
+      this.render();
     });
     view.addEventListener("compositionstart", () => {
       this.composing = true;
@@ -153,6 +155,7 @@ export class VimEditor {
     view.addEventListener("compositionend", (event) => {
       this.composing = false;
       this.commitText(event.data);
+      this.forgetView();
       this.render();
     });
 
@@ -268,6 +271,13 @@ export class VimEditor {
       .join("");
     this.cursorEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
+
+  /**
+   * The browser may have edited the view's DOM itself (IME preedit, an edit it
+   * would not let us cancel), wherever its selection was. A subclass that
+   * reuses DOM between draws must drop it here; this one rebuilds every draw.
+   */
+  forgetView() {}
 
   render() {
     // The browser owns the preedit range until compositionend. Replacing
