@@ -31,6 +31,8 @@ The parse layer is copied rather than imported out of `../../harness/`, so
 re-emitted as `web/vendor/runtime.mjs` with its `module.exports` line replaced.
 That is the whole transformation: same bytes otherwise, so the browser runs the
 same formatter the scorer does rather than a port of it.
+`runtime-js/highlight.js` becomes `web/vendor/highlight.mjs` the same way, and
+`packages/<lang>.highlight.json` is copied to `web/data/highlight/<lang>.json`.
 """
 
 import argparse

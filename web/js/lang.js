@@ -84,18 +84,30 @@ export async function packageFor(name) {
 /**
  * One language's highlight rules, loaded, or null when it has none.
  *
- * Kilobytes, fetched on the first fence in that language. A missing or
- * refused package is cached as null, so a fence in it stays plain rather
- * than refetching on every reparse.
+ * Kilobytes, fetched on the first fence in that language. A missing (404)
+ * or refused package is cached as null, so a fence in it stays plain rather
+ * than refetching on every reparse. A network error or another failed status
+ * is not cached, so the next reparse tries again (Neon paint review P3.1).
  */
 export async function highlightFor(name) {
   if (!highlights.has(name)) {
     const pending = (async () => {
+      let response;
       try {
-        const response = await fetch(new URL(`highlight/${name}.json`, DATA));
-        return response.ok ? loadPackage(await response.json()) : null;
+        response = await fetch(new URL(`highlight/${name}.json`, DATA));
       } catch {
+        highlights.delete(name);
         return null;
+      }
+      if (response.status === 404) return null;
+      if (!response.ok) {
+        highlights.delete(name);
+        return null;
+      }
+      try {
+        return loadPackage(await response.json());
+      } catch {
+        return null; // a refused or malformed package stays refused
       }
     })();
     highlights.set(name, pending);
@@ -104,20 +116,36 @@ export async function highlightFor(name) {
 }
 
 /**
- * Scope spans for the guest regions of `tree`, as `{ start, end, scope }`
- * byte ranges in document order.
+ * Scope spans inside the guest regions of `tree`, as `{ start, end, scope }`
+ * byte ranges in document order. `guests` are `{ start, end, language }`.
  *
- * Only guests are painted: the host's own package is left out, so markdown
- * prose stays plain and only fenced code is coloured.
+ * Only guest regions are painted: the host's own language is never loaded,
+ * and a span outside every guest region (the highlighter stains host ERROR
+ * nodes whatever packages it holds) is dropped, so markdown prose stays plain
+ * (Neon paint review P2.4).
  */
 export async function guestSpans(tree, guests) {
   const loaded = new Map();
-  for (const name of new Set(guests)) {
+  for (const name of new Set(guests.map((guest) => guest.language))) {
+    if (name === tree.language) continue;
     const pkg = await highlightFor(name);
     if (pkg !== null) loaded.set(name, pkg);
   }
   if (loaded.size === 0) return [];
-  return highlight(tree, loaded);
+  // Outermost painted regions, sorted, so one pass keeps the spans inside them.
+  const regions = [];
+  for (const { start, end } of guests.filter((guest) => loaded.has(guest.language)).sort((a, b) => a.start - b.start)) {
+    const last = regions[regions.length - 1];
+    if (last && start < last.end) last.end = Math.max(last.end, end);
+    else regions.push({ start, end });
+  }
+  const kept = [];
+  let i = 0;
+  for (const span of highlight(tree, loaded)) {
+    while (i < regions.length && regions[i].end <= span.start) i++;
+    if (i < regions.length && span.start >= regions[i].start && span.end <= regions[i].end) kept.push(span);
+  }
+  return kept;
 }
 
 /**

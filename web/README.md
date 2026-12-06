@@ -21,7 +21,7 @@ data has changed, which is the common case.
 
 `./test.sh` also needs the blobs: `probe_injection_parity.py` and
 `probe_secondary_grammar.py` read `data/blobs/`, `harness/lang_format.test.mjs`
-reads the go and json tables and `data/injections.json` and
+reads the go, json and python tables and `data/injections.json` and
 `data/secondaries.json`, and the suite fails at the start if any of them is
 missing.
 It does not run `gen.py` itself, and does not need `vendor/` -- that copy is
@@ -62,11 +62,14 @@ either, so deleting them is always safe.
 - `data/divergences/<lang>.json` -- both texts, the diff and the ledger verdict
 - `data/blobs/<lang>.blob.json` -- transcoded parse tables, 6 KB to 7.3 MB
 - `data/packages/<lang>.json` -- the formatting packages, copied
+- `data/highlight/<lang>.json` -- the highlight rules, copied from
+  `packages/<lang>.highlight.json`
 - `vendor/vici/` -- the editing core, copied from `~/w/vici/js/src`
 - `vendor/ts_*.mjs` -- the parse layer, copied from `harness/`
 - `vendor/runtime.mjs` -- `runtime-js/bundle.js` with its one CommonJS export
   line rewritten as ESM. Otherwise byte-identical, so the browser runs the same
   formatter the scorer does.
+- `vendor/highlight.mjs` -- `runtime-js/highlight.js`, the same way
 
 ## Inside a fenced code block, it is that language
 
@@ -86,7 +89,10 @@ Two things follow, and both are visible:
   is markdown again, which is what the range the guest parser actually covered
   says -- not a guess from the info string.
 
-Guest tables are fetched only when a document routes to them, so a markdown
+- The fence is **coloured** by the guest's highlight rules, raw or rendered.
+  Only code blocks are painted; markdown prose stays plain.
+
+Guest tables and highlight rules are fetched only when a document routes to them, so a markdown
 page with no fences never pays for one.
 
 ## The inline grammar is a second table, fetched the same way

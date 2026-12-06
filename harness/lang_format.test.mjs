@@ -64,14 +64,16 @@ registerHooks({
 
 const lang = await import("../web/js/lang.js");
 
-// `data/packages/` is a copy of `packages/`; read the source so a stale copy
-// cannot stand in for it. Everything else under `data/` is generated.
+// `data/packages/` and `data/highlight/` are copies of `packages/`; read the
+// source so a stale copy cannot stand in for it. Everything else under `data/` is generated.
 const fetches = [];
 globalThis.fetch = async (url) => {
   const href = String(url);
   fetches.push(href);
   const path = href.split("/web/data/")[1];
-  const file = path.startsWith("packages/") ? new URL(path, ROOT) : new URL(`web/data/${path}`, ROOT);
+  const file = path.startsWith("packages/") ? new URL(path, ROOT)
+    : path.startsWith("highlight/") ? new URL(`packages/${path.slice("highlight/".length).replace(/\.json$/, ".highlight.json")}`, ROOT)
+    : new URL(`web/data/${path}`, ROOT);
   const body = await readFile(file, "utf8");
   return { ok: true, status: 200, json: async () => JSON.parse(body) };
 };
@@ -268,11 +270,22 @@ for (const [label, source, width, definitions, wraps = false] of [
   });
 }
 
+// The regions `ts_inject` stamped with a guest language, as the editor collects them.
+function guestRegions(tree) {
+  const out = [];
+  const walk = (node) => {
+    if (node.language !== undefined) out.push({ start: node.start, end: node.end, language: node.language });
+    for (const child of node.children ?? []) walk(child);
+  };
+  walk(tree.root);
+  return out;
+}
+
 test("guestSpans paints only inside guest fences, and a language without rules stays plain", async () => {
   prepare();
   const text = "Prose with `def` in it.\n\n```python\ndef f():\n    return 1\n```\n\n```go\n" + GO + "```\n";
   const tree = await lang.parse(text, "markdown");
-  const spans = await lang.guestSpans(tree, ["python", "go"]);
+  const spans = await lang.guestSpans(tree, guestRegions(tree));
   const bytes = new TextEncoder().encode(text);
   const fence = new TextEncoder().encode(text.slice(0, text.indexOf("```python"))).length;
   const word = (span) => new TextDecoder().decode(bytes.subarray(span.start, span.end));
@@ -282,4 +295,18 @@ test("guestSpans paints only inside guest fences, and a language without rules s
   assert.ok(spans.some((span) => span.scope === "keyword" && word(span) === "package"), "the go fence is painted too");
   assert.ok(askedFor("highlight/python.json") && askedFor("highlight/go.json"));
   assert.equal(await lang.highlightFor("nosuch"), null);
+});
+
+test("guestSpans leaves host errors and the host language alone", async () => {
+  prepare();
+  // An unfinished fence opener at the end is a host ERROR node; the painted
+  // python fence before it must not make it paint.
+  const text = "```python\ndef f(): pass\n```\n\n```python";
+  const tree = await lang.parse(text, "markdown");
+  const fenceEnd = new TextEncoder().encode(text.slice(0, text.indexOf("```\n\n") + 3)).length;
+  const guests = [...guestRegions(tree), { start: 0, end: fenceEnd, language: "markdown" }];
+  const spans = await lang.guestSpans(tree, guests);
+  assert.ok(spans.length > 0);
+  assert.ok(spans.every((span) => span.end <= fenceEnd), JSON.stringify(spans));
+  assert.ok(!askedFor("highlight/markdown.json"), "the host language's rules are never fetched");
 });

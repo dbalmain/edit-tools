@@ -12,7 +12,7 @@
 //
 // `web/js/lang.js` imports `../vendor/` at module level, and that directory
 // is written by `./web/gen.py` (which also needs a vici checkout). A clean
-// checkout has neither, so this file remaps those four imports to stubs
+// checkout has neither, so this file remaps those imports to stubs
 // before loading `lang.js`. Flag resolution and which URLs `fetch` is asked
 // for are the claims; CST agreement is the corpus probe, and the real
 // loader's laziness is `ts_secondary.test.mjs`.
@@ -109,6 +109,11 @@ const STUBS = {
         secondary: Array.isArray(tree.secondary) && tree.secondary.length > 0,
       });
     }
+    export class Refusal extends Error {}
+  `,
+  "../vendor/highlight.mjs": `
+    export function highlight() { return []; }
+    export function loadPackage(raw) { return raw; }
     export class Refusal extends Error {}
   `,
 };

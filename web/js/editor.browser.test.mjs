@@ -270,6 +270,67 @@ test("a fenced block is painted with its language's highlight scopes, and prose 
   assert.deepEqual(raw.painted, ["def", "return"]);
 });
 
+test("deleting a fence before the reparse never paints the text that moves into its place", async () => {
+  const source = "Intro.\n\n```nosuch\nplain unknown code here\n```\n\nMiddle prose.\n\n```python\ndef foo():\n    return 'bar'\n```\n";
+  await page(`mount({ markdown: true, text: ${JSON.stringify(source)} })`);
+  await waitFor("editor.code.querySelector('.hl-keyword') !== null");
+  // Hold the reparse, so only the edit's own span update is under test.
+  await page(`editor.scheduleReparse = () => {}; editor.editor.jumpTo(${new TextEncoder().encode(source.slice(0, source.indexOf("```python"))).length}); editor.render()`);
+  for (const k of ["4", "d", "d"]) await page(`editor.handle(${JSON.stringify(k)})`);
+  assert.equal(await page("editor.text().includes('def foo')"), false);
+  assert.deepEqual(await page(`[...editor.code.querySelectorAll("[class^='hl-']")].map((el) => el.textContent)`), []);
+  assert.equal(await page("editor.spans.every((s, i, a) => i === 0 || a[i - 1].start <= s.start)"), true);
+});
+
+test("a slow parse of an earlier buffer never installs its ranges over a newer one", async () => {
+  const first = "# A\n\n```rust\nfn main() { let x = 1; }\n```\n";
+  const second = "# 你好世界\n\nAnother paragraph with 中文 characters here.\n";
+  await page(`
+    window.release = null;
+    const real = window.fetch;
+    window.fetch = async (url, ...rest) => {
+      if (String(url).endsWith("highlight/rust.json") && window.release === null) await new Promise((go) => { window.release = go; });
+      return real(url, ...rest);
+    };
+    mount({ markdown: true, text: ${JSON.stringify(first)} });
+  `);
+  await waitFor("typeof window.release === 'function'");
+  await page(`editor.replaceAll(${JSON.stringify(second)})`);
+  await waitFor("editor.blocks?.length === 2");
+  await page("window.release(); window.release = () => {}");
+  await delay(300);
+  await page("editor.editor.jumpTo(1); editor.render()");
+  assert.equal(await page("editor.code.textContent.includes('\\uFFFD')"), false);
+  assert.equal(await page("editor.code.querySelector(\"[class^='hl-']\")"), null);
+  assert.equal(await page("editor.code.querySelector('pre.md-code')"), null);
+});
+
+test("a dotted scope paints with both classes, and the caret draws once at every offset of a raw fence", async () => {
+  const source = "```python\nx = 'a\\n'\n\nif x:\n    pass\n```\n";
+  await page(`mount({ markdown: true, text: ${JSON.stringify(source)} })`);
+  await waitFor("editor.code.querySelector('.hl-string-escape') !== null");
+  assert.equal(await page("editor.code.querySelector('.hl-string-escape').className"), "hl-string hl-string-escape");
+  const length = new TextEncoder().encode(source).length;
+  const bad = await page(`(() => {
+    const bad = [];
+    const bytes = new TextEncoder().encode(editor.text());
+    for (let at = 0; at < ${length}; at++) {
+      if ((bytes[at] & 0xc0) === 0x80) continue;
+      editor.editor.jumpTo(at);
+      editor.render();
+      const carets = editor.code.querySelectorAll(".vici-cursor").length;
+      // On a newline or at EOF the caret draws a placeholder space; drop it.
+      const clone = editor.code.cloneNode(true);
+      const caret = clone.querySelector(".vici-cursor");
+      if (caret && caret.textContent === " " && (at >= bytes.length || bytes[at] === 10)) caret.textContent = "";
+      const text = clone.textContent;
+      if (carets !== 1 || !text.startsWith(editor.text().replace(/\\n$/, ""))) bad.push([at, carets, text]);
+    }
+    return bad;
+  })()`);
+  assert.deepEqual(bad, []);
+});
+
 test("native IME commits literal less-than characters as text", async () => {
   const text = "a<b <Esc> 😀";
   await page("editor.focus()");

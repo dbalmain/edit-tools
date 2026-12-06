@@ -30,6 +30,7 @@ for path in \
     web/data/blobs/cpp.blob.json \
     web/data/blobs/php.blob.json \
     web/data/blobs/powershell.blob.json \
+    web/data/blobs/python.blob.json \
     web/data/injections.json \
     web/data/secondaries.json
 do

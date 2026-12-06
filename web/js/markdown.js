@@ -240,9 +240,55 @@ function paint(into, text, base, spans, cursor = null, plain = (el, t) => el.app
   });
 }
 
-/** The spans overlapping `[start, end)`, from a list sorted by start. */
-function spansIn(spans, start, end) {
-  return spans.filter((span) => span.end > start && span.start < end);
+/**
+ * Highlight spans carried across one edit, from `old` bytes to `now` bytes.
+ *
+ * Not `shift`: that moves coarse ranges by the cursor, and the cursor after
+ * `dd` or `x` is not where the bytes changed, so leaf spans slid backwards
+ * onto earlier text (Neon paint review P2.1). Here the changed region is
+ * found exactly, as the common prefix and suffix of the two buffers. A span
+ * before it stays, a span after it slides by the size change, and a span
+ * touching it is dropped until the next reparse colours it again. The result
+ * stays sorted.
+ */
+function editedSpans(spans, old, now) {
+  if (spans.length === 0) return spans;
+  const limit = Math.min(old.length, now.length);
+  let prefix = 0;
+  while (prefix < limit && old[prefix] === now[prefix]) prefix++;
+  let suffix = 0;
+  while (suffix < limit - prefix && old[old.length - 1 - suffix] === now[now.length - 1 - suffix]) suffix++;
+  const changedEnd = old.length - suffix;
+  if (prefix === changedEnd && old.length === now.length) return spans;
+  const delta = now.length - old.length;
+  const out = [];
+  for (const span of spans) {
+    if (span.end <= prefix) out.push(span);
+    else if (span.start >= changedEnd) out.push({ start: span.start + delta, end: span.end + delta, scope: span.scope });
+  }
+  return out;
+}
+
+/**
+ * Scopes that get no colour in app.css. Wrapping them would only add DOM
+ * nodes (31% of spans on a Python-heavy page; Neon paint review P2.2).
+ */
+const UNPAINTED = new Set(["variable", "parameter", "property"]);
+
+/**
+ * The paintable spans overlapping `[start, end)`, read from `spans` (sorted by
+ * start) from index `from`. Returns the spans and the index the next, later
+ * block can start from, so a draw walks the list once.
+ */
+function spansIn(spans, from, start, end) {
+  let i = from;
+  while (i < spans.length && spans[i].end <= start) i++;
+  const next = i;
+  const out = [];
+  for (; i < spans.length && spans[i].start < end; i++) {
+    if (!UNPAINTED.has(spans[i].scope)) out.push(spans[i]);
+  }
+  return { spans: out, next };
 }
 
 /**
@@ -328,29 +374,43 @@ export class MarkdownEditor extends VimEditor {
     /** Indent width and comment marker per guest language, fetched once each. */
     this.syntaxes = new Map();
     this.reparseTimer = null;
+    /** Bumped by every scheduled reparse, so a slower, older one can't install its result. */
+    this.generation = 0;
     this.scheduleReparse(0);
   }
 
   /** Re-derive block ranges from a real parse, after `delay` ms of quiet. */
   scheduleReparse(delay = 150) {
     clearTimeout(this.reparseTimer);
+    const generation = ++this.generation;
     this.reparseTimer = setTimeout(async () => {
       const text = this.editor.text();
+      let blocks = null; // fall back to plain text rather than to a wrong shape
+      let guests = [];
+      let spans = [];
       try {
         const tree = await parse(text, "markdown");
-        this.blocks = flatten(tree.root);
-        this.guests = guestsOf(tree.root);
-        for (const guest of this.guests) {
+        blocks = flatten(tree.root);
+        guests = guestsOf(tree.root);
+        for (const guest of guests) {
           if (this.syntaxes.has(guest.language)) continue;
           this.syntaxes.set(guest.language, await syntaxOf(guest.language));
         }
-        this.spans = await guestSpans(tree, this.guests.map((guest) => guest.language));
+        spans = await guestSpans(tree, guests);
       } catch {
-        this.blocks = null; // fall back to plain text rather than to a wrong shape
-        this.guests = [];
-        this.spans = [];
+        blocks = null;
+        guests = [];
+        spans = [];
       }
-      if (this.editor.text() === text) this.render();
+      // Every await above can outlast an edit or a newer reparse. A result for
+      // text the buffer no longer holds would be sliced against the wrong
+      // bytes, so only the newest parse of the current text is installed, all
+      // three lists at once (Neon paint review P1.1).
+      if (generation !== this.generation || this.editor.text() !== text) return;
+      this.blocks = blocks;
+      this.guests = guests;
+      this.spans = spans;
+      this.render();
     }, delay);
   }
 
@@ -482,6 +542,15 @@ export class MarkdownEditor extends VimEditor {
     };
 
     const draw = (into, text, offset) => this.drawText(into, text, offset);
+    // One pass over the sorted spans for the whole draw; only fences and the
+    // raw block can use them.
+    let spanAt = 0;
+    const spansFor = (start, end) => {
+      const found = spansIn(this.spans, spanAt, start, end);
+      spanAt = found.next;
+      return found.spans;
+    };
+    const PAINTED_BLOCKS = new Set(["fenced_code_block", "indented_code_block"]);
 
     for (const block of blocks) {
       const start = Math.min(block.start, bytes.length);
@@ -502,11 +571,14 @@ export class MarkdownEditor extends VimEditor {
       } else if (inBlock) {
         const span = document.createElement("span");
         span.className = "md-block-raw";
-        paint(span, text, start, spansIn(this.spans, start, end), cursor - start, draw);
+        // Only code blocks are coloured, raw or rendered alike: an HTML block
+        // holds guest spans too, but its rendered form is prose (Neon paint
+        // review P3.2).
+        paint(span, text, start, PAINTED_BLOCKS.has(block.type) ? spansFor(start, end) : [], cursor - start, draw);
         this.code.append(span);
         drewCursor = true;
       } else {
-        this.code.append(renderBlock({ type: block.type, text, start }, spansIn(this.spans, start, end)));
+        this.code.append(renderBlock({ type: block.type, text, start }, PAINTED_BLOCKS.has(block.type) ? spansFor(start, end) : []));
       }
       at = end;
     }
@@ -552,11 +624,13 @@ export class MarkdownEditor extends VimEditor {
    */
   patch(before, after) {
     if (!this.blocks) return;
-    const delta = encoder.encode(after).length - encoder.encode(before).length;
+    const old = encoder.encode(before);
+    const now = encoder.encode(after);
+    this.spans = editedSpans(this.spans, old, now);
+    const delta = now.length - old.length;
     if (delta === 0) return;
     const cursor = this.editor.cursor;
     shift(this.blocks, delta, cursor);
     shift(this.guests, delta, cursor);
-    shift(this.spans, delta, cursor);
   }
 }
