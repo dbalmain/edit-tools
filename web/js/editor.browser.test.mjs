@@ -417,6 +417,22 @@ test("splitting a paragraph keeps every other block's node, and identical blocks
   assert.equal(await page("[...editor.code.querySelectorAll('.md-rendered')].includes(window.first)"), false);
 });
 
+test("the caret at the first column of a block directly after another opens that block", async () => {
+  for (const [text, at, raw] of [
+    ["# Same\n# Same\nEnd\n", 7, "# Same\n"],
+    ["# Heading\nParagraph text.\n", 10, "Paragraph text.\n"],
+    ["# Heading\n```python\nx = 1\n```\n", 10, "```python\n"],
+  ]) {
+    await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);
+    await waitFor("editor.blocks?.length >= 2");
+    await page(`editor.editor.jumpTo(${at}); editor.render()`);
+    const opened = await page("[...editor.code.querySelectorAll('.md-block-raw')].map((node) => node.textContent)");
+    assert.equal(opened.length, 1, JSON.stringify(opened));
+    assert.ok(opened[0].startsWith(raw.replace(/\n$/, "")), `${JSON.stringify(opened[0])} opened for ${JSON.stringify(text)}`);
+    assert.equal(await page("editor.code.querySelectorAll('.md-block-raw:first-child .vici-cursor').length === 0 || editor.code.querySelector('.md-block-raw').previousSibling !== null"), true);
+  }
+});
+
 test("a browser edit inside a reused block is redrawn from the buffer", async () => {
   const text = "First paragraph.\n\nSecond paragraph.\n";
   await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);

@@ -407,51 +407,71 @@ function shift(ranges, edit, { gaps = true } = {}) {
 }
 
 /**
- * Resolve a draw's plan against `parent`'s current children and put the
- * result in place. `plan` holds nodes (the caret's, always fresh) and
- * `{ key, make }` entries; `keys` maps each reused-able node to its key.
- * Returns the key map for the next draw.
- *
- * Matched from both ends: the longest run of equal keys at the start, then
- * at the end, reuses those children. What is left in the middle is matched
- * index for index when the lengths agree -- every cursor move, and every edit
- * that keeps the block count -- and is built fresh otherwise. An edit that
- * adds or removes blocks rebuilds only the blocks between the first and last
- * change, however many there are, and no node is ever handed to a different
- * occurrence of the same text (Neon paint review round 5, P2.1).
+ * Whether the caret at `cursor` is inside the block `[start, end)`. A block
+ * that ends with its newline does not hold the offset after it: that is the
+ * first column of the next line, which belongs to the next block or gap. One
+ * that ends without a newline (at the end of the text, or before a newline it
+ * leaves out) holds its end, the end of its last line (Neon paint review
+ * round 6).
  */
-function place(parent, plan, keys) {
+function holds(bytes, start, end, cursor) {
+  return cursor >= start && (cursor < end || (cursor === end && bytes[end - 1] !== 10));
+}
+
+/**
+ * Resolve a draw's plan against `parent`'s current children and put the
+ * result in place. Each plan entry is `{ slot, node }` (a caret node, built)
+ * or `{ slot, key, make }`; `seen` maps each child to the `{ slot, key }` it
+ * was drawn for. Returns the map for the next draw.
+ *
+ * The slot says what a node draws, raw or rendered, so the two lists are
+ * aligned by slot: the longest run of equal slots at the start, then at the
+ * end, pairs those children, and what is left in the middle is paired index
+ * for index when its lengths agree -- every cursor move, and every edit that
+ * keeps the block count. A pair reuses the old node only when both are
+ * rendered with the same key (text and colours); anything unpaired is built
+ * fresh. So an edit rebuilds only the blocks between its first and last
+ * change, however many, and no node is handed to a different occurrence of
+ * the same text (Neon paint review rounds 5 and 6).
+ */
+function place(parent, plan, seen) {
   const old = [...parent.childNodes];
-  const next = new WeakMap();
+  const was = (node) => seen.get(node) ?? {};
   const nodes = new Array(plan.length).fill(null);
-  const keyOf = (node) => keys.get(node);
-  const wanted = (entry) => (entry instanceof Node ? undefined : entry.key);
-  // The caret's node has no key on either side, so the runs step over it.
-  const same = (entry, node) => wanted(entry) === keyOf(node);
+  const pair = (i, j) => {
+    const entry = plan[i];
+    const before = was(old[j]);
+    if (entry.key !== undefined && before.key === entry.key) nodes[i] = old[j];
+  };
+  // An entry with no slot (the caret past the last line) has no counterpart,
+  // so each run steps over one on its own side.
   let lo = 0;
-  while (lo < plan.length && lo < old.length && same(plan[lo], old[lo])) {
-    if (wanted(plan[lo]) !== undefined) nodes[lo] = old[lo];
-    lo++;
+  let oldLo = 0;
+  for (let i = 0, j = 0; i < plan.length; ) {
+    if (plan[i].slot === undefined) i++;
+    else if (j < old.length && was(old[j]).slot === undefined) j++;
+    else if (j < old.length && was(old[j]).slot === plan[i].slot) {
+      pair(i++, j++);
+      [lo, oldLo] = [i, j];
+    } else break;
   }
-  let oldHi = old.length;
   let newHi = plan.length;
-  while (newHi > lo && oldHi > lo && same(plan[newHi - 1], old[oldHi - 1])) {
-    newHi--;
-    oldHi--;
-    if (wanted(plan[newHi]) !== undefined) nodes[newHi] = old[oldHi];
+  let oldHi = old.length;
+  for (let i = newHi, j = oldHi; i > lo; ) {
+    if (plan[i - 1].slot === undefined) i--;
+    else if (j > oldLo && was(old[j - 1]).slot === undefined) j--;
+    else if (j > oldLo && was(old[j - 1]).slot === plan[i - 1].slot) {
+      pair(--i, --j);
+      [newHi, oldHi] = [i, j];
+    } else break;
   }
-  if (newHi - lo === oldHi - lo) {
-    for (let i = lo; i < newHi; i++) {
-      const key = wanted(plan[i]);
-      if (key !== undefined && keyOf(old[i]) === key) nodes[i] = old[i];
-    }
+  if (newHi - lo === oldHi - oldLo) {
+    for (let i = lo; i < newHi; i++) pair(i, oldLo + i - lo);
   }
+  const next = new WeakMap();
   plan.forEach((entry, i) => {
-    if (entry instanceof Node) nodes[i] = entry;
-    else {
-      nodes[i] ??= entry.make();
-      next.set(nodes[i], entry.key);
-    }
+    nodes[i] = entry.node ?? nodes[i] ?? entry.make();
+    next.set(nodes[i], { slot: entry.slot, key: entry.key });
   });
   reconcile(parent, nodes);
   return next;
@@ -582,7 +602,7 @@ export class MarkdownEditor extends VimEditor {
       if (block.type !== "pipe_table") continue;
       const start = Math.min(block.start, bytes.length);
       const end = Math.min(block.end, bytes.length);
-      if (cursor < start || cursor > end) continue;
+      if (!holds(bytes, start, end, cursor)) continue;
       const table = tableSlots(decoder.decode(bytes.subarray(start, end)));
       if (table !== null) return { table, base: start };
     }
@@ -657,11 +677,13 @@ export class MarkdownEditor extends VimEditor {
     // (every blank-line gap, a repeated `---`) share a key, and handing a node
     // to a different occurrence moves it, which moved hundreds of nodes a
     // keystroke and carried a selection to the wrong copy (Neon paint review
-    // rounds 3 to 5). So the draw first plans its nodes -- a caret node as
-    // built, every other one as a key -- and `place` matches the plan against
-    // the current children from both ends; see there.
+    // rounds 3 to 5). So the draw first plans its nodes and `place` matches
+    // the plan against the current children from both ends; see there. Every
+    // entry names its slot (what it draws, raw or rendered); a caret node is
+    // pushed as built, every other one as a key and how to make it.
     const parts = [];
-    const cached = (key, make) => parts.push({ key, make });
+    const cached = (slot, key, make) => parts.push({ slot, key, make });
+    const built = (slot, node) => parts.push({ slot, node });
     let at = 0;
     let drewCursor = false;
     const slice = (from, to) => decoder.decode(bytes.subarray(from, to));
@@ -675,10 +697,10 @@ export class MarkdownEditor extends VimEditor {
       if (!drewCursor && cursor >= from && cursor < to) {
         const span = document.createElement("span");
         this.drawText(span, text, cursor - from);
-        parts.push(span);
+        built(`gap\0${text}`, span);
         drewCursor = true;
       } else {
-        cached(`gap\0${text}`, () => document.createTextNode(text));
+        cached(`gap\0${text}`, `gap\0${text}`, () => document.createTextNode(text));
       }
     };
 
@@ -699,7 +721,8 @@ export class MarkdownEditor extends VimEditor {
       if (end <= start || start < at) continue;
       gap(at, start);
       const text = slice(start, end);
-      const inBlock = !drewCursor && cursor >= start && cursor <= end;
+      const slot = `${block.type}\0${text}`;
+      const inBlock = !drewCursor && holds(bytes, start, end, cursor);
       // A table draws itself even while the caret is in it. If it declined to
       // hold the caret it cannot be used, or the caret would vanish -- so the
       // ordinary raw path takes over, which is also what a stale block range
@@ -708,14 +731,14 @@ export class MarkdownEditor extends VimEditor {
         // A stale range may no longer hold a table; then it renders as a
         // plain block below (Neon paint review round 3, P1.2).
         if (tableSlots(text) !== null) {
-          cached(`table\0${text}`, () => renderTable(text, null, draw).node);
+          cached(slot, `table\0${text}`, () => renderTable(text, null, draw).node);
           at = end;
           continue;
         }
       }
       const table = block.type === "pipe_table" && inBlock ? renderTable(text, cursor - start, draw) : null;
       if (table !== null && table.drewCursor) {
-        parts.push(table.node);
+        built(slot, table.node);
         drewCursor = true;
       } else if (inBlock) {
         const span = document.createElement("span");
@@ -724,19 +747,19 @@ export class MarkdownEditor extends VimEditor {
         // holds guest spans too, but its rendered form is prose (Neon paint
         // review P3.2).
         paint(span, text, start, PAINTED_BLOCKS.has(block.type) ? spansFor(start, end) : [], cursor - start, draw);
-        parts.push(span);
+        built(slot, span);
         drewCursor = true;
       } else {
         const spans = PAINTED_BLOCKS.has(block.type) ? spansFor(start, end) : [];
         const colours = spans.map((span) => `${span.start - start},${span.end - start},${span.scope}`).join(";");
-        cached(`${block.type}\0${text}\0${colours}`, () => renderBlock({ type: block.type, text, start }, spans));
+        cached(slot, `${slot}\0${colours}`, () => renderBlock({ type: block.type, text, start }, spans));
       }
       at = end;
     }
     gap(at, bytes.length);
     // A cursor past everything the stale block list covers still has to be
     // drawn, or the caret vanishes until the next parse lands.
-    if (!drewCursor) parts.push(this.caret(" "));
+    if (!drewCursor) built(undefined, this.caret(" "));
     this.rendered = place(this.code, parts, this.rendered ?? new WeakMap());
     this.drawStatus();
   }
@@ -750,10 +773,13 @@ export class MarkdownEditor extends VimEditor {
   dispatch(key, options) {
     const before = this.editor.text();
     this.patched = before;
-    super.dispatch(key, options);
+    try {
+      super.dispatch(key, options);
+      this.catchUp();
+    } finally {
+      this.patched = undefined;
+    }
     const after = this.editor.text();
-    this.catchUp();
-    this.patched = undefined;
     if (after === before) return;
     this.scheduleReparse();
     this.options.onChange?.(after);
