@@ -368,6 +368,11 @@ const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
  * or a rule (Neon paint review round 3, P2.3). At most one range grows, so
  * neighbours never overlap.
  *
+ * That newline rule is for blocks, which blank-line gaps separate. A guest
+ * region sits between its fence lines, so a line opened at its first or last
+ * line (`O`, `o`) is still inside it: pass `{ gaps: false }` and an insertion
+ * at either end grows it (round 4, P2.1).
+ *
  * This used to follow the cursor, which after `dd` or `4dd` is not where the
  * bytes changed, so the deleted range slid back over the block before it
  * (Neon paint review round 2, P2.2).
@@ -376,8 +381,10 @@ const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
  * and the same edit moved both; a second copy that drifted would put the caret
  * in one block and the syntax rules of another.
  */
-function shift(ranges, edit) {
-  const { prefix, changedEnd, delta, insertsLine, afterLine } = edit;
+function shift(ranges, edit, { gaps = true } = {}) {
+  const { prefix, changedEnd, delta } = edit;
+  const insertsLine = gaps && edit.insertsLine;
+  const afterLine = gaps && edit.afterLine;
   const insertion = prefix === changedEnd;
   const growsStart = insertion && !insertsLine;
   const startsHere = growsStart && ranges.some((range) => range.start === prefix);
@@ -398,6 +405,13 @@ function shift(ranges, edit) {
   }
   return out;
 }
+
+/**
+ * How far past the last reused node a draw looks for the next one. An edit
+ * adds or removes a node or two (the caret's raw block, a split paragraph);
+ * a larger change rebuilds the nodes after it once.
+ */
+const NEARBY = 3;
 
 /**
  * Make `parent`'s children exactly `nodes`, in order, leaving any node that is
@@ -594,21 +608,42 @@ export class MarkdownEditor extends VimEditor {
     // keystroke cost a full style and layout pass over the page -- 24 ms of a
     // 33 ms draw on a 2,000-line page with 125 fences (Neon paint review
     // round 2, P2.1).
+    //
+    // A reused node is matched by position, not just by key: identical blocks
+    // (every blank-line gap, a repeated `---`) share a key, and handing a node
+    // to a different occurrence moves it, which moved hundreds of nodes a
+    // keystroke and carried a selection to the wrong copy (Neon paint review
+    // rounds 3 and 4). So for each key, take the first unused node at or after
+    // the last one taken, and only within a few places of it.
     const parts = [];
-    const previous = this.rendered ?? new Map();
-    const next = new Map();
-    // Identical blocks (every blank-line gap) share a key, so they are taken
-    // in document order: reversing them moved every node on every draw
-    // (Neon paint review round 3, P2.1).
-    const taken = new Map();
+    const keys = this.rendered ?? new WeakMap();
+    const old = [...this.code.childNodes];
+    const positions = new Map();
+    old.forEach((node, index) => {
+      const key = keys.get(node);
+      if (key === undefined) return;
+      if (!positions.has(key)) positions.set(key, []);
+      positions.get(key).push(index);
+    });
+    const used = new Set();
+    const heads = new Map();
+    let after = 0;
     const reuse = (key) => {
-      const index = taken.get(key) ?? 0;
-      taken.set(key, index + 1);
-      return previous.get(key)?.[index] ?? null;
+      const found = positions.get(key);
+      if (found === undefined) return null;
+      let head = heads.get(key) ?? 0;
+      while (head < found.length && (found[head] < after || used.has(found[head]))) head++;
+      heads.set(key, head);
+      // Only a node near where this one belongs: a match further on is a
+      // different occurrence, which a fresh node is cheaper than moving.
+      const index = found[head];
+      if (index === undefined || index - after > NEARBY) return null;
+      used.add(index);
+      after = index + 1;
+      return old[index];
     };
     const keep = (key, node) => {
-      if (!next.has(key)) next.set(key, []);
-      next.get(key).push(node);
+      keys.set(node, key);
       return node;
     };
     const cached = (key, make) => keep(key, reuse(key) ?? make());
@@ -665,7 +700,7 @@ export class MarkdownEditor extends VimEditor {
           continue;
         }
       }
-      const table = block.type === "pipe_table" ? renderTable(text, cursor - start, draw) : null;
+      const table = block.type === "pipe_table" && inBlock ? renderTable(text, cursor - start, draw) : null;
       if (table !== null && table.drewCursor) {
         parts.push(table.node);
         drewCursor = true;
@@ -689,7 +724,7 @@ export class MarkdownEditor extends VimEditor {
     // A cursor past everything the stale block list covers still has to be
     // drawn, or the caret vanishes until the next parse lands.
     if (!drewCursor) parts.push(this.caret(" "));
-    this.rendered = next;
+    this.rendered = keys;
     reconcile(this.code, parts);
     this.drawStatus();
   }
@@ -710,11 +745,11 @@ export class MarkdownEditor extends VimEditor {
     this.options.onChange?.(after);
   }
 
-  /** A whole-buffer replacement invalidates every cached range. */
   forgetView() {
     this.rendered = null;
   }
 
+  /** A whole-buffer replacement invalidates every cached range. */
   replaceAll(text) {
     this.rendered = null;
     this.blocks = null;
@@ -733,7 +768,7 @@ export class MarkdownEditor extends VimEditor {
     const edit = editRegion(encoder.encode(before), encoder.encode(after));
     if (edit === null) return;
     this.blocks = shift(this.blocks, edit);
-    this.guests = shift(this.guests, edit);
+    this.guests = shift(this.guests, edit, { gaps: false });
     this.spans = editedSpans(this.spans, edit);
   }
 }

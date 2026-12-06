@@ -328,6 +328,7 @@ test("new lines and text at a block boundary draw before the reparse, near a tab
     { text: "hello\n\n| a | b |\n| - | - |\n| 1 | 2 |\n", at: 0, keys: ["o", "n", "e", "w", "<Esc>", "j", "j"], want: ["hello", "new"] },
     { text: "---\n\nnext\n", at: 4, keys: ["i", "h", "i", "<Esc>", "j"], want: ["hi", "next"] },
     { text: "Top.\n\n| a | b |\n| - | - |\n| 1 | 2 |\n", at: 16, keys: ["d", "d", "k", "k", "k"], want: ["Top."] },
+    { text: "hello\n\n```python\nx = 1\n```\n", at: 0, keys: ["o", "n", "e", "w", "<Esc>", "G"], want: ["hello", "new", "x = 1"] },
   ];
   for (const { text, at, keys, want } of cases) {
     await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);
@@ -350,6 +351,31 @@ test("a cursor move redraws only the blocks it touched", async () => {
     editor.code.insertBefore = function (...args) { inserts++; return real.apply(this, args); };`);
   for (const k of ["j", "j", "j", "k"]) await page(`editor.handle(${JSON.stringify(k)})`);
   assert.ok(await page("inserts") <= 8, `insertBefore ran ${await page("inserts")} times for 4 moves`);
+});
+
+test("a line opened at either end of a fence keeps the fence's language", async () => {
+  const text = "```python\ndef f():\n    return 1\n```\n";
+  const lines = text.split("\n");
+  const lineStart = (n) => new TextEncoder().encode(lines.slice(0, n).join("\n") + (n ? "\n" : "")).length;
+  for (const [line, keys] of [[2, ["o"]], [3, ["O"]], [1, ["O"]], [0, ["o"]]]) {
+    await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);
+    await waitFor("editor.guests.length === 1");
+    await page(`editor.scheduleReparse = () => {}; editor.editor.jumpTo(${lineStart(line)}); editor.render()`);
+    for (const k of [...keys, "x"]) await page(`editor.handle(${JSON.stringify(k)})`);
+    assert.equal(await page("editor.syntax().language"), "python", `${keys} on line ${line}`);
+  }
+});
+
+test("moving onto one of several identical blocks moves no other node", async () => {
+  const sections = Array.from({ length: 30 }, (_, i) => `Text ${i}.\n\n---\n\n\n`);
+  await page(`mount({ markdown: true, text: ${JSON.stringify(sections.join(""))} })`);
+  await waitFor("editor.blocks?.length > 30");
+  await page(`window.inserts = 0;
+    const real = Node.prototype.insertBefore;
+    editor.code.insertBefore = function (...args) { inserts++; return real.apply(this, args); };`);
+  // Down through the first rule and the double blank line, then back up.
+  for (const k of ["j", "j", "j", "j", "j", "k", "k", "k", "k", "k"]) await page(`editor.handle(${JSON.stringify(k)})`);
+  assert.ok(await page("inserts") <= 20, `insertBefore ran ${await page("inserts")} times for 10 moves`);
 });
 
 test("a browser edit inside a reused block is redrawn from the buffer", async () => {
