@@ -100,3 +100,64 @@ test("java: a try-with-resources local in a field initializer's lambda is a vari
   const source = "class T { Runnable r = () -> { try (var stream = open()) { stream.close(); } catch (Exception e) {} }; }";
   assert.deepEqual(scopesOf("java", source, "stream"), ["variable", "variable"]);
 });
+
+// Neon highlight review, 2026-12-06. Tokens the grammars emit that no list
+// named, and rows that took the wrong node inside an attribute or a C++
+// declarator. None of these constructs is in the corpus.
+test("c: GNU and MSVC extension keywords are keywords", () => {
+  const source = "__inline__ void f(int * __restrict__ p) { __asm__ __volatile__(\"nop\"); }\n__declspec(dllexport) void __stdcall g(void) {}";
+  for (const word of ["__inline__", "__restrict__", "__asm__", "__volatile__", "__declspec", "__stdcall"]) {
+    assert.deepEqual(scopesOf("c", source, word), ["keyword"], word);
+  }
+  assert.deepEqual(scopesOf("c", "void f(void) { asm(\"nop\"); }", "asm"), ["keyword"]);
+});
+
+test("c: in a GNU attribute the attribute is the decorator and its argument a variable", () => {
+  const source = "__attribute__((cleanup(release))) int y;";
+  assert.deepEqual(scopesOf("c", source, "cleanup"), ["decorator"]);
+  assert.deepEqual(scopesOf("c", source, "release"), ["variable"]);
+});
+
+test("c: a scoped attribute's prefix is a namespace and :: is punctuation", () => {
+  const source = "[[gnu::unused]] int z;";
+  assert.deepEqual(scopesOf("c", source, "gnu"), ["namespace"]);
+  assert.deepEqual(scopesOf("c", source, "::"), ["punctuation"]);
+});
+
+test("cpp: __attribute__ is a keyword and its attribute a decorator", () => {
+  const source = "__attribute__((aligned(16))) int v;";
+  assert.deepEqual(scopesOf("cpp", source, "__attribute__"), ["keyword"]);
+  assert.deepEqual(scopesOf("cpp", source, "aligned"), ["decorator"]);
+});
+
+test("cpp: a qualified value in a requires clause or a declarator's template argument is a variable", () => {
+  const source = "template<typename T> void f(T x) requires (ns::sub::flag) {}\ntemplate<typename T, int N> void Holder<T, (a::b::limit + 1)>::method() {}";
+  assert.deepEqual(scopesOf("cpp", source, "flag"), ["variable"]);
+  assert.deepEqual(scopesOf("cpp", source, "limit"), ["variable"]);
+  assert.deepEqual(scopesOf("cpp", source, "method"), ["function"]);
+});
+
+test("csharp: fixed, attribute targets and #nullable options are keywords; u8 is part of the string", () => {
+  const source = "[assembly: Foo]\n#nullable enable warnings\nclass C { [field: Bar] int f; unsafe void M(int[] arr) { fixed (int* p = arr) {} } System.ReadOnlySpan<byte> u = \"hi\"u8; int type; }";
+  for (const word of ["assembly", "warnings", "fixed"]) assert.deepEqual(scopesOf("csharp", source, word), ["keyword"], word);
+  assert.deepEqual(scopesOf("csharp", source, "field"), ["keyword"]);
+  assert.deepEqual(scopesOf("csharp", source, "\"hi\"u8"), ["string"]);
+  // A field named after a target keyword stays an identifier, painted
+  // variable as before (the package's first note).
+  assert.deepEqual(scopesOf("csharp", source, "type"), ["variable"]);
+});
+
+test("php: the var property modifier is a keyword", () => {
+  assert.deepEqual(scopesOf("php", "<?php\nclass A { var $x; }\n", "var"), ["keyword"]);
+});
+
+test("powershell: a doubled quote in a string is string; a path command and --% arguments are painted", () => {
+  const source = "$a = \"say \"\"hi\"\"\"\n. $PSScriptRoot\\helpers.ps1\nicacls X: --% /grant A:(CI)F\n";
+  assert.deepEqual(scopesOf("powershell", source, "\"\"hi"), [null]);
+  assert.deepEqual(scopesOf("powershell", source, "$PSScriptRoot\\helpers.ps1"), ["function"]);
+  assert.deepEqual(scopesOf("powershell", source, "--% /grant A:(CI)F"), ["string"]);
+});
+
+test("java: a string template's \\{ is punctuation", () => {
+  assert.deepEqual(scopesOf("java", "class T { String s = STR.\"Hi \\{name}!\"; }", "\\{"), ["punctuation"]);
+});

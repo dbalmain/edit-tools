@@ -87,7 +87,6 @@
     "try",
     "unset",
     "use",
-    "var",
     "while",
     "yield",
     "yield from"
@@ -183,7 +182,8 @@
     "<<<": "string",
     "`": "string",
     "$": "variable",
-    "primitive_type": "type"
+    "primitive_type": "type",
+    "var_modifier": "keyword"
   },
   "background": {
     "string": "string",
