@@ -415,7 +415,13 @@ function shift(ranges, edit, { gaps = true } = {}) {
  * round 6).
  */
 function holds(bytes, start, end, cursor) {
-  return cursor >= start && (cursor < end || (cursor === end && bytes[end - 1] !== 10));
+  if (cursor < start || cursor > end) return false;
+  if (cursor < end) return true;
+  // At the end: only the end of a line. A block that stops mid-line (an HTML
+  // element followed by another, a heading just joined to the next line) leaves
+  // that column to what follows (Neon paint review round 7, P2.1).
+  const atLineEnd = end === bytes.length || bytes[end] === 10 || bytes[end] === 13;
+  return bytes[end - 1] !== 10 && atLineEnd;
 }
 
 /**

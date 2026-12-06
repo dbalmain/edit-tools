@@ -422,6 +422,7 @@ test("the caret at the first column of a block directly after another opens that
     ["# Same\n# Same\nEnd\n", 7, "# Same\n"],
     ["# Heading\nParagraph text.\n", 10, "Paragraph text.\n"],
     ["# Heading\n```python\nx = 1\n```\n", 10, "```python\n"],
+    ["<div>a</div><div>b</div>\nNext\n", 12, "<div>b</div>"],
   ]) {
     await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);
     await waitFor("editor.blocks?.length >= 2");
@@ -431,6 +432,15 @@ test("the caret at the first column of a block directly after another opens that
     assert.ok(opened[0].startsWith(raw.replace(/\n$/, "")), `${JSON.stringify(opened[0])} opened for ${JSON.stringify(text)}`);
     assert.equal(await page("editor.code.querySelectorAll('.md-block-raw:first-child .vici-cursor').length === 0 || editor.code.querySelector('.md-block-raw').previousSibling !== null"), true);
   }
+});
+
+test("after J joins a heading to the next line, the caret on the joined text opens it", async () => {
+  await page(`mount({ markdown: true, text: "# Heading\\nNext\\n" })`);
+  await waitFor("editor.blocks?.length === 2");
+  await page(`editor.scheduleReparse = () => {}`);
+  for (const k of ["J", "l"]) await page(`editor.handle(${JSON.stringify(k)})`);
+  const opened = await page("[...editor.code.querySelectorAll('.md-block-raw')].map((node) => node.textContent)");
+  assert.deepEqual(opened.map((text) => text.trim()), ["Next"], JSON.stringify(opened));
 });
 
 test("a browser edit inside a reused block is redrawn from the buffer", async () => {
