@@ -407,11 +407,55 @@ function shift(ranges, edit, { gaps = true } = {}) {
 }
 
 /**
- * How far past the last reused node a draw looks for the next one. An edit
- * adds or removes a node or two (the caret's raw block, a split paragraph);
- * a larger change rebuilds the nodes after it once.
+ * Resolve a draw's plan against `parent`'s current children and put the
+ * result in place. `plan` holds nodes (the caret's, always fresh) and
+ * `{ key, make }` entries; `keys` maps each reused-able node to its key.
+ * Returns the key map for the next draw.
+ *
+ * Matched from both ends: the longest run of equal keys at the start, then
+ * at the end, reuses those children. What is left in the middle is matched
+ * index for index when the lengths agree -- every cursor move, and every edit
+ * that keeps the block count -- and is built fresh otherwise. An edit that
+ * adds or removes blocks rebuilds only the blocks between the first and last
+ * change, however many there are, and no node is ever handed to a different
+ * occurrence of the same text (Neon paint review round 5, P2.1).
  */
-const NEARBY = 3;
+function place(parent, plan, keys) {
+  const old = [...parent.childNodes];
+  const next = new WeakMap();
+  const nodes = new Array(plan.length).fill(null);
+  const keyOf = (node) => keys.get(node);
+  const wanted = (entry) => (entry instanceof Node ? undefined : entry.key);
+  // The caret's node has no key on either side, so the runs step over it.
+  const same = (entry, node) => wanted(entry) === keyOf(node);
+  let lo = 0;
+  while (lo < plan.length && lo < old.length && same(plan[lo], old[lo])) {
+    if (wanted(plan[lo]) !== undefined) nodes[lo] = old[lo];
+    lo++;
+  }
+  let oldHi = old.length;
+  let newHi = plan.length;
+  while (newHi > lo && oldHi > lo && same(plan[newHi - 1], old[oldHi - 1])) {
+    newHi--;
+    oldHi--;
+    if (wanted(plan[newHi]) !== undefined) nodes[newHi] = old[oldHi];
+  }
+  if (newHi - lo === oldHi - lo) {
+    for (let i = lo; i < newHi; i++) {
+      const key = wanted(plan[i]);
+      if (key !== undefined && keyOf(old[i]) === key) nodes[i] = old[i];
+    }
+  }
+  plan.forEach((entry, i) => {
+    if (entry instanceof Node) nodes[i] = entry;
+    else {
+      nodes[i] ??= entry.make();
+      next.set(nodes[i], entry.key);
+    }
+  });
+  reconcile(parent, nodes);
+  return next;
+}
 
 /**
  * Make `parent`'s children exactly `nodes`, in order, leaving any node that is
@@ -613,40 +657,11 @@ export class MarkdownEditor extends VimEditor {
     // (every blank-line gap, a repeated `---`) share a key, and handing a node
     // to a different occurrence moves it, which moved hundreds of nodes a
     // keystroke and carried a selection to the wrong copy (Neon paint review
-    // rounds 3 and 4). So for each key, take the first unused node at or after
-    // the last one taken, and only within a few places of it.
+    // rounds 3 to 5). So the draw first plans its nodes -- a caret node as
+    // built, every other one as a key -- and `place` matches the plan against
+    // the current children from both ends; see there.
     const parts = [];
-    const keys = this.rendered ?? new WeakMap();
-    const old = [...this.code.childNodes];
-    const positions = new Map();
-    old.forEach((node, index) => {
-      const key = keys.get(node);
-      if (key === undefined) return;
-      if (!positions.has(key)) positions.set(key, []);
-      positions.get(key).push(index);
-    });
-    const used = new Set();
-    const heads = new Map();
-    let after = 0;
-    const reuse = (key) => {
-      const found = positions.get(key);
-      if (found === undefined) return null;
-      let head = heads.get(key) ?? 0;
-      while (head < found.length && (found[head] < after || used.has(found[head]))) head++;
-      heads.set(key, head);
-      // Only a node near where this one belongs: a match further on is a
-      // different occurrence, which a fresh node is cheaper than moving.
-      const index = found[head];
-      if (index === undefined || index - after > NEARBY) return null;
-      used.add(index);
-      after = index + 1;
-      return old[index];
-    };
-    const keep = (key, node) => {
-      keys.set(node, key);
-      return node;
-    };
-    const cached = (key, make) => keep(key, reuse(key) ?? make());
+    const cached = (key, make) => parts.push({ key, make });
     let at = 0;
     let drewCursor = false;
     const slice = (from, to) => decoder.decode(bytes.subarray(from, to));
@@ -663,7 +678,7 @@ export class MarkdownEditor extends VimEditor {
         parts.push(span);
         drewCursor = true;
       } else {
-        parts.push(cached(`gap\0${text}`, () => document.createTextNode(text)));
+        cached(`gap\0${text}`, () => document.createTextNode(text));
       }
     };
 
@@ -692,10 +707,8 @@ export class MarkdownEditor extends VimEditor {
       if (block.type === "pipe_table" && !inBlock) {
         // A stale range may no longer hold a table; then it renders as a
         // plain block below (Neon paint review round 3, P1.2).
-        const key = `table\0${text}`;
-        const node = reuse(key) ?? renderTable(text, null, draw)?.node ?? null;
-        if (node !== null) {
-          parts.push(keep(key, node));
+        if (tableSlots(text) !== null) {
+          cached(`table\0${text}`, () => renderTable(text, null, draw).node);
           at = end;
           continue;
         }
@@ -716,7 +729,7 @@ export class MarkdownEditor extends VimEditor {
       } else {
         const spans = PAINTED_BLOCKS.has(block.type) ? spansFor(start, end) : [];
         const colours = spans.map((span) => `${span.start - start},${span.end - start},${span.scope}`).join(";");
-        parts.push(cached(`${block.type}\0${text}\0${colours}`, () => renderBlock({ type: block.type, text, start }, spans)));
+        cached(`${block.type}\0${text}\0${colours}`, () => renderBlock({ type: block.type, text, start }, spans));
       }
       at = end;
     }
@@ -724,8 +737,7 @@ export class MarkdownEditor extends VimEditor {
     // A cursor past everything the stale block list covers still has to be
     // drawn, or the caret vanishes until the next parse lands.
     if (!drewCursor) parts.push(this.caret(" "));
-    this.rendered = keys;
-    reconcile(this.code, parts);
+    this.rendered = place(this.code, parts, this.rendered ?? new WeakMap());
     this.drawStatus();
   }
 
@@ -737,12 +749,32 @@ export class MarkdownEditor extends VimEditor {
    */
   dispatch(key, options) {
     const before = this.editor.text();
+    this.patched = before;
     super.dispatch(key, options);
     const after = this.editor.text();
+    this.catchUp();
+    this.patched = undefined;
     if (after === before) return;
-    this.patch(before, after);
     this.scheduleReparse();
     this.options.onChange?.(after);
+  }
+
+  /**
+   * Carry the ranges up to the current text. Auto-indent asks `syntax()`
+   * mid-key, after the key opened a line but before `dispatch` finishes; on a
+   * fence's last line the new line is past the guest's old end, so without
+   * this it continued markdown's rules there (Neon paint review round 5, P2.2).
+   */
+  catchUp() {
+    const now = this.editor.text();
+    if (this.patched === undefined || now === this.patched) return;
+    this.patch(this.patched, now);
+    this.patched = now;
+  }
+
+  autoIndent(edit) {
+    this.catchUp();
+    super.autoIndent(edit);
   }
 
   forgetView() {

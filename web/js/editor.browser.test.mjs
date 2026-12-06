@@ -378,6 +378,45 @@ test("moving onto one of several identical blocks moves no other node", async ()
   assert.ok(await page("inserts") <= 20, `insertBefore ran ${await page("inserts")} times for 10 moves`);
 });
 
+test("a line opened at a fence's last line continues its comment and indent", async () => {
+  for (const [text, line, keys, want] of [
+    ["```python\ndef f():\n    # comment\n```\n", 2, ["o"], "    # comment\n    # \n"],
+    ["```python\ndef f():\n    # comment\n```\n", 2, ["A", "<CR>"], "    # comment\n    # \n"],
+    ["```rust\nfn main() {}\n```\n", 1, ["o", "f", "n", " ", "g", "(", ")", " ", "{", "<CR>"], "fn g() {\n    \n"],
+  ]) {
+    await page(`mount({ markdown: true, text: ${JSON.stringify(text)}, indent: 2, lineComment: null })`);
+    await waitFor("editor.guests.length === 1");
+    const at = new TextEncoder().encode(text.split("\n").slice(0, line).join("\n") + "\n").length;
+    await page(`editor.editor.jumpTo(${at}); editor.render()`);
+    for (const k of keys) await page(`editor.handle(${JSON.stringify(k)})`);
+    assert.ok((await page("editor.text()")).includes(want), `${JSON.stringify(want)} in ${JSON.stringify(await page("editor.text()"))}`);
+  }
+});
+
+test("splitting a paragraph keeps every other block's node, and identical blocks keep their own", async () => {
+  const sections = Array.from({ length: 30 }, (_, i) => `## Section ${i}\n\nText ${i} here.\n\n\`\`\`python\nx = ${i}\n\`\`\`\n`);
+  const text = sections.join("\n");
+  await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);
+  await waitFor("editor.spans.length > 0");
+  await page(`window.before = new Set(editor.code.querySelectorAll(".md-rendered"));
+    editor.editor.jumpTo(${new TextEncoder().encode(text.slice(0, text.indexOf("here."))).length}); editor.render()`);
+  for (const k of ["i", "<CR>", "<CR>", "<Esc>", "G"]) await page(`editor.handle(${JSON.stringify(k)})`);
+  await waitFor(`editor.blocks.length === ${30 * 3 + 1}`);
+  await delay(50);
+  const lost = await page("[...before].filter((node) => !node.isConnected).length");
+  assert.ok(lost <= 3, `${lost} rendered blocks were rebuilt`);
+
+  await page(`mount({ markdown: true, text: "# Same\\n# Same\\nEnd\\n" })`);
+  await waitFor("editor.blocks?.length === 3");
+  // The caret moves onto the first heading from the second: the first's old
+  // node must not reappear as the second (it would carry a selection there).
+  await page(`editor.editor.jumpTo(${"# Same\n# ".length}); editor.render();
+    window.first = editor.code.querySelectorAll(".md-rendered")[0];`);
+  await page(`editor.handle("k")`);
+  assert.equal(await page("editor.code.textContent.startsWith('# Same')"), true, "the caret is on the first heading");
+  assert.equal(await page("[...editor.code.querySelectorAll('.md-rendered')].includes(window.first)"), false);
+});
+
 test("a browser edit inside a reused block is redrawn from the buffer", async () => {
   const text = "First paragraph.\n\nSecond paragraph.\n";
   await page(`mount({ markdown: true, text: ${JSON.stringify(text)} })`);
