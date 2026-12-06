@@ -216,6 +216,12 @@
     {
       "parent": "catch_formal_parameter",
       "field": "name",
+      "type": "underscore_pattern",
+      "scope": "parameter"
+    },
+    {
+      "parent": "catch_formal_parameter",
+      "field": "name",
       "type": "identifier",
       "scope": "parameter"
     },
@@ -384,6 +390,11 @@
       "parent": "import_declaration",
       "type": "identifier",
       "scope": "namespace"
+    },
+    {
+      "ancestor": "annotation_argument_list",
+      "type": "identifier",
+      "scope": "variable"
     },
     {
       "ancestor": "module_declaration",

@@ -196,6 +196,11 @@
   },
   "context": [
     {
+      "parent": "property_hook",
+      "type": "name",
+      "scope": "keyword"
+    },
+    {
       "parent": "variable_name",
       "parent_field": "name",
       "ancestor": "property_element",
@@ -236,6 +241,12 @@
       "parent_field": "name",
       "ancestor": "variadic_parameter",
       "scope": "parameter"
+    },
+    {
+      "parent": "variable_name",
+      "parent_field": "name",
+      "ancestor": "static_variable_declaration",
+      "scope": "variable"
     },
     {
       "parent": "variable_name",

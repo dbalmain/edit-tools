@@ -153,11 +153,46 @@ test("php: the var property modifier is a keyword", () => {
 
 test("powershell: a doubled quote in a string is string; a path command and --% arguments are painted", () => {
   const source = "$a = \"say \"\"hi\"\"\"\n. $PSScriptRoot\\helpers.ps1\nicacls X: --% /grant A:(CI)F\n";
-  assert.deepEqual(scopesOf("powershell", source, "\"\"hi"), [null]);
+  assert.deepEqual(scopesOf("powershell", source, "\"say \"\"hi\"\"\""), ["string"]);
   assert.deepEqual(scopesOf("powershell", source, "$PSScriptRoot\\helpers.ps1"), ["function"]);
   assert.deepEqual(scopesOf("powershell", source, "--% /grant A:(CI)F"), ["string"]);
 });
 
 test("java: a string template's \\{ is punctuation", () => {
   assert.deepEqual(scopesOf("java", "class T { String s = STR.\"Hi \\{name}!\"; }", "\\{"), ["punctuation"]);
+});
+
+// Gemini highlight review, round 2.
+test("c and cpp: identifiers inside a GNU attribute's argument expressions stay variables", () => {
+  for (const language of ["c", "cpp"]) {
+    const source = "__attribute__((unused, aligned(ALIGN_BASE * 2))) int g;\n";
+    assert.deepEqual(scopesOf(language, source, "ALIGN_BASE"), ["variable"], language);
+    assert.deepEqual(scopesOf(language, source, "unused"), ["decorator"], language);
+  }
+});
+
+test("php: property hooks are keywords; a static variable in a catch block is a variable", () => {
+  const source = "<?php\nclass A { public string $n { get => 1; set(string $v) {} } }\ntry {} catch (E $e) { static $count = 0; }\n";
+  assert.deepEqual(scopesOf("php", source, "get"), ["keyword"]);
+  assert.deepEqual(scopesOf("php", source, "set"), ["keyword"]);
+  assert.deepEqual(scopesOf("php", source, "$count"), ["variable"]);
+  assert.deepEqual(scopesOf("php", source, "$e"), ["parameter"]);
+});
+
+test("java: an unnamed catch parameter is a parameter; a module annotation's argument is a variable", () => {
+  assert.deepEqual(scopesOf("java", "class T { void m() { try {} catch (Exception _) {} } }", "_"), ["parameter"]);
+  assert.deepEqual(scopesOf("java", "@MyAnn(value = CONST_VAL) module com.example.mod {}", "CONST_VAL"), ["variable"]);
+});
+
+test("csharp: an expression-bodied lambda's assignment target in an initializer is a variable", () => {
+  const source = "class T { void M() { var c = new Cfg { OnClick = () => count = 1 }; } }";
+  assert.deepEqual(scopesOf("csharp", source, "count"), ["variable"]);
+  assert.deepEqual(scopesOf("csharp", source, "OnClick"), ["property"]);
+});
+
+test("csharp: a file-based app directive is painted in full", () => {
+  const source = "#:package Newtonsoft.Json@13.0.3\nclass T {}\n";
+  assert.deepEqual(scopesOf("csharp", source, "#:package"), ["keyword"]);
+  assert.deepEqual(scopesOf("csharp", source, "Newtonsoft.Json"), ["string"]);
+  assert.deepEqual(scopesOf("csharp", source, "13.0.3"), ["string"]);
 });

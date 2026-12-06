@@ -273,6 +273,7 @@
     },
     {
       "ancestor": "attribute_specifier",
+      "parent": "argument_list",
       "type": "identifier",
       "scope": "decorator"
     },

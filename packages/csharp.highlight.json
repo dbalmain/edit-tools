@@ -242,7 +242,11 @@
     "\"": "string",
     "'": "string",
     "string_literal_encoding": "string",
-    "shebang_directive": "comment"
+    "shebang_directive": "comment",
+    "directive_kind": "keyword",
+    "directive_name": "string",
+    "directive_separator": "punctuation",
+    "directive_value": "string"
   },
   "background": {
     "interpolation_format_clause": "string"
@@ -599,6 +603,13 @@
       "field": "name",
       "type": "identifier",
       "scope": "property"
+    },
+    {
+      "parent": "assignment_expression",
+      "parent_field": "body",
+      "field": "left",
+      "type": "identifier",
+      "scope": "variable"
     },
     {
       "ancestor": "initializer_expression",
