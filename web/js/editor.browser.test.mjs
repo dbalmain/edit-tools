@@ -246,6 +246,30 @@ test("Markdown's idle reparse preserves native preedit until it commits", async 
   assert.match(await page("editor.code.textContent"), /words\.x漢字/);
 });
 
+test("a fenced block is painted with its language's highlight scopes, and prose is not", async () => {
+  const source = "# Title\n\nSome `def` prose.\n\n```python\ndef f(x):\n    return 'a'  # note\n```\n\n```nosuch\ndef g\n```\n";
+  await page(`mount({ markdown: true, text: ${JSON.stringify(source)} })`);
+  await waitFor("editor.code.querySelector('.hl-keyword') !== null");
+  const painted = () => page(`[...editor.code.querySelectorAll("[class^='hl-']")].map((el) => [el.className, el.textContent])`);
+  const rendered = await painted();
+  for (const [scope, text] of [["hl-keyword", "def"], ["hl-keyword", "return"], ["hl-string", "'a'"], ["hl-comment", "# note"], ["hl-function", "f"]]) {
+    assert.ok(rendered.some(([cls, t]) => cls.split(" ").includes(scope) && t === text), `${scope} ${text} in ${JSON.stringify(rendered)}`);
+  }
+  // Every painted element sits inside the python fence: prose, the heading and
+  // the unknown-language fence stay plain.
+  assert.equal(await page(`[...editor.code.querySelectorAll("[class^='hl-']")].every((el) => el.closest("pre.md-code") !== null)`), true);
+  assert.equal(await page(`[...editor.code.querySelectorAll("pre.md-code")][1].querySelector("[class^='hl-']")`), null);
+
+  // With the caret inside the fence, the block is drawn raw: still painted,
+  // still holding the caret, and its text still exactly the source.
+  await page(`editor.editor.jumpTo(${new TextEncoder().encode(source.slice(0, source.indexOf("return"))).length}); editor.render()`);
+  const raw = await page(`(() => { const b = editor.code.querySelector(".md-block-raw"); return { text: b.textContent, caret: b.querySelector(".vici-cursor")?.textContent, painted: [...b.querySelectorAll(".hl-keyword")].map((el) => el.textContent) }; })()`);
+  assert.equal(raw.text, "```python\ndef f(x):\n    return 'a'  # note\n```\n");
+  assert.equal(raw.caret, "r");
+  // The caret is drawn inside the keyword's element, so the keyword still reads whole.
+  assert.deepEqual(raw.painted, ["def", "return"]);
+});
+
 test("native IME commits literal less-than characters as text", async () => {
   const text = "a<b <Esc> 😀";
   await page("editor.focus()");

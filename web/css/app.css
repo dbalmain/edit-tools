@@ -29,6 +29,12 @@
   --cursor-ink: #ffffff;
   --add: #dff0e2;
   --del: #fbe4e0;
+  --hl-keyword: #7c3a8a;
+  --hl-string: #3d6b2f;
+  --hl-number: #8a5a15;
+  --hl-type: #255f8f;
+  --hl-function: #2c5b48;
+  --hl-escape: #9c4230;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
@@ -53,6 +59,12 @@
     --cursor-ink: #101315;
     --add: #1d3226;
     --del: #35201d;
+    --hl-keyword: #c99ad6;
+    --hl-string: #a6cf8f;
+    --hl-number: #d6a05f;
+    --hl-type: #84b4e0;
+    --hl-function: #7cc0a1;
+    --hl-escape: #e08c78;
   }
 }
 
@@ -75,6 +87,12 @@
   --cursor-ink: #101315;
   --add: #1d3226;
   --del: #35201d;
+  --hl-keyword: #c99ad6;
+  --hl-string: #a6cf8f;
+  --hl-number: #d6a05f;
+  --hl-type: #84b4e0;
+  --hl-function: #7cc0a1;
+  --hl-escape: #e08c78;
 }
 
 * { box-sizing: border-box; }
@@ -408,6 +426,18 @@ pre.diff .hunk { color: var(--ink-faint); display: block; }
 .md-h3 { font-size: 1.1rem; font-weight: 600; }
 .md-h4, .md-h5, .md-h6 { font-size: 1rem; font-weight: 600; }
 .md-quote { border-left: 3px solid var(--rule); padding-left: .8rem; color: var(--ink-soft); }
+/* Highlight scopes, from editor-tools' highlight packages (docs/highlight-design.md).
+   Variables, properties and parameters keep the text colour: colouring every
+   identifier is noise. */
+.hl-keyword { color: var(--hl-keyword); }
+.hl-string { color: var(--hl-string); }
+.hl-string-escape, .hl-string-special, .hl-regexp { color: var(--hl-escape); }
+.hl-number, .hl-constant { color: var(--hl-number); }
+.hl-type, .hl-namespace { color: var(--hl-type); }
+.hl-function, .hl-decorator, .hl-macro { color: var(--hl-function); }
+.hl-comment { color: var(--ink-faint); font-style: italic; }
+.hl-operator, .hl-punctuation { color: var(--ink-soft); }
+.hl-error { text-decoration: underline wavy var(--clay); text-decoration-skip-ink: none; }
 .md-code { font-family: var(--mono); font-size: 13px; background: var(--sunk); display: block; padding: .4rem .6rem; border-radius: 4px; }
 .md-rule { color: var(--ink-faint); }
 

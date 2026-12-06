@@ -14,6 +14,7 @@ import { injectAll } from "../vendor/ts_inject.mjs";
 import { attachSecondaries } from "../vendor/ts_secondary.mjs";
 import { project } from "../vendor/prose.mjs";
 import { format, Refusal } from "../vendor/runtime.mjs";
+import { highlight, loadPackage } from "../vendor/highlight.mjs";
 
 const DATA = new URL("../data/", import.meta.url);
 
@@ -24,6 +25,7 @@ let injections = null;
 let secondaries = null;
 const blobs = new Map();
 const packages = new Map();
+const highlights = new Map();
 const divergences = new Map();
 
 async function json(path) {
@@ -80,6 +82,45 @@ export async function packageFor(name) {
 }
 
 /**
+ * One language's highlight rules, loaded, or null when it has none.
+ *
+ * Kilobytes, fetched on the first fence in that language. A missing or
+ * refused package is cached as null, so a fence in it stays plain rather
+ * than refetching on every reparse.
+ */
+export async function highlightFor(name) {
+  if (!highlights.has(name)) {
+    const pending = (async () => {
+      try {
+        const response = await fetch(new URL(`highlight/${name}.json`, DATA));
+        return response.ok ? loadPackage(await response.json()) : null;
+      } catch {
+        return null;
+      }
+    })();
+    highlights.set(name, pending);
+  }
+  return highlights.get(name);
+}
+
+/**
+ * Scope spans for the guest regions of `tree`, as `{ start, end, scope }`
+ * byte ranges in document order.
+ *
+ * Only guests are painted: the host's own package is left out, so markdown
+ * prose stays plain and only fenced code is coloured.
+ */
+export async function guestSpans(tree, guests) {
+  const loaded = new Map();
+  for (const name of new Set(guests)) {
+    const pkg = await highlightFor(name);
+    if (pkg !== null) loaded.set(name, pkg);
+  }
+  if (loaded.size === 0) return [];
+  return highlight(tree, loaded);
+}
+
+/**
  * Whether this parse attaches secondary grammars.
  *
  * Default off: nothing in the editor reads `doc.secondary` yet, and attaching
@@ -120,6 +161,7 @@ export function resetAssets() {
   secondaries = null;
   blobs.clear();
   packages.clear();
+  highlights.clear();
   divergences.clear();
 }
 

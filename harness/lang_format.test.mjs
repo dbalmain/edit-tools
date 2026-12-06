@@ -31,6 +31,7 @@ import runtime from "../runtime-js/bundle.js";
 const ROOT = new URL("../", import.meta.url);
 const HARNESS = new URL("harness/", ROOT);
 const BUNDLE = new URL("runtime-js/bundle.js", ROOT);
+const HIGHLIGHT = new URL("runtime-js/highlight.js", ROOT);
 
 const RUNTIME = `
   import { createRequire } from "node:module";
@@ -39,12 +40,21 @@ const RUNTIME = `
   export const Refusal = runtime.Refusal;
 `;
 
+const HIGHLIGHTER = `
+  import { createRequire } from "node:module";
+  const hl = createRequire(${JSON.stringify(HIGHLIGHT.href)})(${JSON.stringify(HIGHLIGHT.pathname)});
+  export const highlight = hl.highlight;
+  export const loadPackage = hl.loadPackage;
+  export const Refusal = hl.Refusal;
+`;
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (context.parentURL?.endsWith("/web/js/lang.js") && specifier.startsWith("../vendor/")) {
       const name = specifier.slice("../vendor/".length);
-      const url = name === "runtime.mjs"
-        ? "data:text/javascript," + encodeURIComponent(RUNTIME)
+      const shims = { "runtime.mjs": RUNTIME, "highlight.mjs": HIGHLIGHTER };
+      const url = shims[name] !== undefined
+        ? "data:text/javascript," + encodeURIComponent(shims[name])
         : new URL(name, HARNESS).href;
       return { url, shortCircuit: true };
     }
@@ -257,3 +267,19 @@ for (const [label, source, width, definitions, wraps = false] of [
     if (wraps) assert.notEqual(js, source, "ordinary prose still wraps");
   });
 }
+
+test("guestSpans paints only inside guest fences, and a language without rules stays plain", async () => {
+  prepare();
+  const text = "Prose with `def` in it.\n\n```python\ndef f():\n    return 1\n```\n\n```go\n" + GO + "```\n";
+  const tree = await lang.parse(text, "markdown");
+  const spans = await lang.guestSpans(tree, ["python", "go"]);
+  const bytes = new TextEncoder().encode(text);
+  const fence = new TextEncoder().encode(text.slice(0, text.indexOf("```python"))).length;
+  const word = (span) => new TextDecoder().decode(bytes.subarray(span.start, span.end));
+  assert.ok(spans.length > 0);
+  assert.ok(spans.every((span) => span.start >= fence), "nothing painted in the prose before the first fence");
+  assert.deepEqual(spans.filter((span) => span.scope === "keyword").map(word).slice(0, 2), ["def", "return"]);
+  assert.ok(spans.some((span) => span.scope === "keyword" && word(span) === "package"), "the go fence is painted too");
+  assert.ok(askedFor("highlight/python.json") && askedFor("highlight/go.json"));
+  assert.equal(await lang.highlightFor("nosuch"), null);
+});

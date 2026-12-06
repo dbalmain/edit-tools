@@ -32,7 +32,7 @@
 // (the Confluence app in `atlassian-markdown`) imports `MarkdownEditor` and
 // constructs its own with its own text, formatter and `onWrite`.
 
-import { parse, syntaxOf } from "./lang.js";
+import { parse, syntaxOf, guestSpans } from "./lang.js";
 import { VimEditor } from "./editor.js";
 import { tableSlots } from "./host.js";
 import { NORMAL } from "../vendor/vici/index.js";
@@ -137,8 +137,8 @@ function renderTable(text, cursor, draw) {
   return { node, drewCursor };
 }
 
-/** One block's rendered form. */
-function renderBlock(block) {
+/** One block's rendered form. `spans` colour a fence's body; see `paint`. */
+function renderBlock(block, spans = []) {
   const text = block.text.replace(/\n+$/, "");
   const node = document.createElement("div");
   node.className = "md-rendered";
@@ -151,10 +151,11 @@ function renderBlock(block) {
     return node;
   }
   if (block.type === "fenced_code_block" || block.type === "indented_code_block") {
-    const body = text.replace(/^```[^\n]*\n?/, "").replace(/\n?```$/, "");
+    const opener = /^```[^\n]*\n?/.exec(text)?.[0] ?? "";
+    const body = text.slice(opener.length).replace(/\n?```$/, "");
     const pre = document.createElement("pre");
     pre.className = "md-code";
-    pre.textContent = body;
+    paint(pre, body, block.start + encoder.encode(opener).length, spans);
     node.append(pre);
     return node;
   }
@@ -189,6 +190,59 @@ function renderBlock(block) {
   // `render` rather than from here.
   inline(text, node);
   return node;
+}
+
+/** `string.escape` paints as both `hl-string` and `hl-string-escape`. */
+function scopeClass(scope) {
+  const parts = scope.split(".");
+  return parts.map((_, i) => `hl-${parts.slice(0, i + 1).join("-")}`).join(" ");
+}
+
+/**
+ * Append `text`, which starts at document byte `base`, with each highlight
+ * span wrapped in a scope-classed element. `plain(into, text, cursor)` draws
+ * an unpainted run, the caret included when `cursor` is not null, so the
+ * caret logic stays `drawText`'s alone.
+ *
+ * Spans come from the last real parse, shifted by every edit since, so they
+ * can be stale. A span that no longer falls on character boundaries would
+ * split a character; then the run is drawn plain, as it is between parses
+ * anyway, rather than as replacement characters.
+ */
+function paint(into, text, base, spans, cursor = null, plain = (el, t) => el.append(document.createTextNode(t))) {
+  const bytes = encoder.encode(text);
+  const end = base + bytes.length;
+  const pieces = [];
+  let at = base;
+  for (const span of spans) {
+    const from = Math.max(span.start, base);
+    const to = Math.min(span.end, end);
+    if (to <= from || from < at) continue;
+    if (from > at) pieces.push([at, from, null]);
+    pieces.push([from, to, span.scope]);
+    at = to;
+  }
+  if (pieces.length === 0) return plain(into, text, cursor);
+  if (at < end) pieces.push([at, end, null]);
+  const texts = pieces.map(([from, to]) => decoder.decode(bytes.subarray(from - base, to - base)));
+  if (texts.join("") !== text) return plain(into, text, cursor);
+  pieces.forEach(([from, to, scope], i) => {
+    const local = from - base;
+    const last = i === pieces.length - 1;
+    const here = cursor !== null && cursor >= local && (cursor < to - base || (last && cursor === to - base));
+    let target = into;
+    if (scope !== null) {
+      target = document.createElement("span");
+      target.className = scopeClass(scope);
+      into.append(target);
+    }
+    plain(target, texts[i], here ? cursor - local : null);
+  });
+}
+
+/** The spans overlapping `[start, end)`, from a list sorted by start. */
+function spansIn(spans, start, end) {
+  return spans.filter((span) => span.end > start && span.start < end);
 }
 
 /**
@@ -269,6 +323,8 @@ export class MarkdownEditor extends VimEditor {
     this.blocks = null;
     /** Injected regions from the same parse, patched the same way. */
     this.guests = [];
+    /** Highlight spans for guest regions, from the same parse, patched the same way. */
+    this.spans = [];
     /** Indent width and comment marker per guest language, fetched once each. */
     this.syntaxes = new Map();
     this.reparseTimer = null;
@@ -288,9 +344,11 @@ export class MarkdownEditor extends VimEditor {
           if (this.syntaxes.has(guest.language)) continue;
           this.syntaxes.set(guest.language, await syntaxOf(guest.language));
         }
+        this.spans = await guestSpans(tree, this.guests.map((guest) => guest.language));
       } catch {
         this.blocks = null; // fall back to plain text rather than to a wrong shape
         this.guests = [];
+        this.spans = [];
       }
       if (this.editor.text() === text) this.render();
     }, delay);
@@ -444,11 +502,11 @@ export class MarkdownEditor extends VimEditor {
       } else if (inBlock) {
         const span = document.createElement("span");
         span.className = "md-block-raw";
-        this.drawText(span, text, cursor - start);
+        paint(span, text, start, spansIn(this.spans, start, end), cursor - start, draw);
         this.code.append(span);
         drewCursor = true;
       } else {
-        this.code.append(renderBlock({ type: block.type, text }));
+        this.code.append(renderBlock({ type: block.type, text, start }, spansIn(this.spans, start, end)));
       }
       at = end;
     }
@@ -479,6 +537,7 @@ export class MarkdownEditor extends VimEditor {
   replaceAll(text) {
     this.blocks = null;
     this.guests = [];
+    this.spans = [];
     super.replaceAll(text);
     this.scheduleReparse(0);
   }
@@ -498,5 +557,6 @@ export class MarkdownEditor extends VimEditor {
     const cursor = this.editor.cursor;
     shift(this.blocks, delta, cursor);
     shift(this.guests, delta, cursor);
+    shift(this.spans, delta, cursor);
   }
 }
