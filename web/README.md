@@ -110,9 +110,9 @@ later:
   Reusing the painted runs and moving only the caret would fix it.
 - A markdown fence (````` ````markdown `````) has three problems, all from
   `harness/ts_inject.mjs`, and all present before colouring:
-  - Its own fences are found only when another fence on the page needs a table
-    loaded, because `injectAll` stops before its first splice when nothing new
-    loads.
+  - Its own fences are found only when another guest region on the page (a
+    fence, an HTML block) loads a table, because `injectAll` stops before its
+    first splice when nothing new loads.
   - Once it is spliced, each format adds one more blank line after an indented
     code line that ends the fence: the host's closing delimiter and the guest
     both emit the line break.

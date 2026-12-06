@@ -306,6 +306,15 @@ export class VimEditor {
   // -- input -----------------------------------------------------------
 
   onKeyDown(event) {
+    // A key outside any composition while one is still marked live: the IME
+    // was cancelled with neither compositionend nor a final insertText
+    // (Chromium, native selection on the view). Drop the abandoned preedit,
+    // or the guard in `render` would hide every later edit (Astra review).
+    if (this.composing && !event.isComposing && event.keyCode !== 229) {
+      this.composing = false;
+      this.committed = false;
+      this.forgetView();
+    }
     const key = keyOf(event);
     if (key === null) return;
     // A browser shortcut the page has no business eating. Ctrl-r is vici's
