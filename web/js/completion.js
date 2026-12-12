@@ -9,7 +9,7 @@ import { INSERT } from "../vendor/vici/index.js";
 import { sliceToByte } from "./host.js";
 import {
   byteOffsetToPosition,
-  positionToByteOffset,
+  rangeToByteSpan,
   decodeSemanticTokens,
   diagnosticsToByteSpans,
   DEFAULT_SEMANTIC_SCOPES,
@@ -138,10 +138,15 @@ export function attachCompletion(editor, options = {}) {
     popupEl.textContent = "";
   }
 
-  /** Synchronously drop open items that no longer match the buffer (Finding 2.2.3). */
+  /** Synchronously drop open items that no longer match the buffer (Findings 2.2.3, 2.4). */
   function refilterOpenItems() {
-    const { prefix } = prefixInfo();
-    if (prefix.length < minPrefix || !filterItems) {
+    const { prefix, lastChar } = prefixInfo();
+    if (
+      prefix.length === 0 ||
+      prefix.length < minPrefix ||
+      !filterItems ||
+      (lastChar && triggerCharacters.has(lastChar))
+    ) {
       close();
       return;
     }
@@ -155,7 +160,9 @@ export function attachCompletion(editor, options = {}) {
       return;
     }
     items = kept;
-    if (selectedIndex >= kept.length) selectedIndex = kept.length - 1;
+    // Reset to noselect immediately on narrowing so typing behaves the same
+    // before and after the debounced request resolves (Finding 2.4).
+    selectedIndex = -1;
     renderPopup();
   }
 
@@ -249,8 +256,7 @@ export function attachCompletion(editor, options = {}) {
     let endByte;
     let newText;
     if (item.textEdit?.range) {
-      startByte = positionToByteOffset(text, item.textEdit.range.start);
-      endByte = positionToByteOffset(text, item.textEdit.range.end);
+      ({ start: startByte, end: endByte } = rangeToByteSpan(text, item.textEdit.range));
       newText = item.textEdit.newText ?? "";
     } else {
       const { prefix } = prefixInfo();
@@ -271,10 +277,22 @@ export function attachCompletion(editor, options = {}) {
         // Common fast path: replacement starts with the exact bytes already typed
         // before the cursor and does not extend past the cursor -- just append the tail.
         // Committing keys keeps dot-repeat and macro replay exact here.
-        const existing = editor.editor.buffer.textIn(startByte, endByte);
+        const buf = editor.editor.buffer;
+        const rowStart = buf.rowStart(buf.rowOf(cursor));
+        const existing = buf.textIn(startByte, endByte);
         if (endByte === cursor && newText.startsWith(existing)) {
           const tail = newText.slice(existing.length);
           if (tail) editor.commitText(tail);
+        } else if (!item.textEdit && endByte === cursor && startByte >= rowStart) {
+          // Same-line prefix replacement without a server textEdit (e.g.
+          // case-insensitive "ST" -> "status"): replay <BS> + commitText inside
+          // the batch so dot-repeat (.) replays the completion (Finding 2.6).
+          while (editor.cursor > startByte) {
+            const prev = editor.cursor;
+            editor.dispatch("<BS>", { autoIndent: false });
+            if (editor.cursor >= prev) break;
+          }
+          if (newText) editor.commitText(newText);
         } else {
           // Arbitrary ranges (multi-line, ending before the cursor, …)
           // replace atomically; relative <Right>/<BS> replay cannot reach
@@ -314,7 +332,10 @@ export function attachCompletion(editor, options = {}) {
           const canFallBack =
             tabFallback && editor.editor.mode === INSERT && editor.text() === text && editor.cursor === cursor;
           close();
-          if (canFallBack) editor.dispatch("<Tab>", { autoIndent: false });
+          if (canFallBack) {
+            editor.dispatch("<Tab>", { autoIndent: false });
+            editor.render();
+          }
         }
         return;
       }
@@ -337,14 +358,31 @@ export function attachCompletion(editor, options = {}) {
         const canFallBack =
           tabFallback && editor.editor.mode === INSERT && editor.text() === text && editor.cursor === cursor;
         close();
-        if (canFallBack) editor.dispatch("<Tab>", { autoIndent: false });
+        if (canFallBack) {
+          editor.dispatch("<Tab>", { autoIndent: false });
+          editor.render();
+        }
         return;
       }
+      const prevSelectedLabel =
+        !selectLast && !selectFirst && open && selectedIndex >= 0
+          ? items[selectedIndex]?.label
+          : null;
       items = list;
       open = true;
       // Manual triggers select; auto-opened (typing) popups select
-      // nothing until the user navigates (Finding 3.3).
-      selectedIndex = selectLast ? items.length - 1 : selectFirst ? 0 : -1;
+      // nothing until the user navigates (Finding 3.3). If the user
+      // navigated during a pending debounce window, preserve that choice.
+      if (selectLast) {
+        selectedIndex = items.length - 1;
+      } else if (selectFirst) {
+        selectedIndex = 0;
+      } else if (prevSelectedLabel !== null) {
+        const idx = items.findIndex((item) => item.label === prevSelectedLabel);
+        selectedIndex = idx >= 0 ? idx : Math.min(selectedIndex, items.length - 1);
+      } else {
+        selectedIndex = -1;
+      }
       renderPopup();
     };
     if (immediate || debounceMs <= 0) {
