@@ -69,11 +69,18 @@ function linePrefixAtCursor(editor) {
  *
  * Keyboard convention (insert mode):
  *   * Typing a word prefix or trigger character requests completions (debounced).
+ *     An auto-opened popup selects nothing (`selectedIndex === -1`, Vim's
+ *     `completeopt=noselect`): until the user navigates, `<CR>` inserts a
+ *     newline instead of accepting item 0 and swallowing the line break
+ *     (review Finding 3.3).
  *   * `<C-n>` / `<C-p>` open completions immediately (selecting first / last),
  *     or step through items when the popup is already open.
  *   * `<Tab>` triggers completions when after a non-whitespace character and
- *     accepts when the popup is open (otherwise inserts a literal tab).
- *   * `<CR>` / `<Tab>` / `<C-y>` accept the selected item.
+ *     accepts when the popup is open (otherwise inserts a literal tab; a
+ *     Tab-triggered request that finds nothing also falls back to a
+ *     literal tab, Finding 3.4).
+ *   * `<CR>` accepts the selected item; `<Tab>` / `<C-y>` accept the
+ *     selected item, or the first item when nothing is selected.
  *   * `<Esc>` / `<C-e>` dismiss the popup without leaving insert mode.
  *   * `<C-c>` dismisses the popup and leaves insert mode.
  *
@@ -103,7 +110,7 @@ export function attachCompletion(editor, options = {}) {
   editor.host.append(popupEl);
 
   let items = [];
-  let selectedIndex = 0;
+  let selectedIndex = -1;
   let open = false;
   let requestId = 0;
   let timer = null;
@@ -126,7 +133,7 @@ export function attachCompletion(editor, options = {}) {
     if (!open && items.length === 0) return;
     open = false;
     items = [];
-    selectedIndex = 0;
+    selectedIndex = -1;
     popupEl.hidden = true;
     popupEl.textContent = "";
   }
@@ -218,7 +225,14 @@ export function attachCompletion(editor, options = {}) {
 
   function select(delta) {
     if (!open || items.length === 0) return;
-    selectedIndex = (selectedIndex + delta + items.length) % items.length;
+    // From the no-selection state, forward selects the first item and
+    // backward the last (Finding 3.3); otherwise step with wraparound.
+    selectedIndex =
+      selectedIndex < 0
+        ? delta > 0
+          ? 0
+          : items.length - 1
+        : (selectedIndex + delta + items.length) % items.length;
     renderPopup();
   }
 
@@ -274,7 +288,14 @@ export function attachCompletion(editor, options = {}) {
     return true;
   }
 
-  function request({ triggerKind = 1, triggerCharacter = null, selectLast = false, immediate = false } = {}) {
+  function request({
+    triggerKind = 1,
+    triggerCharacter = null,
+    selectLast = false,
+    selectFirst = false,
+    immediate = false,
+    tabFallback = false,
+  } = {}) {
     clearTimeout(timer);
     const id = ++requestId;
     const run = async () => {
@@ -287,7 +308,12 @@ export function attachCompletion(editor, options = {}) {
       try {
         raw = await options.complete({ text, cursor, position, prefix, triggerKind, triggerCharacter });
       } catch {
-        if (id === requestId) close();
+        if (id === requestId) {
+          const canFallBack =
+            tabFallback && editor.editor.mode === INSERT && editor.text() === text && editor.cursor === cursor;
+          close();
+          if (canFallBack) editor.dispatch("<Tab>", { autoIndent: false });
+        }
         return;
       }
       if (id !== requestId || editor.editor.mode !== INSERT || editor.text() !== text || editor.cursor !== cursor) {
@@ -303,12 +329,20 @@ export function attachCompletion(editor, options = {}) {
         });
       }
       if (list.length === 0) {
+        // A Tab that asked for completions and found none is a literal
+        // tab, not a swallowed keystroke (review Finding 3.4) -- but only
+        // when nothing has been typed over it in the meantime.
+        const canFallBack =
+          tabFallback && editor.editor.mode === INSERT && editor.text() === text && editor.cursor === cursor;
         close();
+        if (canFallBack) editor.dispatch("<Tab>", { autoIndent: false });
         return;
       }
       items = list;
       open = true;
-      selectedIndex = selectLast ? items.length - 1 : 0;
+      // Manual triggers select; auto-opened (typing) popups select
+      // nothing until the user navigates (Finding 3.3).
+      selectedIndex = selectLast ? items.length - 1 : selectFirst ? 0 : -1;
       renderPopup();
     };
     if (immediate || debounceMs <= 0) {
@@ -333,7 +367,17 @@ export function attachCompletion(editor, options = {}) {
           select(-1);
           return true;
         }
-        if (key === "<CR>" || key === "<Tab>" || key === "<C-y>") {
+        if (key === "<CR>") {
+          // With nothing selected (auto-opened popup), Enter is a newline
+          // as the user typed it, not an acceptance of item 0 (Finding 3.3).
+          if (selectedIndex < 0) {
+            close();
+            return false;
+          }
+          accept();
+          return true;
+        }
+        if (key === "<Tab>" || key === "<C-y>") {
           accept();
           return true;
         }
@@ -354,7 +398,7 @@ export function attachCompletion(editor, options = {}) {
 
       // Popup closed in insert mode: vi completion triggers.
       if (key === "<C-n>") {
-        request({ triggerKind: 1, selectLast: false, immediate: true });
+        request({ triggerKind: 1, selectFirst: true, immediate: true });
         return true;
       }
       if (key === "<C-p>") {
@@ -364,7 +408,7 @@ export function attachCompletion(editor, options = {}) {
       if (key === "<Tab>") {
         const { before } = prefixInfo();
         if (before.length > 0 && !/\s$/.test(before)) {
-          request({ triggerKind: 1, selectLast: false, immediate: true });
+          request({ triggerKind: 1, selectFirst: true, immediate: true, tabFallback: true });
           return true;
         }
         return false;
@@ -427,7 +471,7 @@ export function attachCompletion(editor, options = {}) {
     },
     popupEl,
     open(opts) {
-      request({ triggerKind: 1, immediate: true, ...opts });
+      request({ triggerKind: 1, selectFirst: true, immediate: true, ...opts });
     },
     close,
     select,

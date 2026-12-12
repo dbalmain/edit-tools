@@ -854,9 +854,12 @@ test("completion popup triggers on typing and vi keys, accepts with Enter/Tab pr
   await key("s", "KeyS", 83, "s");
   await waitFor("comp.isOpen");
   assert.deepEqual(await page("comp.items.map((x) => x.label)"), ["status", "service"]);
-  assert.equal(await page("comp.selectedIndex"), 0);
+  // Auto-opened popups select nothing (completeopt=noselect, Finding 3.3).
+  assert.equal(await page("comp.selectedIndex"), -1);
 
-  // Ctrl-N moves to "service", Ctrl-P wraps back to "status".
+  // Ctrl-N selects the first item, again moves to "service", Ctrl-P back to "status".
+  await page('editor.handle("<C-n>")');
+  assert.equal(await page("comp.selectedIndex"), 0);
   await page('editor.handle("<C-n>")');
   assert.equal(await page("comp.selectedIndex"), 1);
   assert.equal(await page('comp.popupEl.querySelector("[aria-selected=true] .vici-completion-label").textContent'), "service");
@@ -868,9 +871,10 @@ test("completion popup triggers on typing and vi keys, accepts with Enter/Tab pr
   assert.equal(await page("comp.isOpen"), false);
   await assertState("editor", "insert", "status");
 
-  // Trigger character ":" pops up status codes; Tab accepts the second item after Ctrl-N.
+  // Trigger character ":" pops up status codes; Tab accepts the second item after two Ctrl-N.
   await key(":", "Semicolon", 186, ":", 8);
   await waitFor("comp.isOpen && comp.items[0]?.label === '200'");
+  await page('editor.handle("<C-n>")');
   await page('editor.handle("<C-n>")');
   await key("Tab", "Tab", 9);
   assert.equal(await page("comp.isOpen"), false);
@@ -943,6 +947,7 @@ test("LspClient + attachLsp drive a real browser Web Worker for semantic tokens,
   await key("s", "KeyS", 83, "s");
   await key("t", "KeyT", 84, "t");
   await waitFor("lsp.completion.isOpen && lsp.completion.items[0]?.label === 'status'");
+  await page('editor.handle("<C-n>")');
   await key("Enter", "Enter", 13, "\r");
   assert.match(await page("editor.text()"), /\nstatus/);
 
@@ -971,12 +976,12 @@ test("the shipped lsp.html demo runs semantic tokens, diagnostics, and completio
   await waitFor("!lsp.diagnostics.barEl.hidden");
   assert.match(await page("lsp.diagnostics.barEl.textContent"), /Unresolved TODO/);
 
-  // Move to blank line 5 (0-based row 4), enter insert mode, type "st" -> "status", Enter accepts.
+  // Move to blank line 5 (0-based row 4), enter insert mode, type "st" -> "status", Tab accepts.
   await page('editor.handle("k"); editor.handle("k"); editor.handle("i")');
   await key("s", "KeyS", 83, "s");
   await key("t", "KeyT", 84, "t");
   await waitFor("lsp.completion.isOpen && lsp.completion.items[0]?.label === 'status'");
-  await key("Enter", "Enter", 13, "\r");
+  await key("Tab", "Tab", 9);
   assert.ok((await page("editor.text()")).includes("\nstatus\n"));
 
   // Typing " unknown" publishes an error diagnostic over didChange -> publishDiagnostics.
@@ -1168,7 +1173,7 @@ test("typing with the popup open re-filters it synchronously; stale items cannot
   await page('editor.handle("e")');
   // Synchronously (long before the 80 ms debounce fires) only "service" matches "se".
   assert.deepEqual(await page("comp.items.map((x) => x.label)"), ["service"]);
-  await page('editor.handle("<CR>")');
+  await page('editor.handle("<C-n>"); editor.handle("<CR>")');
   assert.equal(await page("editor.text()"), "service");
 
   await page(setup);
@@ -1277,4 +1282,60 @@ test("a server advertising only semanticTokens range is never sent full (Finding
   await delay(30);
   assert.equal(await page("window.tokenCalls"), 0);
   await page("lspStub.destroy()");
+});
+
+test("Enter inserts a newline on an auto-opened popup until the user selects (Finding 3.3)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    mount({ text: "" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => [{ label: "status" }, { label: "service" }],
+    });
+    editor.focus();
+  })()`);
+  await page('editor.handle("i")');
+  for (const ch of "status") await page(`editor.handle(${JSON.stringify(ch)})`);
+  await waitFor("comp.isOpen");
+  assert.equal(await page("comp.selectedIndex"), -1, "auto-opened popup selects nothing");
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "status\n");
+  assert.equal(await page("comp.isOpen"), false);
+
+  // Tab still accepts the first item from the no-selection state.
+  await page('for (let i = 0; i < 7; i += 1) editor.handle("<BS>"); editor.handle("s")');
+  await waitFor("comp.isOpen && comp.selectedIndex === -1");
+  await page('editor.handle("<Tab>")');
+  assert.equal(await page("editor.text()"), "status");
+});
+
+test("dot-repeat and counts still replay a fast-path completion exactly", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    mount({ text: "a\\nb\\nc" });
+    window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "status" }] });
+    editor.focus();
+  })()`);
+  await page('editor.handle("A"); editor.handle(" "); editor.handle("s"); editor.handle("t")');
+  await waitFor("comp.isOpen && comp.selectedIndex === -1");
+  await page('editor.handle("<C-n>"); editor.handle("<CR>"); editor.handle("<Esc>")');
+  assert.equal(await page("editor.text()"), "a status\nb\nc");
+  await page('editor.handle("j"); editor.handle(".")');
+  assert.equal(await page("editor.text()"), "a status\nb status\nc");
+  await page('editor.handle("j"); editor.handle("2"); editor.handle(".")');
+  assert.equal(await page("editor.text()"), "a status\nb status\nc status status");
+});
+
+test("Tab inserts a literal tab when completion finds nothing (Finding 3.4)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    mount({ text: "" });
+    window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [] });
+    editor.focus();
+  })()`);
+  await page('editor.handle("i"); editor.handle("f"); editor.handle("o"); editor.handle("o")');
+  await page('editor.handle("<Tab>")');
+  await delay(30);
+  assert.equal(await page("editor.text()"), "foo\t");
+  assert.equal(await page("comp.isOpen"), false);
 });
