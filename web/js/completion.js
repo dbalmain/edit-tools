@@ -89,7 +89,9 @@ function linePrefixAtCursor(editor) {
  * @param {(ctx: { text: string, cursor: number, position: { line: number, character: number }, prefix: string, triggerKind: number, triggerCharacter: string|null }) => Promise<any>|any} options.complete
  * @param {string[]} [options.triggerCharacters]
  * @param {number} [options.debounceMs=80]
- * @param {number} [options.minPrefix=1]
+ * @param {number} [options.minPrefix=1] Word-prefix length that opens the popup while
+ *   typing. Typing never opens it at an empty prefix, so 0 acts like 1 there; trigger
+ *   characters and an explicit open still work at an empty prefix.
  * @param {RegExp} [options.wordPattern]
  * @param {boolean} [options.filter=true]
  */
