@@ -364,22 +364,40 @@ export function attachCompletion(editor, options = {}) {
         }
         return;
       }
-      const prevSelectedLabel =
-        !selectLast && !selectFirst && open && selectedIndex >= 0
-          ? items[selectedIndex]?.label
-          : null;
+      const prevSelected =
+        !selectLast && !selectFirst && open && selectedIndex >= 0 ? items[selectedIndex] : undefined;
+      // Identity among duplicate labels is the nth occurrence in the list
+      // the user navigated (possibly refiltered), not the first match.
+      let prevOccurrence = -1;
+      if (prevSelected !== undefined) {
+        prevOccurrence = 0;
+        for (let i = 0; i < selectedIndex; i += 1) {
+          if (items[i]?.label === prevSelected.label) prevOccurrence += 1;
+        }
+      }
       items = list;
       open = true;
       // Manual triggers select; auto-opened (typing) popups select
       // nothing until the user navigates (Finding 3.3). If the user
       // navigated during a pending debounce window, preserve that choice.
+      // If that item (or its occurrence) is gone in the refreshed list,
+      // fall back to noselect (-1) rather than clamping onto an unseen
+      // item, so <CR> inserts a newline (report-03 Finding 2.1).
       if (selectLast) {
         selectedIndex = items.length - 1;
       } else if (selectFirst) {
         selectedIndex = 0;
-      } else if (prevSelectedLabel !== null) {
-        const idx = items.findIndex((item) => item.label === prevSelectedLabel);
-        selectedIndex = idx >= 0 ? idx : Math.min(selectedIndex, items.length - 1);
+      } else if (prevSelected !== undefined) {
+        selectedIndex = -1;
+        let seen = -1;
+        for (let i = 0; i < items.length; i += 1) {
+          if (items[i]?.label !== prevSelected.label) continue;
+          seen += 1;
+          if (seen === prevOccurrence) {
+            selectedIndex = i;
+            break;
+          }
+        }
       } else {
         selectedIndex = -1;
       }
@@ -474,7 +492,12 @@ export function attachCompletion(editor, options = {}) {
       const { prefix, lastChar } = prefixInfo();
       if (lastChar && triggerCharacters.has(lastChar)) {
         request({ triggerKind: 2, triggerCharacter: lastChar });
-      } else if (prefix.length >= minPrefix) {
+      } else if (prefix.length > 0 && prefix.length >= minPrefix) {
+        // Never auto-request at empty prefix, even with minPrefix: 0: a
+        // space (or backspace to empty) must keep the popup closed once
+        // the debounce fires instead of reopening the unfiltered list.
+        // Trigger characters above, and manual <C-n>/<Tab>/open(), still
+        // request explicitly at empty prefix (report-03 Finding 2.2).
         request({ triggerKind: 1 });
       } else {
         close();
