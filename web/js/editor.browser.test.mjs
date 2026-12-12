@@ -3,10 +3,50 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { extname, join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+const WEB_ROOT = resolve(fileURLToPath(new URL("../", import.meta.url)));
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+};
+
+async function startWebServer() {
+  const requests = [];
+  const server = createServer(async (req, res) => {
+    const pathname = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+    requests.push(pathname);
+    const filePath = resolve(WEB_ROOT, "." + pathname);
+    if (!filePath.startsWith(WEB_ROOT + "/") && filePath !== WEB_ROOT) {
+      res.writeHead(403).end();
+      return;
+    }
+    try {
+      const data = await readFile(filePath);
+      res.writeHead(200, { "content-type": MIME_TYPES[extname(filePath)] ?? "application/octet-stream" });
+      res.end(data);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+  const { port } = server.address();
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    requests,
+    close: () => new Promise((resolveClose) => server.close(resolveClose)),
+  };
+}
 
 const fixture = new URL("../../harness/fixtures/editor-browser.html", import.meta.url);
 const initial = "alpha bravo\ncharlie delta";
@@ -16,7 +56,6 @@ let closed;
 let session;
 let nextId = 0;
 const pending = new Map();
-const scriptUrls = [];
 
 function command(method, params = {}, target = session) {
   const id = ++nextId;
@@ -70,7 +109,8 @@ test.before(async () => {
   browser = spawn(process.env.CHROMIUM ?? "chromium", [
     "--headless", "--no-sandbox", "--no-first-run", "--disable-background-networking",
     "--disable-gpu", "--no-default-browser-check", "--allow-file-access-from-files",
-    "--host-resolver-rules=MAP * ~NOTFOUND",
+    "--password-store=basic",
+    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
     "--remote-debugging-pipe", `--user-data-dir=${profile}`, "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
   closed = new Promise((resolve) => browser.once("close", resolve));
@@ -96,7 +136,6 @@ test.before(async () => {
     while ((end = incoming.indexOf("\0")) !== -1) {
       const reply = JSON.parse(incoming.slice(0, end));
       incoming = incoming.slice(end + 1);
-      if (reply.method === "Debugger.scriptParsed") scriptUrls.push(reply.params?.url ?? "");
       const request = pending.get(reply.id);
       if (!request) continue;
       pending.delete(reply.id);
@@ -980,12 +1019,9 @@ test("LspClient + attachLsp drive a real browser Web Worker for semantic tokens,
 });
 
 test("LspClient drives the demo server in a real module Web Worker (Finding 4.1.2)", async () => {
-  // The demo's http(s) path constructs `{ type: "module" }` workers; over
-  // file:// that constructor is forbidden, so exercise the same unmodified
-  // worker source as a module worker via a Blob URL. (Loopback HTTP itself
-  // is unreachable from this environment's Chromium -- connections to
-  // 127.0.0.1 never arrive -- so the file:// demo test below covers the
-  // shipped page through its MessageChannel fallback instead.)
+  // Exercise the unmodified ES-module worker source directly as a Blob-URL
+  // `{ type: "module" }` Worker (the shipped page over HTTP is also covered
+  // below via loopback HTTP).
   await page(`(async () => {
     const { LspClient } = await import("../../web/js/lsp-client.js");
     const { attachLsp } = await import("../../web/js/completion.js");
@@ -1009,61 +1045,72 @@ test("LspClient drives the demo server in a real module Web Worker (Finding 4.1.
   await page("lsp.destroy(); client.dispose(); worker.terminate()");
 });
 
-test("the shipped lsp.html demo runs semantic tokens, diagnostics, and completions without loading lang.js or blobs", async () => {
-  // Which scripts actually loaded is observed via CDP Debugger.scriptParsed:
-  // Chromium returns no resource-timing entries at all for file:// pages,
-  // which made the previous performance.getEntriesByType assertion vacuous
-  // (review Finding 4.1.1). The markdown.html control at the end proves
-  // the observation can catch lang.js when a page really loads it.
-  const waitForScript = async (needle) => {
-    for (let attempt = 0; attempt < 200; attempt += 1) {
-      if (scriptUrls.some((url) => url.includes(needle))) return;
-      await delay(25);
-    }
-    assert.fail(`script ${needle} never parsed; saw ${JSON.stringify(scriptUrls)}`);
-  };
-  await command("Debugger.enable");
-  scriptUrls.length = 0;
-  const url = new URL("../lsp.html", import.meta.url);
-  await command("Page.navigate", { url: url.href });
-  await waitFor(`location.pathname === ${JSON.stringify(url.pathname)} &&
-    window.lspClient?.initialized === true &&
-    editor.code.querySelector('.hl-keyword') !== null`);
-  await waitForScript("/lsp-client.js");
-  assert.equal(await page("window.lspTransportKind"), "message-channel", "file:// takes the in-page fallback");
-  assert.equal(scriptUrls.some((u) => u.includes("/data/blobs/") || u.endsWith("/lang.js") || u.includes("ts_lr")), false, JSON.stringify(scriptUrls));
+test("the shipped lsp.html demo runs over HTTP in a real module Web Worker without loading lang.js or blobs (Findings 4.1.1, 4.1.2)", async () => {
+  // Serving web/ over loopback HTTP exercises lsp-demo.js's real
+  // `new Worker(new URL("./lsp-demo-worker.js", ...), { type: "module" })`
+  // branch and lets the server log every fetch (including `.blob.json`
+  // fetches that CDP Debugger.scriptParsed cannot see).
+  const srv = await startWebServer();
+  try {
+    const lspUrl = `${srv.baseUrl}/lsp.html`;
+    await command("Page.navigate", { url: lspUrl });
+    await waitFor(`location.href === ${JSON.stringify(lspUrl)} &&
+      window.lspClient?.initialized === true &&
+      editor.code.querySelector('.hl-keyword') !== null`);
+    assert.equal(await page("location.protocol"), "http:");
+    assert.equal(await page("window.lspTransportKind"), "worker", "http:// constructs the real module Worker");
+    assert.ok(srv.requests.includes("/js/lsp-demo-worker.js"), `expected worker request; saw ${JSON.stringify(srv.requests)}`);
+    assert.ok((await page("performance.getEntriesByType('resource').length")) > 0);
+    assert.equal(
+      srv.requests.some((u) => u.includes("/data/blobs/") || u.endsWith("/lang.js") || u.includes("ts_lr")),
+      false,
+      JSON.stringify(srv.requests),
+    );
 
-  // Semantic tokens painted keyword, string, number, comment.
-  assert.equal(await page("editor.code.querySelector('.hl-keyword').textContent"), "def");
-  assert.equal(await page("editor.code.querySelector('.hl-string').textContent"), '"checkout"');
-  assert.equal(await page("editor.code.querySelector('.hl-number').textContent"), "500");
+    // Semantic tokens painted keyword, string, number, comment from the module Worker.
+    assert.equal(await page("editor.code.querySelector('.hl-keyword').textContent"), "def");
+    assert.equal(await page("editor.code.querySelector('.hl-string').textContent"), '"checkout"');
+    assert.equal(await page("editor.code.querySelector('.hl-number').textContent"), "500");
 
-  // Starter TODO diagnostic is underlined and shows in bar when cursor moves onto its line.
-  assert.equal(await page("editor.code.querySelector('.vici-diag-warning')?.textContent"), "TODO");
-  await page('editor.handle("G"); editor.handle("k")');
-  await waitFor("!lsp.diagnostics.barEl.hidden");
-  assert.match(await page("lsp.diagnostics.barEl.textContent"), /Unresolved TODO/);
+    // Starter TODO diagnostic is underlined and shows in bar when cursor moves onto its line.
+    assert.equal(await page("editor.code.querySelector('.vici-diag-warning')?.textContent"), "TODO");
+    await page('editor.handle("G"); editor.handle("k")');
+    await waitFor("!lsp.diagnostics.barEl.hidden");
+    assert.match(await page("lsp.diagnostics.barEl.textContent"), /Unresolved TODO/);
 
-  // Move to blank line 5 (0-based row 4), enter insert mode, type "st" -> "status", Tab accepts.
-  await page('editor.handle("k"); editor.handle("k"); editor.handle("i")');
-  await key("s", "KeyS", 83, "s");
-  await key("t", "KeyT", 84, "t");
-  await waitFor("lsp.completion.isOpen && lsp.completion.items[0]?.label === 'status'");
-  await key("Tab", "Tab", 9);
-  assert.ok((await page("editor.text()")).includes("\nstatus\n"));
+    // Move to blank line 5 (0-based row 4), enter insert mode, type "st" -> "status", Tab accepts.
+    await page('editor.handle("k"); editor.handle("k"); editor.handle("i")');
+    await key("s", "KeyS", 83, "s");
+    await key("t", "KeyT", 84, "t");
+    await waitFor("lsp.completion.isOpen && lsp.completion.items[0]?.label === 'status'");
+    await key("Tab", "Tab", 9);
+    assert.ok((await page("editor.text()")).includes("\nstatus\n"));
 
-  // Typing " unknown" publishes an error diagnostic over didChange -> publishDiagnostics.
-  await key(" ", "Space", 32, " ");
-  for (const ch of "unknown") await page(`editor.handle(${JSON.stringify(ch)})`);
-  await waitFor("editor.code.querySelector('.vici-diag-error')?.textContent === 'unknown'");
-  assert.match(await page("lsp.diagnostics.barEl.textContent"), /Unknown identifier 'unknown'/);
+    // Typing " unknown" publishes an error diagnostic over didChange -> publishDiagnostics.
+    await key(" ", "Space", 32, " ");
+    for (const ch of "unknown") await page(`editor.handle(${JSON.stringify(ch)})`);
+    await waitFor("editor.code.querySelector('.vici-diag-error')?.textContent === 'unknown'");
+    assert.match(await page("lsp.diagnostics.barEl.textContent"), /Unknown identifier 'unknown'/);
 
-  // Control: markdown.html really does load lang.js, and the same
-  // observation sees it -- so the assertion above can fail.
-  scriptUrls.length = 0;
-  const mdUrl = new URL("../markdown.html", import.meta.url);
-  await command("Page.navigate", { url: mdUrl.href });
-  await waitForScript("/lang.js");
+    // Control: markdown.html over the same HTTP server genuinely fetches
+    // BOTH lang.js AND /data/blobs/*.blob.json, proving neither clause above is vacuous.
+    srv.requests.length = 0;
+    const mdUrl = `${srv.baseUrl}/markdown.html`;
+    await command("Page.navigate", { url: mdUrl });
+    await waitFor(`location.href === ${JSON.stringify(mdUrl)} && document.querySelector(".vici-code .hl-keyword") !== null`);
+    assert.equal(srv.requests.some((u) => u.endsWith("/lang.js")), true, JSON.stringify(srv.requests));
+    assert.equal(srv.requests.some((u) => u.includes("/data/blobs/")), true, JSON.stringify(srv.requests));
+
+    // Also verify the file:// MessageChannel fallback still works.
+    const fileUrl = new URL("../lsp.html", import.meta.url);
+    await command("Page.navigate", { url: fileUrl.href });
+    await waitFor(`location.protocol === 'file:' &&
+      window.lspClient?.initialized === true &&
+      editor.code.querySelector('.hl-keyword') !== null`);
+    assert.equal(await page("window.lspTransportKind"), "message-channel");
+  } finally {
+    await srv.close();
+  }
 });
 
 test("completion textEdit replaces arbitrary prefix ranges and onChange fires once per edit in both surfaces", async () => {
@@ -1403,9 +1450,10 @@ test("dot-repeat and counts still replay a fast-path completion exactly", async 
   assert.equal(await page("editor.text()"), "a status\nb status\nc status status");
 });
 
-test("Tab inserts a literal tab when completion finds nothing (Finding 3.4)", async () => {
+test("Tab inserts a literal tab and renders it when completion finds nothing or throws (Findings 3.4, 2.1)", async () => {
   await page(`(async () => {
     const { attachCompletion } = await import("../../web/js/completion.js");
+    window.attachCompletion = attachCompletion;
     mount({ text: "" });
     window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [] });
     editor.focus();
@@ -1414,5 +1462,182 @@ test("Tab inserts a literal tab when completion finds nothing (Finding 3.4)", as
   await page('editor.handle("<Tab>")');
   await delay(30);
   assert.equal(await page("editor.text()"), "foo\t");
+  assert.equal(await page("editor.cursor"), 4);
+  assert.equal(await page("editor.code.textContent"), "foo\t ", "DOM must redraw the inserted tab");
   assert.equal(await page("comp.isOpen"), false);
+
+  await page(`mount({ text: "" });
+    window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => { throw new Error("fail"); } });
+    editor.focus();
+    editor.handle("i"); editor.handle("b"); editor.handle("a"); editor.handle("r");
+    editor.handle("<Tab>");`);
+  await delay(30);
+  assert.equal(await page("editor.text()"), "bar\t");
+  assert.equal(await page("editor.cursor"), 4);
+  assert.equal(await page("editor.code.textContent"), "bar\t ", "DOM must redraw the tab after provider error");
+  assert.equal(await page("comp.isOpen"), false);
+});
+
+// -- review fixes (report-02) --
+
+test("MarkdownEditor.replaceRange patches cached blocks synchronously before idle reparse (Finding 2.2)", async () => {
+  const md = "# Title\n\nhello world\n\n```js\nconst a = 1;\n```";
+  await page(`mount({ markdown: true, text: ${JSON.stringify(md)} })`);
+  await waitFor("editor.blocks?.length >= 3");
+  await page(`window.beforeBlocks = editor.blocks.map((b) => ({ type: b.type, start: b.start, end: b.end }));
+    editor.scheduleReparse = () => {};
+    editor.handle("i");
+    editor.replaceRange(0, 7, "# A Much Longer Heading Title");
+    editor.render();`);
+  const after = await page(`({
+    blocks: editor.blocks.map((b) => ({ type: b.type, start: b.start, end: b.end })),
+    before: window.beforeBlocks,
+    rawHeading: editor.code.querySelector(".md-block-raw")?.textContent ?? null,
+  })`);
+  assert.ok(after.blocks[0].end > after.before[0].end, "heading block end must expand synchronously");
+  assert.ok(after.blocks.at(-1).start > after.before.at(-1).start, "later fenced block must shift synchronously");
+  assert.match(after.rawHeading ?? "", /^# A Much Longer Heading Title/, "active heading keeps raw # prefix");
+});
+
+test("VimEditor.replaceRange preserves normal-mode cursor invariant, UTF-8 boundaries, and change marks (Finding 2.3)", async () => {
+  // Normal-mode replacement reaching EOF clamps cursor onto the last character so `x` works.
+  await page(`mount({ text: "abc" });
+    editor.replaceRange(0, 3, "xyz");`);
+  assert.equal(await page("editor.cursor"), 2);
+  assert.equal(await page('editor.editor.mark("[")'), 0);
+  assert.equal(await page('editor.editor.mark("]")'), 2);
+  await page('editor.handle("x")');
+  assert.equal(await page("editor.text()"), "xy");
+
+  // Multi-byte normal-mode replacement clamps onto the final grapheme start.
+  await page(`mount({ text: "abc" });
+    editor.replaceRange(0, 3, "😀");`);
+  assert.equal(await page("editor.cursor"), 0);
+  assert.equal(await page('editor.editor.mark("[")'), 0);
+  assert.equal(await page('editor.editor.mark("]")'), 0);
+  await page('editor.handle("x")');
+  assert.equal(await page("editor.text()"), "");
+
+  // Mid-UTF-8 offsets snap to valid UTF-8 boundaries and never introduce U+FFFD.
+  await page(`mount({ text: "😀b" });
+    editor.replaceRange(1, 2, "x");`);
+  assert.equal(await page("editor.text()"), "xb");
+  assert.equal(await page('editor.text().includes("\\uFFFD")'), false);
+
+  // Zero-width mid-UTF-8 insert snaps before the character without deleting it.
+  await page(`mount({ text: "😀b" });
+    editor.replaceRange(1, 1, "x");`);
+  assert.equal(await page("editor.text()"), "x😀b");
+});
+
+test("refilterOpenItems closes on empty prefix/trigger with minPrefix: 0 and keeps selectedIndex consistent across debounce (Finding 2.4)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    window.attachCompletion = attachCompletion;
+  })()`);
+
+  // minPrefix: 0: space or trigger character closes stale popup synchronously before debounce.
+  await page(`mount({ text: "" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 80,
+      minPrefix: 0,
+      triggerCharacters: [":"],
+      complete: () => [{ label: "status" }, { label: "service" }],
+    });
+    editor.focus(); editor.handle("i"); editor.handle("s");`);
+  await waitFor("comp.isOpen");
+  await page('editor.handle(" ")');
+  assert.equal(await page("comp.isOpen"), false, "space must close stale popup immediately even when minPrefix is 0");
+
+  await page('editor.handle("s")');
+  await waitFor("comp.isOpen");
+  await page('editor.handle(":")');
+  assert.equal(await page("comp.isOpen"), false, "trigger character must close stale popup immediately");
+
+  // selectedIndex stays consistent (-1) immediately after narrowing and after debounce resolves.
+  await page(`mount({ text: "" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 60,
+      complete: () => [{ label: "status" }, { label: "service" }],
+    });
+    editor.focus(); editor.handle("i"); editor.handle("s");`);
+  await waitFor("comp.isOpen");
+  await page('editor.handle("<C-n>"); editor.handle("<C-n>")');
+  assert.equal(await page("comp.selectedIndex"), 1);
+  await page('editor.handle("e")');
+  assert.deepEqual(await page("comp.items.map((x) => x.label)"), ["service"]);
+  assert.equal(await page("comp.selectedIndex"), -1, "narrowing resets selection immediately");
+  await delay(100);
+  assert.equal(await page("comp.selectedIndex"), -1, "selection stays -1 after debounce resolves");
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "se\n");
+});
+
+test("completion accept normalizes reversed textEdit ranges (Finding 2.5)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    mount({ text: "abcd" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => [{
+        label: "XY",
+        textEdit: {
+          range: { start: { line: 0, character: 3 }, end: { line: 0, character: 1 } },
+          newText: "XY",
+        },
+      }],
+    });
+    editor.focus();
+    editor.handle("i"); editor.handle("<Right>"); editor.handle("<C-n>");
+  })()`);
+  await waitFor("comp.isOpen");
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "abcXYd");
+  assert.equal(await page("editor.cursor"), 5);
+});
+
+test("case-insensitive prefix completion without textEdit preserves dot-repeat and single onChange (Finding 2.6)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    window.changes = [];
+    mount({ text: "a\\nb\\nc", onChange: (t) => window.changes.push(t) });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => [{ label: "status" }],
+    });
+    editor.focus();
+  })()`);
+  await page('editor.handle("A"); editor.handle(" "); editor.handle("S"); editor.handle("T")');
+  await waitFor("comp.isOpen");
+  await page("window.changes = []");
+  await page('editor.handle("<Tab>"); editor.handle("<Esc>")');
+  assert.equal(await page("editor.text()"), "a status\nb\nc");
+  assert.deepEqual(await page("window.changes"), ["a status\nb\nc"], "acceptance fires onChange once");
+  await page('editor.handle("j"); editor.handle(".")');
+  assert.equal(await page("editor.text()"), "a status\nb status\nc");
+  await page('editor.handle("j"); editor.handle("2"); editor.handle(".")');
+  assert.equal(await page("editor.text()"), "a status\nb status\nc status status");
+});
+
+test("setText/replaceAll inside batch does not emit a stale onEdited afterward (Finding 2.7)", async () => {
+  await page(`window.seen = [];
+    mount({ text: "abc" });
+    editor.addHook({ onEdit: (text, edits) => window.seen.push({ text, isNull: edits === null, n: edits?.length ?? 0 }) });
+    editor.batch(() => {
+      editor.dispatch("x");
+      editor.setText("replaced");
+    });`);
+  assert.deepEqual(await page("window.seen"), [{ text: "replaced", isNull: true, n: 0 }]);
+
+  // Post-replacement edits within the same batch still fire normally.
+  await page(`window.seen = [];
+    editor.batch(() => {
+      editor.dispatch("x");
+      editor.setText("replaced");
+      editor.dispatch("x");
+    });`);
+  assert.deepEqual(await page("window.seen"), [
+    { text: "replaced", isNull: true, n: 0 },
+    { text: "eplaced", isNull: false, n: 1 },
+  ]);
 });
