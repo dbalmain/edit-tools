@@ -792,10 +792,12 @@ export class MarkdownEditor extends VimEditor {
     } finally {
       this.patched = undefined;
     }
-    const after = this.editor.text();
-    if (after === before) return;
+  }
+
+  onEdited(edits) {
+    this.catchUp();
     this.scheduleReparse();
-    this.options.onChange?.(after);
+    super.onEdited(edits);
   }
 
   /**

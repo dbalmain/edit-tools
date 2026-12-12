@@ -23,9 +23,30 @@
 
 import { Editor, keys, keyText } from "../vendor/vici/index.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "../vendor/vici/index.js";
-import { keyOf, continuation, sliceToByte, EDITABLE, extensionEscape } from "./host.js";
+import {
+  keyOf,
+  continuation,
+  sliceToByte,
+  EDITABLE,
+  extensionEscape,
+  scopeClass,
+  diagClass,
+  shiftSpans,
+  decorationPieces,
+} from "./host.js";
 
 export { keyOf, continuation };
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+
+function normalizeRanges(list) {
+  if (!Array.isArray(list) || list.length === 0) return [];
+  return list
+    .filter((item) => item && Number.isFinite(item.start) && Number.isFinite(item.end) && item.start <= item.end)
+    .map((item) => ({ ...item }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+}
 
 const lastPointerDown = new WeakMap();
 
@@ -40,6 +61,10 @@ const MODE_NAME = new Map([
 export class VimEditor {
   #extensionEscapeTimer = null;
   #suppressExtensionEscape = false;
+  #spans = [];
+  #diagnostics = [];
+  #hooks = new Set();
+  #highlightGen = 0;
 
   /**
    * @param {HTMLElement} host container to build the view in
@@ -51,6 +76,9 @@ export class VimEditor {
    * @param {(text: string) => Promise<string>|string} [options.format] what `:w` and `<leader>F` run
    * @param {(text: string) => void} [options.onWrite] called after a successful `:w`
    * @param {(text: string) => void} [options.onChange] called whenever the buffer changes
+   * @param {Array<{start: number, end: number, scope: string}>} [options.spans] initial highlight spans (UTF-8 byte offsets)
+   * @param {Array<{start: number, end: number, severity?: number, message?: string}>} [options.diagnostics] initial diagnostics (UTF-8 byte offsets)
+   * @param {(text: string) => Promise<Array<{start: number, end: number, scope: string}>|null>|Array<{start: number, end: number, scope: string}>|null} [options.highlight] optional host hook supplying highlight spans instead of a built-in parser
    * @param {string} [options.leader]
    * @param {boolean} [options.extensionEscapeFallback=false] handle a keyboard extension's Escape blur
    */
@@ -58,6 +86,8 @@ export class VimEditor {
     this.options = { indent: 4, lineComment: null, leader: "\\", ...options };
     this.editor = new Editor(options.text ?? "");
     this.language = options.language ?? null;
+    this.#spans = normalizeRanges(options.spans);
+    this.#diagnostics = normalizeRanges(options.diagnostics);
     /** The shift width vici currently holds, so `syntax()` changes reach `>>`. */
     this.shiftWidth = null;
     this.applySyntax();
@@ -71,6 +101,7 @@ export class VimEditor {
     this.message = "";
     this.build(host);
     this.render();
+    this.#refreshHighlight();
   }
 
   /**
@@ -100,6 +131,7 @@ export class VimEditor {
   // -- view ------------------------------------------------------------
 
   build(host) {
+    this.host = host;
     host.classList.add("vici");
     host.innerHTML =
       '<div class="vici-view" tabindex="0" role="textbox" aria-multiline="true">' +
@@ -282,6 +314,98 @@ export class VimEditor {
       .map((k) => (k === " " ? "<Space>" : k))
       .join("");
     this.cursorEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    for (const hook of this.#hooks) hook.onRender?.(this);
+  }
+
+  /**
+   * Register an opt-in extension hook (`{ onKey?, onEdit?, onRender? }`).
+   * Returns an unsubscribe function.
+   */
+  addHook(hook) {
+    this.#hooks.add(hook);
+    return () => this.#hooks.delete(hook);
+  }
+
+  /** Supply external highlight spans (`{ start, end, scope }` in UTF-8 byte offsets). */
+  setSpans(spans) {
+    this.#spans = normalizeRanges(spans);
+    this.render();
+  }
+
+  /** Current host-supplied highlight spans. */
+  getSpans() {
+    return this.#spans;
+  }
+
+  /** Supply diagnostic ranges (`{ start, end, severity?, message? }` in UTF-8 byte offsets). */
+  setDiagnostics(diagnostics) {
+    this.#diagnostics = normalizeRanges(diagnostics);
+    this.render();
+  }
+
+  /** Current host-supplied diagnostics. */
+  getDiagnostics() {
+    return this.#diagnostics;
+  }
+
+  #shiftDecorations(edit) {
+    if (this.#spans.length > 0) this.#spans = shiftSpans(this.#spans, edit);
+    if (this.#diagnostics.length > 0) this.#diagnostics = shiftSpans(this.#diagnostics, edit);
+  }
+
+  #refreshHighlight() {
+    const fn = this.options.highlight;
+    if (!fn) return;
+    const gen = ++this.#highlightGen;
+    const text = this.editor.text();
+    Promise.resolve()
+      .then(() => fn(text))
+      .then((spans) => {
+        if (gen !== this.#highlightGen || this.editor.text() !== text) return;
+        if (spans != null) this.setSpans(spans);
+      })
+      .catch(() => {});
+  }
+
+  /**
+   * Draw `text` with host-supplied highlight spans and diagnostics merged in
+   * one pass. Falls back to plain `drawText` if stale spans split a UTF-8
+   * character boundary.
+   */
+  drawDecorated(into, text, cursor) {
+    const bytes = encoder.encode(text);
+    const pieces = decorationPieces(bytes.length, this.#spans, this.#diagnostics);
+    if (pieces === null) {
+      this.drawText(into, text, cursor);
+      return;
+    }
+    const texts = pieces.map(({ start, end }) => decoder.decode(bytes.subarray(start, end)));
+    if (texts.join("") !== text) {
+      this.drawText(into, text, cursor);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < pieces.length; i += 1) {
+      const { start, end, scope, severity } = pieces[i];
+      const last = i === pieces.length - 1;
+      const here = cursor !== null && cursor >= start && (cursor < end || (last && cursor === end));
+      const cls =
+        scope && severity !== null
+          ? `${scopeClass(scope)} ${diagClass(severity)}`
+          : scope
+            ? scopeClass(scope)
+            : severity !== null
+              ? diagClass(severity)
+              : "";
+      let target = frag;
+      if (cls) {
+        target = document.createElement("span");
+        target.className = cls;
+        frag.append(target);
+      }
+      this.drawText(target, texts[i], here ? cursor - start : null);
+    }
+    into.append(frag);
   }
 
   /**
@@ -299,7 +423,13 @@ export class VimEditor {
 
   draw() {
     this.code.textContent = "";
-    this.drawText(this.code, this.editor.text(), this.editor.cursor);
+    const text = this.editor.text();
+    const cursor = this.editor.cursor;
+    if (this.#spans.length === 0 && this.#diagnostics.length === 0) {
+      this.drawText(this.code, text, cursor);
+    } else {
+      this.drawDecorated(this.code, text, cursor);
+    }
     this.drawStatus();
   }
 
@@ -334,6 +464,9 @@ export class VimEditor {
     this.message = "";
     if (this.ex !== null) return this.exKey(key);
     if (this.leaderPending) return this.leaderKey(key);
+    for (const hook of this.#hooks) {
+      if (hook.onKey?.(key, this) === true) return;
+    }
     if (this.editor.mode === NORMAL && (key === this.options.leader || keyText(key) === this.options.leader)) {
       this.leaderPending = true;
       return this.render();
@@ -349,13 +482,27 @@ export class VimEditor {
     this.applySyntax();
     const wasInsert = this.editor.mode === INSERT;
     const effects = this.editor.handleKey(key);
+    const edits = [];
     for (const effect of effects) {
       if (effect.type === "prompt") {
         this.ex = "";
-      } else if (autoIndent && effect.type === "edit" && (wasInsert || this.editor.mode === INSERT)) {
-        this.autoIndent(effect.edit);
+      } else if (effect.type === "edit") {
+        this.#shiftDecorations(effect.edit);
+        edits.push(effect.edit);
+        if (autoIndent && (wasInsert || this.editor.mode === INSERT)) {
+          this.autoIndent(effect.edit);
+        }
       }
     }
+    if (edits.length > 0) this.onEdited(edits);
+  }
+
+  /** Called after one or more buffer edits inside `dispatch`. */
+  onEdited(edits) {
+    const text = this.editor.text();
+    this.#refreshHighlight();
+    this.options.onChange?.(text);
+    for (const hook of this.#hooks) hook.onEdit?.(text, edits, this);
   }
 
   /**
@@ -380,7 +527,11 @@ export class VimEditor {
     if (prefix === "") return;
     this.replaying = true;
     try {
-      for (const ch of prefix) this.editor.handleKey(ch === "\t" ? "<Tab>" : ch);
+      for (const ch of prefix) {
+        for (const e of this.editor.handleKey(ch === "\t" ? "<Tab>" : ch)) {
+          if (e.type === "edit") this.#shiftDecorations(e.edit);
+        }
+      }
     } finally {
       this.replaying = false;
     }
@@ -498,7 +649,11 @@ export class VimEditor {
    * which is exactly what the markdown surface caches.
    */
   replaceAll(text) {
+    this.#spans = [];
+    this.#diagnostics = [];
     this.editor.setText(text);
+    this.#refreshHighlight();
+    for (const hook of this.#hooks) hook.onEdit?.(text, null, this);
   }
 
   setText(text) {

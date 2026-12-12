@@ -291,3 +291,116 @@ export function tableSlots(text) {
   });
   return { aligns, rows };
 }
+
+// -- decorations (highlight spans and diagnostics) ---------------------
+//
+// Pure byte-range arithmetic shared by `VimEditor` when a host supplies
+// external highlight spans or diagnostics. Kept here with no DOM and no
+// imports so it is unit-tested in Node alongside `tableSlots`.
+
+/** `string.escape` paints as both `hl-string` and `hl-string-escape`. */
+export function scopeClass(scope) {
+  if (!scope) return "";
+  const parts = scope.split(".");
+  return parts.map((_, i) => `hl-${parts.slice(0, i + 1).join("-")}`).join(" ");
+}
+
+const DIAG_CLASSES = new Map([
+  [1, "vici-diag-error"],
+  [2, "vici-diag-warning"],
+  [3, "vici-diag-info"],
+  [4, "vici-diag-hint"],
+]);
+
+/** CSS class for an LSP DiagnosticSeverity (1=Error, 2=Warning, 3=Info, 4=Hint). */
+export function diagClass(severity) {
+  return DIAG_CLASSES.get(severity) ?? "vici-diag-info";
+}
+
+/**
+ * Shift sorted byte-offset spans across one vici edit `{ startByte, oldEndByte, newEndByte }`.
+ *
+ * A span wholly before the edit stays, a span wholly after it slides by the
+ * byte delta, and any span overlapping or touching the edited region is dropped
+ * until the host supplies fresh spans -- matching `editedSpans` in `markdown.js`.
+ */
+export function shiftSpans(spans, edit) {
+  if (!spans || spans.length === 0) return [];
+  const { startByte, oldEndByte, newEndByte } = edit;
+  const delta = newEndByte - oldEndByte;
+  const out = [];
+  for (const span of spans) {
+    const empty = span.start === span.end;
+    if (empty ? span.end < startByte : span.end <= startByte) {
+      out.push(span);
+    } else if (empty ? span.start > oldEndByte : span.start >= oldEndByte) {
+      out.push({ ...span, start: span.start + delta, end: span.end + delta });
+    }
+  }
+  return out;
+}
+
+/**
+ * Partition `[0, byteLength)` into disjoint pieces merging sorted highlight
+ * `spans` (`{ start, end, scope }`) and `diagnostics` (`{ start, end, severity }`).
+ *
+ * Returns `null` when neither list produces any in-bounds range, so the caller
+ * stays on the plain `drawText` fast path. When multiple diagnostics overlap a
+ * piece, the most severe (lowest LSP severity number) wins.
+ */
+export function decorationPieces(byteLength, spans = [], diagnostics = []) {
+  if (byteLength <= 0 || (spans.length === 0 && diagnostics.length === 0)) return null;
+  const pts = new Set([0, byteLength]);
+  let any = false;
+  for (const span of spans) {
+    if (!span.scope) continue;
+    const from = Math.max(0, Math.min(byteLength, span.start));
+    const to = Math.max(0, Math.min(byteLength, span.end));
+    if (to > from) {
+      pts.add(from);
+      pts.add(to);
+      any = true;
+    }
+  }
+  for (const diag of diagnostics) {
+    const from = Math.max(0, Math.min(byteLength, diag.start));
+    const to = Math.max(0, Math.min(byteLength, diag.end));
+    if (to > from) {
+      pts.add(from);
+      pts.add(to);
+      any = true;
+    }
+  }
+  if (!any) return null;
+  const cuts = [...pts].sort((a, b) => a - b);
+  const pieces = [];
+  let si = 0;
+  let di = 0;
+  for (let i = 0; i < cuts.length - 1; i += 1) {
+    const start = cuts[i];
+    const end = cuts[i + 1];
+    while (si < spans.length && spans[si].end <= start) si += 1;
+    while (di < diagnostics.length && diagnostics[di].end <= start) di += 1;
+    let scope = null;
+    for (let k = si; k < spans.length && spans[k].start < end; k += 1) {
+      if (spans[k].scope && spans[k].start <= start && spans[k].end >= end) {
+        scope = spans[k].scope;
+        break;
+      }
+    }
+    let severity = null;
+    for (let k = di; k < diagnostics.length && diagnostics[k].start < end; k += 1) {
+      if (diagnostics[k].start <= start && diagnostics[k].end >= end) {
+        const sev = diagnostics[k].severity ?? 1;
+        if (severity === null || sev < severity) severity = sev;
+      }
+    }
+    const prev = pieces[pieces.length - 1];
+    if (prev && prev.scope === scope && prev.severity === severity) {
+      prev.end = end;
+    } else {
+      pieces.push({ start, end, scope, severity });
+    }
+  }
+  return pieces;
+}
