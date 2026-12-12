@@ -1016,3 +1016,52 @@ test("completion textEdit replaces arbitrary prefix ranges and onChange fires on
     editor.handle("A"); editor.handle("!")`);
   assert.deepEqual(await page("window.mdChanges"), ["hi!"]);
 });
+
+// -- review fixes (report-01) --
+
+test("no-op edit commands fire neither onChange nor Markdown reparse (Finding 1.1)", async () => {
+  await page(`window.changes = [];
+    mount({ text: "alpha bravo", onChange: (t) => window.changes.push(t) });
+    editor.handle("r"); editor.handle("a");
+    editor.handle("g"); editor.handle("u"); editor.handle("w");`);
+  assert.deepEqual(await page("window.changes"), []);
+  assert.equal(await page("editor.text()"), "alpha bravo");
+  // Positive control: a real edit still fires exactly once.
+  await page('editor.handle("x")');
+  assert.deepEqual(await page("window.changes"), ["lpha bravo"]);
+
+  await page(`window.mdChanges = []; window.reparses = 0;
+    mount({ markdown: true, text: "alpha bravo", onChange: (t) => window.mdChanges.push(t) })`);
+  await waitFor("editor.blocks?.length >= 1");
+  await page(`editor.scheduleReparse = () => { window.reparses += 1; };
+    editor.handle("r"); editor.handle("a");
+    editor.handle("g"); editor.handle("u"); editor.handle("w");`);
+  assert.deepEqual(await page("window.mdChanges"), []);
+  assert.equal(await page("window.reparses"), 0);
+  await page('editor.handle("x")');
+  assert.deepEqual(await page("window.mdChanges"), ["lpha bravo"]);
+  assert.equal(await page("window.reparses"), 1);
+});
+
+test("commitText fires onChange once for the whole committed string (Finding 3.5)", async () => {
+  await page(`window.changes = [];
+    mount({ text: "", onChange: (t) => window.changes.push(t) });
+    editor.handle("i"); editor.commitText("status");`);
+  assert.deepEqual(await page("window.changes"), ["status"]);
+});
+
+test("an imperative setSpans is not overwritten by an in-flight highlight (Finding 2.2.2)", async () => {
+  await page(`window.resolvers = [];
+    mount({ text: "def foo", highlight: (text) => new Promise((resolve) => window.resolvers.push({ text, resolve })) })`);
+  await waitFor("window.resolvers.length === 1");
+  await page("window.resolvers[0].resolve([])");
+  await delay(20);
+  await page('editor.handle("x")');
+  await waitFor("window.resolvers.length === 2");
+  await page('editor.setSpans([{ start: 0, end: 2, scope: "function" }])');
+  assert.equal(await page("editor.code.querySelector('.hl-function')?.textContent"), "ef");
+  await page('window.resolvers[1].resolve([{ start: 0, end: 2, scope: "keyword" }])');
+  await delay(20);
+  assert.equal(await page("editor.code.querySelector('.hl-function')?.textContent"), "ef");
+  assert.equal(await page("editor.code.querySelector('.hl-keyword')"), null);
+});

@@ -65,6 +65,9 @@ export class VimEditor {
   #diagnostics = [];
   #hooks = new Set();
   #highlightGen = 0;
+  #batchDepth = 0;
+  #batchEdits = null;
+  #batchBeforeText = null;
 
   /**
    * @param {HTMLElement} host container to build the view in
@@ -247,8 +250,44 @@ export class VimEditor {
   commitText(text) {
     const mode = this.editor.mode;
     if (!text || this.ex !== null || (mode !== INSERT && mode !== REPLACE)) return false;
-    for (const key of keys(text.replaceAll("<", "<lt>"))) this.dispatch(key, { autoIndent: false });
+    // One logical insertion: batching means `onChange`, the highlight hook
+    // and extension `onEdit` hooks fire once with the final text, not once
+    // per committed character (review Finding 3.5).
+    this.batch(() => {
+      for (const key of keys(text.replaceAll("<", "<lt>"))) this.dispatch(key, { autoIndent: false });
+    });
     return true;
+  }
+
+  /**
+   * Run `run` as one logical edit: the per-keystroke notifications
+   * (`options.onChange`, `options.highlight`, extension `onEdit` hooks) are
+   * deferred until the outermost batch ends, then fire once with the final
+   * text if the buffer changed at all. Batches nest; only the outermost
+   * fires. Decorations still shift per edit inside the batch.
+   */
+  batch(run) {
+    if (this.#batchDepth > 0) return run();
+    this.#batchDepth = 1;
+    this.#batchBeforeText = this.editor.text();
+    this.#batchEdits = [];
+    try {
+      return run();
+    } finally {
+      const edits = this.#batchEdits;
+      const before = this.#batchBeforeText;
+      this.#batchDepth = 0;
+      this.#batchEdits = null;
+      this.#batchBeforeText = null;
+      if (edits.length > 0 && this.editor.text() !== before) this.onEdited(edits);
+    }
+  }
+
+  /** Report the edits of one dispatch, unless they left the text unchanged. */
+  #afterEdit(edits, beforeText) {
+    if (edits.length === 0 || this.editor.text() === beforeText) return;
+    if (this.#batchDepth > 0) this.#batchEdits.push(...edits);
+    else this.onEdited(edits);
   }
 
   focus() {
@@ -328,6 +367,10 @@ export class VimEditor {
 
   /** Supply external highlight spans (`{ start, end, scope }` in UTF-8 byte offsets). */
   setSpans(spans) {
+    // An imperative supply supersedes any highlight promise still in flight
+    // for the same text (review Finding 2.2.2): bump the generation so the
+    // pending result is dropped instead of overwriting these spans.
+    this.#highlightGen += 1;
     this.#spans = normalizeRanges(spans);
     this.render();
   }
@@ -480,6 +523,7 @@ export class VimEditor {
     // Before the key, not after: `>>` shifts by the width in force where the
     // cursor already is, the same way it would in a file of that language.
     this.applySyntax();
+    const beforeText = this.editor.text();
     const wasInsert = this.editor.mode === INSERT;
     const effects = this.editor.handleKey(key);
     const edits = [];
@@ -494,7 +538,11 @@ export class VimEditor {
         }
       }
     }
-    if (edits.length > 0) this.onEdited(edits);
+    // vici reports an `edit` effect even for a command that lands where it
+    // started (`ra` on an `a`, `guw` on lowercase text). Only a buffer that
+    // actually changed counts as an edit for hosts and reparses (review
+    // Finding 1.1); decorations above already shifted by a zero delta.
+    this.#afterEdit(edits, beforeText);
   }
 
   /** Called after one or more buffer edits inside `dispatch`. */
