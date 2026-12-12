@@ -238,6 +238,8 @@ export function attachCompletion(editor, options = {}) {
 
   function accept() {
     if (!open || items.length === 0) return false;
+    // No explicit selection means item 0 for Tab/C-y/click/programmatic
+    // accepts; <CR> never reaches here in that state (see onKey).
     const item = items[selectedIndex >= 0 ? selectedIndex : 0];
     if (!item) return false;
     const text = editor.text();
