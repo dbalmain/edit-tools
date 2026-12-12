@@ -301,37 +301,50 @@ export class VimEditor {
   replaceRange(startByte, endByte, newText) {
     const ed = this.editor;
     const buf = ed.buffer;
-    const start = Math.max(0, Math.min(startByte, buf.length));
-    const end = Math.max(start, Math.min(endByte, buf.length));
+    const rawStart = Math.max(0, Math.min(startByte, buf.length));
+    const rawEnd = Math.max(rawStart, Math.min(endByte, buf.length));
+    // Snap to UTF-8 character boundaries so splicing never splits a multi-byte
+    // character into invalid UTF-8 (Finding 2.3).
+    let start = rawStart;
+    while (start > 0 && (buf.byteAt(start) & 0xc0) === 0x80) start -= 1;
+    let end = rawEnd;
+    if (rawEnd === rawStart) {
+      end = start;
+    } else {
+      while (end < buf.length && (buf.byteAt(end) & 0xc0) === 0x80) end += 1;
+    }
     const beforeText = ed.text();
     let edit = null;
     if (buf.textIn(start, end) !== newText) {
       edit = ed.doc.replace(start, end, newText);
-      // `Editor.#edit` shifts jumps and marks through every edit; the
-      // document replace bypasses it, so do the same shift here.
+      // `Editor.#edit` shifts jumps and marks through every edit and records
+      // `[` / `]` change marks; the document replace bypasses it, so mirror
+      // both here (Finding 2.3).
       for (let i = 0; i < ed.jumps.length; i += 1) ed.jumps[i] = shiftOffset(edit, ed.jumps[i]);
       for (let i = 0; i < ed.marks.length; i += 1) {
         if (ed.marks[i] !== null) ed.marks[i] = shiftOffset(edit, ed.marks[i]);
       }
+      if (ed.marks.length >= 30) {
+        ed.marks[28] = edit.startByte;
+        ed.marks[29] = this.#prevGrapheme(edit.newEndByte);
+      }
       this.#shiftDecorations(edit);
     }
     const insertedBytes = encoder.encode(newText).length;
-    ed.cursor = Math.min(ed.buffer.length, start + insertedBytes);
+    ed.cursor = this.#clampCursor(start + insertedBytes);
     ed.sticky = this.#graphemeColAt(ed.cursor);
     if (edit !== null) this.#afterEdit([edit], beforeText);
     return edit;
   }
 
-  /** Grapheme column of a byte offset within its row (vici's sticky column). */
-  #graphemeColAt(byte) {
+  /** Byte offsets of every grapheme start on `row`, followed by `rowContentEnd(row)`. */
+  #rowGraphemeBytes(row) {
     const buf = this.editor.buffer;
-    const row = buf.rowOf(byte);
-    const start = buf.rowStart(row);
+    const rowStart = buf.rowStart(row);
     const contentEnd = buf.rowContentEnd(row);
-    if (buf.asciiRow(row)) return Math.max(0, Math.min(byte, contentEnd) - start);
-    const rowText = buf.textIn(start, contentEnd);
+    const rowText = buf.textIn(rowStart, contentEnd);
     const byteAt = new Array(rowText.length + 1);
-    let bytes = 0;
+    let bytes = rowStart;
     for (let i = 0; i < rowText.length; ) {
       const code = rowText.codePointAt(i);
       const units = code > 0xffff ? 2 : 1;
@@ -341,10 +354,56 @@ export class VimEditor {
       i += units;
     }
     byteAt[rowText.length] = bytes;
-    let col = 0;
-    for (const unit of buf.rowGraphemes(row)) {
-      if (byteAt[unit] < byte - start) col += 1;
+    const bounds = buf.rowGraphemes(row).map((u) => byteAt[u]);
+    bounds.push(contentEnd);
+    return bounds;
+  }
+
+  /** Clamp `byte` to a legal cursor position for the current mode (vici `M.clamp`). */
+  #clampCursor(byte) {
+    const ed = this.editor;
+    const buf = ed.buffer;
+    const at = Math.max(0, Math.min(byte, buf.length));
+    const row = buf.rowOf(at);
+    const rowStart = buf.rowStart(row);
+    const contentEnd = buf.rowContentEnd(row);
+    const pastEnd = ed.mode === INSERT || ed.mode === REPLACE;
+    if (buf.asciiRow(row)) {
+      const limit = pastEnd ? contentEnd : Math.max(rowStart, contentEnd - 1);
+      return Math.min(at, limit);
     }
+    const bounds = this.#rowGraphemeBytes(row);
+    const count = bounds.length - 1;
+    const maxIdx = pastEnd ? count : Math.max(count - 1, 0);
+    let col = 0;
+    while (col < maxIdx && bounds[col + 1] <= at) col += 1;
+    return bounds[col];
+  }
+
+  /** Grapheme immediately before `byte`, matching vici's `#previousGrapheme` for `]` mark. */
+  #prevGrapheme(byte) {
+    const buf = this.editor.buffer;
+    const at = Math.max(0, Math.min(byte, buf.length));
+    const row = buf.rowOf(at);
+    const rowStart = buf.rowStart(row);
+    if (at > 0 && at === rowStart) return buf.rowContentEnd(row - 1);
+    if (buf.asciiRow(row)) return Math.max(rowStart, Math.min(at, buf.rowContentEnd(row)) - 1);
+    const bounds = this.#rowGraphemeBytes(row);
+    let col = 0;
+    while (col + 1 < bounds.length && bounds[col + 1] <= at) col += 1;
+    return bounds[Math.max(col - 1, 0)];
+  }
+
+  /** Grapheme column of a byte offset within its row (vici's sticky column). */
+  #graphemeColAt(byte) {
+    const buf = this.editor.buffer;
+    const row = buf.rowOf(byte);
+    const start = buf.rowStart(row);
+    const contentEnd = buf.rowContentEnd(row);
+    if (buf.asciiRow(row)) return Math.max(0, Math.min(byte, contentEnd) - start);
+    const bounds = this.#rowGraphemeBytes(row);
+    let col = 0;
+    while (col + 1 < bounds.length && bounds[col + 1] <= byte) col += 1;
     return col;
   }
 
@@ -768,6 +827,13 @@ export class VimEditor {
     this.#spans = [];
     this.#diagnostics = [];
     this.editor.setText(text);
+    // Discard any pre-replacement edits collected by an enclosing batch()
+    // so its finally block does not emit a stale onEdited after wholesale
+    // replacement (Finding 2.7).
+    if (this.#batchDepth > 0) {
+      this.#batchEdits = [];
+      this.#batchBeforeText = this.editor.text();
+    }
     this.#refreshHighlight();
     for (const hook of this.#hooks) hook.onEdit?.(text, null, this);
   }
