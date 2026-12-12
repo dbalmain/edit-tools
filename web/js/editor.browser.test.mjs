@@ -1548,11 +1548,16 @@ test("refilterOpenItems closes on empty prefix/trigger with minPrefix: 0 and kee
   await waitFor("comp.isOpen");
   await page('editor.handle(" ")');
   assert.equal(await page("comp.isOpen"), false, "space must close stale popup immediately even when minPrefix is 0");
+  await delay(200);
+  assert.equal(await page("comp.isOpen"), false, "popup must stay closed after space once the debounce fires (minPrefix: 0)");
+  assert.deepEqual(await page("comp.items.map((x) => x.label)"), [], "no items may reopen after space at minPrefix: 0");
 
   await page('editor.handle("s")');
   await waitFor("comp.isOpen");
   await page('editor.handle(":")');
   assert.equal(await page("comp.isOpen"), false, "trigger character must close stale popup immediately");
+  await delay(200);
+  assert.equal(await page("comp.isOpen"), true, "trigger character still opens completions at empty prefix after the debounce");
 
   // selectedIndex stays consistent (-1) immediately after narrowing and after debounce resolves.
   await page(`mount({ text: "" });
@@ -1571,6 +1576,85 @@ test("refilterOpenItems closes on empty prefix/trigger with minPrefix: 0 and kee
   assert.equal(await page("comp.selectedIndex"), -1, "selection stays -1 after debounce resolves");
   await page('editor.handle("<CR>")');
   assert.equal(await page("editor.text()"), "se\n");
+});
+
+test("debounced refresh preserves the nth duplicate-label item the user selected (report-03 Finding 2.1)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    window.attachCompletion = attachCompletion;
+  })()`);
+
+  const setupDup = `mount({ text: "" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 60,
+      complete: () => [
+        { label: "seal", insertText: "alpha" },
+        { label: "seal", insertText: "beta" },
+      ],
+    });
+    editor.focus(); editor.handle("i"); editor.handle("s");`;
+
+  // <CR> immediately after navigating (before the debounced refresh).
+  await page(setupDup);
+  await waitFor("comp.isOpen");
+  await page('editor.handle("e"); editor.handle("<C-n>"); editor.handle("<C-n>")');
+  assert.equal(await page("comp.selectedIndex"), 1);
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "beta", "<CR> before the debounce accepts the second duplicate");
+
+  // Same navigation, but let the debounced refresh land first.
+  await page(setupDup);
+  await waitFor("comp.isOpen");
+  await page('editor.handle("e"); editor.handle("<C-n>"); editor.handle("<C-n>")');
+  assert.equal(await page("comp.selectedIndex"), 1);
+  await delay(200);
+  assert.equal(await page("comp.isOpen"), true);
+  assert.deepEqual(await page("comp.items.map((x) => x.insertText)"), ["alpha", "beta"]);
+  assert.equal(await page("comp.selectedIndex"), 1, "debounced refresh must keep the second duplicate selected");
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "beta", "<CR> after the debounce accepts the same item as before");
+});
+
+test("debounced refresh selects nothing when the selected label is gone, but preserves a surviving unique label (report-03 Finding 2.1)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    window.attachCompletion = attachCompletion;
+  })()`);
+
+  // Label gone: [status, service] -> [seal]; the user had narrowed to
+  // [service] and selected it. Refresh must return to noselect (-1), so
+  // <CR> inserts a newline instead of accepting the unseen "seal".
+  await page(`mount({ text: "" });
+    window.calls = 0;
+    window.comp = attachCompletion(editor, {
+      debounceMs: 60,
+      complete: () => (++window.calls <= 1 ? [{ label: "status" }, { label: "service" }] : [{ label: "seal" }]),
+    });
+    editor.focus(); editor.handle("i"); editor.handle("s");`);
+  await waitFor("comp.isOpen");
+  await page('editor.handle("e"); editor.handle("<C-n>")');
+  assert.deepEqual(await page("comp.items.map((x) => x.label)"), ["service"]);
+  assert.equal(await page("comp.selectedIndex"), 0);
+  await delay(200);
+  assert.deepEqual(await page("comp.items.map((x) => x.label)"), ["seal"]);
+  assert.equal(await page("comp.selectedIndex"), -1, "gone label must return to noselect, not clamp onto an unseen item");
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "se\n", "<CR> with nothing selected inserts a newline (noselect)");
+
+  // Control: a unique label that survives the refresh stays selected.
+  await page(`mount({ text: "" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 60,
+      complete: () => [{ label: "status" }, { label: "service" }],
+    });
+    editor.focus(); editor.handle("i"); editor.handle("s");`);
+  await waitFor("comp.isOpen");
+  await page('editor.handle("e"); editor.handle("<C-n>")');
+  assert.equal(await page("comp.selectedIndex"), 0);
+  await delay(200);
+  assert.equal(await page("comp.selectedIndex"), 0, "surviving unique label stays selected after refresh");
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "service");
 });
 
 test("completion accept normalizes reversed textEdit ranges (Finding 2.5)", async () => {
