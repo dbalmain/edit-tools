@@ -155,11 +155,14 @@ test("LspClient speaks initialize, didOpen/didChange, completion, publishDiagnos
     assert.equal(diagnosticsLog[0].diagnostics.length, 1);
     assert.match(diagnosticsLog[0].diagnostics[0].message, /TODO/);
 
-    // Semantic tokens
+    // Semantic tokens. Span offsets are UTF-8 bytes: decode through the
+    // encoded bytes, never by slicing the UTF-16 string (Finding 4.1.6).
     const tokens = await client.semanticTokensFull(uri);
     const spans = decodeSemanticTokens(text1, tokens.data, client.semanticTokensLegend);
-    assert.ok(spans.some((s) => s.scope === "keyword" && text1.slice(s.start, s.end) === "def"));
-    assert.ok(spans.some((s) => s.scope === "number" && text1.slice(s.start, s.end) === "500"));
+    const textBytes = new TextEncoder().encode(text1);
+    const textAt = (s) => new TextDecoder().decode(textBytes.subarray(s.start, s.end));
+    assert.ok(spans.some((s) => s.scope === "keyword" && textAt(s) === "def"));
+    assert.ok(spans.some((s) => s.scope === "number" && textAt(s) === "500"));
     assert.ok(spans.some((s) => s.scope === "comment"));
 
     // Completions

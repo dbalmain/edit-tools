@@ -20,8 +20,10 @@ function createTransport() {
   // Real Web Worker over http(s):; fall back to an in-page MessageChannel over file://
   // where browsers forbid constructing a Worker from a file URL.
   if (location.protocol !== "file:" && typeof Worker === "function") {
+    window.lspTransportKind = "worker";
     return new Worker(new URL("./lsp-demo-worker.js", import.meta.url), { type: "module" });
   }
+  window.lspTransportKind = "message-channel";
   const channel = new MessageChannel();
   attachToyLspServer(channel.port2);
   return channel.port1;

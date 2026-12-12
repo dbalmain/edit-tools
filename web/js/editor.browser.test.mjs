@@ -16,6 +16,7 @@ let closed;
 let session;
 let nextId = 0;
 const pending = new Map();
+const scriptUrls = [];
 
 function command(method, params = {}, target = session) {
   const id = ++nextId;
@@ -95,6 +96,7 @@ test.before(async () => {
     while ((end = incoming.indexOf("\0")) !== -1) {
       const reply = JSON.parse(incoming.slice(0, end));
       incoming = incoming.slice(end + 1);
+      if (reply.method === "Debugger.scriptParsed") scriptUrls.push(reply.params?.url ?? "");
       const request = pending.get(reply.id);
       if (!request) continue;
       pending.delete(reply.id);
@@ -777,9 +779,32 @@ test("VimEditor host highlight hook paints external spans, shifts across edits, 
   await page(`window.resolvers[1].resolve([{ start: 0, end: 1, scope: "error" }])`);
   await delay(20);
   assert.equal(await page("editor.code.querySelector('.hl-error')"), null);
-  // Resolve current #3 -- applies cleanly.
-  await page(`window.resolvers[2].resolve([{ start: 2, end: 5, scope: "keyword" }])`);
-  await waitFor("editor.code.querySelector('.hl-keyword')?.textContent === 'def'");
+  // Resolve current #3 with a NEW scope: the shifted keyword span already
+  // reads "def" before this resolves, so asserting .hl-keyword here would
+  // pass even if the resolution were ignored (review Finding 4.1.3).
+  assert.equal(await page("editor.code.querySelector('.hl-function')"), null);
+  await page(`window.resolvers[2].resolve([{ start: 2, end: 5, scope: "function" }])`);
+  await waitFor("editor.code.querySelector('.hl-function')?.textContent === 'def'");
+  assert.equal(await page("editor.code.querySelector('.hl-keyword')"), null);
+});
+
+test("a stale highlight result for the same text loses to a newer one (Finding 4.1.3)", async () => {
+  // The generation guard, isolated: type "x", delete it back to the
+  // original text, type and delete again. The first "hi" result and the
+  // latest "hi" result are for identical text, so only the generation
+  // check can reject the stale one.
+  await page(`window.resolvers = [];
+    mount({ text: "hi", highlight: (text) => new Promise((resolve) => window.resolvers.push({ text, resolve })) })`);
+  await waitFor("window.resolvers.length === 1");
+  await page("window.resolvers[0].resolve([])");
+  await delay(20);
+  await page('editor.handle("A"); editor.handle("x"); editor.handle("<BS>"); editor.handle("x"); editor.handle("<BS>")');
+  await waitFor("window.resolvers.length === 5 && window.resolvers[4].text === 'hi'");
+  await page('window.resolvers[2].resolve([{ start: 0, end: 2, scope: "keyword" }])');
+  await delay(20);
+  assert.equal(await page("editor.code.querySelector('.hl-keyword')"), null);
+  await page('window.resolvers[4].resolve([{ start: 0, end: 2, scope: "function" }])');
+  await waitFor("editor.code.querySelector('.hl-function')?.textContent === 'hi'");
 });
 
 test("diagnostics render wavy underlines composed with highlights and show a cursor-line message bar", async () => {
@@ -954,16 +979,59 @@ test("LspClient + attachLsp drive a real browser Web Worker for semantic tokens,
   await page("lsp.destroy(); client.dispose(); worker.terminate()");
 });
 
+test("LspClient drives the demo server in a real module Web Worker (Finding 4.1.2)", async () => {
+  // The demo's http(s) path constructs `{ type: "module" }` workers; over
+  // file:// that constructor is forbidden, so exercise the same unmodified
+  // worker source as a module worker via a Blob URL. (Loopback HTTP itself
+  // is unreachable from this environment's Chromium -- connections to
+  // 127.0.0.1 never arrive -- so the file:// demo test below covers the
+  // shipped page through its MessageChannel fallback instead.)
+  await page(`(async () => {
+    const { LspClient } = await import("../../web/js/lsp-client.js");
+    const { attachLsp } = await import("../../web/js/completion.js");
+    mount({ text: 'def q = status:500 # TODO\\n' });
+    const src = await (await fetch("../../web/js/lsp-demo-worker.js")).text();
+    const blob = new Blob([src], { type: "text/javascript" });
+    window.worker = new Worker(URL.createObjectURL(blob), { type: "module" });
+    window.client = new LspClient(window.worker);
+    window.lsp = await attachLsp(editor, window.client, {
+      uri: "file:///module-worker.kk",
+      languageId: "demo-lsp",
+      debounceMs: 0,
+      tokenDebounceMs: 0,
+    });
+    editor.focus();
+  })()`);
+  await waitFor("window.client?.initialized === true && editor.code.querySelector('.hl-keyword') !== null");
+  assert.equal(await page("editor.code.querySelector('.hl-keyword').textContent"), "def");
+  assert.equal(await page("editor.code.querySelector('.hl-number').textContent"), "500");
+  await waitFor("editor.code.querySelector('.vici-diag-warning')?.textContent === 'TODO'");
+  await page("lsp.destroy(); client.dispose(); worker.terminate()");
+});
+
 test("the shipped lsp.html demo runs semantic tokens, diagnostics, and completions without loading lang.js or blobs", async () => {
+  // Which scripts actually loaded is observed via CDP Debugger.scriptParsed:
+  // Chromium returns no resource-timing entries at all for file:// pages,
+  // which made the previous performance.getEntriesByType assertion vacuous
+  // (review Finding 4.1.1). The markdown.html control at the end proves
+  // the observation can catch lang.js when a page really loads it.
+  const waitForScript = async (needle) => {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      if (scriptUrls.some((url) => url.includes(needle))) return;
+      await delay(25);
+    }
+    assert.fail(`script ${needle} never parsed; saw ${JSON.stringify(scriptUrls)}`);
+  };
+  await command("Debugger.enable");
+  scriptUrls.length = 0;
   const url = new URL("../lsp.html", import.meta.url);
   await command("Page.navigate", { url: url.href });
   await waitFor(`location.pathname === ${JSON.stringify(url.pathname)} &&
     window.lspClient?.initialized === true &&
     editor.code.querySelector('.hl-keyword') !== null`);
-
-  // Verify no built-in parser / blob resource was loaded.
-  const resources = await page(`performance.getEntriesByType("resource").map((r) => r.name)`);
-  assert.equal(resources.some((r) => r.includes("/data/blobs/") || r.endsWith("/lang.js") || r.includes("ts_lr")), false);
+  await waitForScript("/lsp-client.js");
+  assert.equal(await page("window.lspTransportKind"), "message-channel", "file:// takes the in-page fallback");
+  assert.equal(scriptUrls.some((u) => u.includes("/data/blobs/") || u.endsWith("/lang.js") || u.includes("ts_lr")), false, JSON.stringify(scriptUrls));
 
   // Semantic tokens painted keyword, string, number, comment.
   assert.equal(await page("editor.code.querySelector('.hl-keyword').textContent"), "def");
@@ -989,6 +1057,13 @@ test("the shipped lsp.html demo runs semantic tokens, diagnostics, and completio
   for (const ch of "unknown") await page(`editor.handle(${JSON.stringify(ch)})`);
   await waitFor("editor.code.querySelector('.vici-diag-error')?.textContent === 'unknown'");
   assert.match(await page("lsp.diagnostics.barEl.textContent"), /Unknown identifier 'unknown'/);
+
+  // Control: markdown.html really does load lang.js, and the same
+  // observation sees it -- so the assertion above can fail.
+  scriptUrls.length = 0;
+  const mdUrl = new URL("../markdown.html", import.meta.url);
+  await command("Page.navigate", { url: mdUrl.href });
+  await waitForScript("/lang.js");
 });
 
 test("completion textEdit replaces arbitrary prefix ranges and onChange fires once per edit in both surfaces", async () => {
@@ -1013,7 +1088,9 @@ test("completion textEdit replaces arbitrary prefix ranges and onChange fires on
   await waitFor("comp.isOpen");
   await key("Enter", "Enter", 13, "\r");
   await assertState("editor", "insert", "fooBar");
-  assert.equal(await page("window.changes.at(-1)"), "fooBar");
+  // Exactly one firing for the whole acceptance: asserting only the last
+  // entry hid the per-keystroke intermediate firings (Finding 4.1.4).
+  assert.deepEqual(await page("window.changes"), ["fooBar"]);
 
   // Verify MarkdownEditor fires onChange exactly once per keystroke (no double-fire).
   await page(`window.mdChanges = [];
