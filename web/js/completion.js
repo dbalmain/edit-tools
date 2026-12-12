@@ -1,0 +1,623 @@
+// Opt-in completion popup, diagnostics rendering, and LSP wiring for `VimEditor`.
+//
+// Editors that do not import this module never load it and pay nothing.
+// Everything attaches through `VimEditor`'s public extension hooks (`addHook`,
+// `setSpans`, `setDiagnostics`) and places its DOM chrome outside `.vici-view`
+// so `contenteditable`, native copy, and IME preedit stay untouched.
+
+import { INSERT } from "../vendor/vici/index.js";
+import { sliceToByte } from "./host.js";
+import {
+  byteOffsetToPosition,
+  positionToByteOffset,
+  decodeSemanticTokens,
+  diagnosticsToByteSpans,
+  DEFAULT_SEMANTIC_SCOPES,
+} from "./lsp-client.js";
+
+const DEFAULT_WORD_PATTERN = /[A-Za-z0-9_@$]+$/;
+const DEFAULT_TRIGGER_CHARS = [".", ":"];
+
+const COMPLETION_KINDS = new Map([
+  [1, "text"],
+  [2, "method"],
+  [3, "fn"],
+  [4, "ctor"],
+  [5, "field"],
+  [6, "var"],
+  [7, "class"],
+  [8, "iface"],
+  [9, "mod"],
+  [10, "prop"],
+  [11, "unit"],
+  [12, "val"],
+  [13, "enum"],
+  [14, "kw"],
+  [15, "snip"],
+  [16, "color"],
+  [17, "file"],
+  [18, "ref"],
+  [19, "dir"],
+  [20, "member"],
+  [21, "const"],
+  [22, "struct"],
+  [23, "event"],
+  [24, "op"],
+  [25, "tparam"],
+]);
+
+const SEVERITY_META = new Map([
+  [1, { cls: "vici-diag-error", label: "error" }],
+  [2, { cls: "vici-diag-warning", label: "warning" }],
+  [3, { cls: "vici-diag-info", label: "info" }],
+  [4, { cls: "vici-diag-hint", label: "hint" }],
+]);
+
+/** Extract the text on the cursor's current line up to the cursor byte offset. */
+function linePrefixAtCursor(editor) {
+  const buf = editor.editor.buffer;
+  const cursor = editor.cursor;
+  const row = buf.rowOf(cursor);
+  const rowStart = buf.rowStart(row);
+  const rowEnd = buf.rowContentEnd(row);
+  const line = buf.textIn(rowStart, rowEnd);
+  return sliceToByte(line, Math.max(0, cursor - rowStart));
+}
+
+/**
+ * Attach an insert-mode completion popup to a `VimEditor`.
+ *
+ * Keyboard convention (insert mode):
+ *   * Typing a word prefix or trigger character requests completions (debounced).
+ *   * `<C-n>` / `<C-p>` open completions immediately (selecting first / last),
+ *     or step through items when the popup is already open.
+ *   * `<Tab>` triggers completions when after a non-whitespace character and
+ *     accepts when the popup is open (otherwise inserts a literal tab).
+ *   * `<CR>` / `<Tab>` / `<C-y>` accept the selected item.
+ *   * `<Esc>` / `<C-e>` dismiss the popup without leaving insert mode.
+ *   * `<C-c>` dismisses the popup and leaves insert mode.
+ *
+ * @param {import('./editor.js').VimEditor} editor
+ * @param {object} options
+ * @param {(ctx: { text: string, cursor: number, position: { line: number, character: number }, prefix: string, triggerKind: number, triggerCharacter: string|null }) => Promise<any>|any} options.complete
+ * @param {string[]} [options.triggerCharacters]
+ * @param {number} [options.debounceMs=80]
+ * @param {number} [options.minPrefix=1]
+ * @param {RegExp} [options.wordPattern]
+ * @param {boolean} [options.filter=true]
+ */
+export function attachCompletion(editor, options = {}) {
+  if (typeof options.complete !== "function") {
+    throw new TypeError("attachCompletion requires an options.complete function");
+  }
+  const triggerCharacters = new Set(options.triggerCharacters ?? DEFAULT_TRIGGER_CHARS);
+  const debounceMs = options.debounceMs ?? 80;
+  const minPrefix = options.minPrefix ?? 1;
+  const wordPattern = options.wordPattern ?? DEFAULT_WORD_PATTERN;
+  const filterItems = options.filter ?? true;
+
+  const popupEl = document.createElement("div");
+  popupEl.className = "vici-completion";
+  popupEl.setAttribute("role", "listbox");
+  popupEl.hidden = true;
+  editor.host.append(popupEl);
+
+  let items = [];
+  let selectedIndex = 0;
+  let open = false;
+  let requestId = 0;
+  let timer = null;
+  let accepting = false;
+
+  function prefixInfo() {
+    const before = linePrefixAtCursor(editor);
+    const match = wordPattern.exec(before);
+    const prefix = match ? match[0] : "";
+    const lastChar = before.length > 0 ? before[before.length - 1] : "";
+    return { before, prefix, lastChar };
+  }
+
+  function close() {
+    clearTimeout(timer);
+    timer = null;
+    requestId += 1;
+    if (!open && items.length === 0) return;
+    open = false;
+    items = [];
+    selectedIndex = 0;
+    popupEl.hidden = true;
+    popupEl.textContent = "";
+  }
+
+  function positionPopup() {
+    if (!open || !editor.cursorEl) return;
+    const rect = editor.cursorEl.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth || 800;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 600;
+    popupEl.style.left = `${Math.max(4, Math.min(rect.left, vw - 220))}px`;
+    const belowTop = rect.bottom + 2;
+    const popupHeight = popupEl.offsetHeight || 160;
+    if (belowTop + popupHeight > vh - 8 && rect.top - popupHeight - 2 > 4) {
+      popupEl.style.top = `${rect.top - popupHeight - 2}px`;
+    } else {
+      popupEl.style.top = `${belowTop}px`;
+    }
+  }
+
+  function renderPopup() {
+    if (!open || items.length === 0) {
+      popupEl.hidden = true;
+      popupEl.textContent = "";
+      return;
+    }
+    popupEl.textContent = "";
+    const frag = document.createDocumentFragment();
+    items.forEach((item, index) => {
+      const row = document.createElement("div");
+      row.className = "vici-completion-item";
+      row.setAttribute("role", "option");
+      const active = index === selectedIndex;
+      row.setAttribute("aria-selected", String(active));
+
+      const label = document.createElement("span");
+      label.className = "vici-completion-label";
+      label.textContent = item.label ?? "";
+      row.append(label);
+
+      const kindLabel = typeof item.kind === "number" ? COMPLETION_KINDS.get(item.kind) : item.kind;
+      if (kindLabel) {
+        const kind = document.createElement("span");
+        kind.className = "vici-completion-kind";
+        kind.textContent = String(kindLabel);
+        row.append(kind);
+      }
+
+      if (item.detail) {
+        const detail = document.createElement("span");
+        detail.className = "vici-completion-detail";
+        detail.textContent = item.detail;
+        row.append(detail);
+      }
+
+      row.addEventListener("mousedown", (event) => {
+        // Keep focus inside `.vici-view` so clicking an item never fires a blur.
+        event.preventDefault();
+        selectedIndex = index;
+        accept();
+      });
+      frag.append(row);
+    });
+    popupEl.append(frag);
+    popupEl.hidden = false;
+    positionPopup();
+    popupEl.children[selectedIndex]?.scrollIntoView?.({ block: "nearest" });
+  }
+
+  function select(delta) {
+    if (!open || items.length === 0) return;
+    selectedIndex = (selectedIndex + delta + items.length) % items.length;
+    renderPopup();
+  }
+
+  function accept() {
+    if (!open || items.length === 0) return false;
+    const item = items[selectedIndex];
+    if (!item) return false;
+    const text = editor.text();
+    const cursor = editor.cursor;
+
+    let startByte;
+    let endByte;
+    let newText;
+    if (item.textEdit?.range) {
+      startByte = positionToByteOffset(text, item.textEdit.range.start);
+      endByte = positionToByteOffset(text, item.textEdit.range.end);
+      newText = item.textEdit.newText ?? "";
+    } else {
+      const { prefix } = prefixInfo();
+      const prefixBytes = new TextEncoder().encode(prefix).length;
+      startByte = Math.max(0, cursor - prefixBytes);
+      endByte = cursor;
+      newText = item.insertText ?? item.label ?? "";
+    }
+
+    close();
+    if (editor.editor.mode !== INSERT) return false;
+
+    accepting = true;
+    try {
+      // Common fast path: replacement starts with the exact bytes already typed
+      // before the cursor and does not extend past the cursor -- just append the tail.
+      const existing = editor.editor.buffer.textIn(startByte, endByte);
+      if (endByte === cursor && newText.startsWith(existing)) {
+        const tail = newText.slice(existing.length);
+        if (tail) editor.commitText(tail);
+      } else {
+        // Move to endByte if replacement extends past cursor, then backspace to startByte.
+        while (editor.cursor < endByte) {
+          const prev = editor.cursor;
+          editor.dispatch("<Right>", { autoIndent: false });
+          if (editor.cursor <= prev) break;
+        }
+        while (editor.cursor > startByte) {
+          const prev = editor.cursor;
+          editor.dispatch("<BS>", { autoIndent: false });
+          if (editor.cursor >= prev) break;
+        }
+        if (newText) editor.commitText(newText);
+      }
+    } finally {
+      accepting = false;
+    }
+    editor.render();
+    return true;
+  }
+
+  function request({ triggerKind = 1, triggerCharacter = null, selectLast = false, immediate = false } = {}) {
+    clearTimeout(timer);
+    const id = ++requestId;
+    const run = async () => {
+      if (id !== requestId || editor.editor.mode !== INSERT) return;
+      const text = editor.text();
+      const cursor = editor.cursor;
+      const position = byteOffsetToPosition(text, cursor);
+      const { prefix } = prefixInfo();
+      let raw;
+      try {
+        raw = await options.complete({ text, cursor, position, prefix, triggerKind, triggerCharacter });
+      } catch {
+        if (id === requestId) close();
+        return;
+      }
+      if (id !== requestId || editor.editor.mode !== INSERT || editor.text() !== text || editor.cursor !== cursor) {
+        return;
+      }
+      let list = Array.isArray(raw) ? raw : (raw?.items ?? []);
+      if (filterItems && prefix.length > 0) {
+        const needle = prefix.toLowerCase();
+        list = list.filter((item) => {
+          if (item.textEdit) return true;
+          const hay = (item.filterText ?? item.label ?? "").toLowerCase();
+          return hay.startsWith(needle);
+        });
+      }
+      if (list.length === 0) {
+        close();
+        return;
+      }
+      items = list;
+      open = true;
+      selectedIndex = selectLast ? items.length - 1 : 0;
+      renderPopup();
+    };
+    if (immediate || debounceMs <= 0) {
+      Promise.resolve().then(run);
+    } else {
+      timer = setTimeout(run, debounceMs);
+    }
+  }
+
+  const removeHook = editor.addHook({
+    onKey(key) {
+      if (editor.editor.mode !== INSERT) {
+        if (open) close();
+        return false;
+      }
+      if (open) {
+        if (key === "<C-n>" || key === "<Down>") {
+          select(1);
+          return true;
+        }
+        if (key === "<C-p>" || key === "<Up>") {
+          select(-1);
+          return true;
+        }
+        if (key === "<CR>" || key === "<Tab>" || key === "<C-y>") {
+          accept();
+          return true;
+        }
+        if (key === "<Esc>" || key === "<C-e>") {
+          close();
+          return true;
+        }
+        if (key === "<C-c>") {
+          close();
+          return false;
+        }
+        if (key === "<Left>" || key === "<Right>" || key === "<Home>" || key === "<End>") {
+          close();
+          return false;
+        }
+        return false;
+      }
+
+      // Popup closed in insert mode: vi completion triggers.
+      if (key === "<C-n>") {
+        request({ triggerKind: 1, selectLast: false, immediate: true });
+        return true;
+      }
+      if (key === "<C-p>") {
+        request({ triggerKind: 1, selectLast: true, immediate: true });
+        return true;
+      }
+      if (key === "<Tab>") {
+        const { before } = prefixInfo();
+        if (before.length > 0 && !/\s$/.test(before)) {
+          request({ triggerKind: 1, selectLast: false, immediate: true });
+          return true;
+        }
+        return false;
+      }
+      return false;
+    },
+
+    onEdit(_text, edits) {
+      if (accepting) return;
+      // Whole-buffer replacement or non-insert edit closes any open popup.
+      if (edits === null || editor.editor.mode !== INSERT) {
+        close();
+        return;
+      }
+      const { prefix, lastChar } = prefixInfo();
+      if (lastChar && triggerCharacters.has(lastChar)) {
+        request({ triggerKind: 2, triggerCharacter: lastChar });
+      } else if (prefix.length >= minPrefix) {
+        request({ triggerKind: 1 });
+      } else {
+        close();
+      }
+    },
+
+    onRender() {
+      if (editor.editor.mode !== INSERT) {
+        if (open) close();
+        return;
+      }
+      if (open) positionPopup();
+    },
+  });
+
+  const onScroll = () => {
+    if (open) positionPopup();
+  };
+  const onBlur = () => {
+    if (open) close();
+  };
+  editor.view.addEventListener("scroll", onScroll);
+  editor.view.addEventListener("blur", onBlur);
+
+  return {
+    get isOpen() {
+      return open;
+    },
+    get items() {
+      return items;
+    },
+    get selectedIndex() {
+      return selectedIndex;
+    },
+    popupEl,
+    open(opts) {
+      request({ triggerKind: 1, immediate: true, ...opts });
+    },
+    close,
+    select,
+    accept,
+    setTriggerCharacters(chars) {
+      triggerCharacters.clear();
+      for (const ch of chars ?? []) triggerCharacters.add(ch);
+    },
+    destroy() {
+      close();
+      removeHook();
+      editor.view.removeEventListener("scroll", onScroll);
+      editor.view.removeEventListener("blur", onBlur);
+      popupEl.remove();
+    },
+  };
+}
+
+/**
+ * Attach diagnostics rendering (inline wavy underlines + cursor-line message
+ * bar) to a `VimEditor`.
+ *
+ * `setDiagnostics(list)` accepts either LSP `Diagnostic[]` (`{ range, severity,
+ * message }`) or pre-converted byte-offset diagnostics (`{ start, end,
+ * severity, message }`).
+ */
+export function attachDiagnostics(editor) {
+  const barEl = document.createElement("div");
+  barEl.className = "vici-diag-bar";
+  barEl.setAttribute("role", "status");
+  barEl.setAttribute("aria-live", "polite");
+  barEl.hidden = true;
+  const statusEl = editor.host.querySelector(".vici-status");
+  if (statusEl) editor.host.insertBefore(barEl, statusEl);
+  else editor.host.append(barEl);
+
+  function updateBar() {
+    const list = editor.getDiagnostics();
+    if (!list || list.length === 0) {
+      barEl.hidden = true;
+      barEl.textContent = "";
+      return;
+    }
+    const buf = editor.editor.buffer;
+    const len = buf.length;
+    const cursorRow = editor.editor.cursorPoint().row;
+    const onLine = [];
+    for (const diag of list) {
+      const s = Math.max(0, Math.min(diag.start, len));
+      const e = Math.max(s, Math.min(diag.end, len));
+      const startRow = buf.rowOf(s);
+      const endRow = buf.rowOf(e > s ? e - 1 : s);
+      if (startRow <= cursorRow && cursorRow <= endRow) onLine.push(diag);
+    }
+    if (onLine.length === 0) {
+      barEl.hidden = true;
+      barEl.textContent = "";
+      return;
+    }
+    onLine.sort((a, b) => (a.severity ?? 1) - (b.severity ?? 1));
+    const primary = onLine[0];
+    const meta = SEVERITY_META.get(primary.severity ?? 1) ?? SEVERITY_META.get(3);
+    barEl.className = `vici-diag-bar ${meta.cls}-bar`;
+    barEl.textContent = "";
+
+    const badge = document.createElement("span");
+    badge.className = "vici-diag-badge";
+    badge.textContent = meta.label;
+    const msg = document.createElement("span");
+    msg.className = "vici-diag-text";
+    msg.textContent =
+      onLine.length > 1
+        ? `${primary.message} (+${onLine.length - 1} more)`
+        : primary.message;
+    barEl.append(badge, msg);
+    barEl.hidden = false;
+  }
+
+  const removeHook = editor.addHook({
+    onRender() {
+      updateBar();
+    },
+  });
+
+  function setDiagnostics(list) {
+    if (!Array.isArray(list) || list.length === 0) {
+      editor.setDiagnostics([]);
+      updateBar();
+      return;
+    }
+    const text = editor.text();
+    const normalized = list[0]?.range ? diagnosticsToByteSpans(text, list) : list;
+    editor.setDiagnostics(normalized);
+    updateBar();
+  }
+
+  updateBar();
+
+  return {
+    barEl,
+    setDiagnostics,
+    clear() {
+      setDiagnostics([]);
+    },
+    destroy() {
+      removeHook();
+      editor.setDiagnostics([]);
+      barEl.remove();
+    },
+  };
+}
+
+/**
+ * Convenience glue: connect an `LspClient` to a `VimEditor` with completion,
+ * diagnostics, and semantic-tokens highlighting.
+ *
+ * @param {import('./editor.js').VimEditor} editor
+ * @param {import('./lsp-client.js').LspClient} client
+ * @param {object} options
+ * @param {string} options.uri
+ * @param {string} [options.languageId="plaintext"]
+ * @param {boolean} [options.semanticTokens=true]
+ * @param {object|Function} [options.scopeMap]
+ * @param {number} [options.debounceMs=80]
+ * @param {number} [options.tokenDebounceMs=80]
+ * @param {boolean} [options.filter=true]
+ * @param {string[]} [options.triggerCharacters]
+ * @param {RegExp} [options.wordPattern]
+ */
+export async function attachLsp(editor, client, options = {}) {
+  const uri = options.uri ?? "file:///buffer";
+  const languageId = options.languageId ?? editor.language ?? "plaintext";
+  const useSemanticTokens = options.semanticTokens ?? true;
+  const scopeMap = options.scopeMap ?? DEFAULT_SEMANTIC_SCOPES;
+  const tokenDebounceMs = options.tokenDebounceMs ?? 80;
+
+  if (!client.initialized) {
+    await client.initialize(options.initializeParams);
+  }
+
+  const triggerChars =
+    options.triggerCharacters ??
+    client.capabilities?.completionProvider?.triggerCharacters ??
+    DEFAULT_TRIGGER_CHARS;
+
+  let tokenGen = 0;
+  let tokenTimer = null;
+  let destroyed = false;
+
+  async function refreshTokens() {
+    if (destroyed || !useSemanticTokens || !client.capabilities?.semanticTokensProvider) return;
+    const gen = ++tokenGen;
+    const text = editor.text();
+    let res;
+    try {
+      res = await client.semanticTokensFull(uri);
+    } catch {
+      return;
+    }
+    if (destroyed || gen !== tokenGen || editor.text() !== text) return;
+    const spans = res?.data
+      ? decodeSemanticTokens(text, res.data, client.semanticTokensLegend, scopeMap)
+      : [];
+    editor.setSpans(spans);
+  }
+
+  function scheduleTokens() {
+    if (!useSemanticTokens || !client.capabilities?.semanticTokensProvider) return;
+    clearTimeout(tokenTimer);
+    tokenTimer = setTimeout(refreshTokens, tokenDebounceMs);
+  }
+
+  // Register didChange before attachCompletion so edits always post to the
+  // worker ahead of any completion request.
+  const unsubEdit = editor.addHook({
+    onEdit(text) {
+      if (destroyed) return;
+      client.didChange(uri, text);
+      scheduleTokens();
+    },
+  });
+
+  const diagnostics = attachDiagnostics(editor);
+  const completion = attachCompletion(editor, {
+    triggerCharacters: triggerChars,
+    debounceMs: options.debounceMs ?? 80,
+    minPrefix: options.minPrefix ?? 1,
+    wordPattern: options.wordPattern,
+    filter: options.filter ?? true,
+    complete: async ({ position, triggerKind, triggerCharacter }) => {
+      const ctx = triggerCharacter ? { triggerKind, triggerCharacter } : { triggerKind };
+      return client.completion(uri, position, ctx);
+    },
+  });
+
+  const unsubDiag = client.onDiagnostics((params) => {
+    if (params?.uri !== uri) return;
+    diagnostics.setDiagnostics(params.diagnostics ?? []);
+  });
+
+  client.didOpen(uri, languageId, editor.text());
+  await refreshTokens();
+
+  return {
+    completion,
+    diagnostics,
+    refreshTokens,
+    destroy() {
+      destroyed = true;
+      clearTimeout(tokenTimer);
+      unsubEdit();
+      unsubDiag();
+      completion.destroy();
+      diagnostics.destroy();
+      try {
+        client.didClose(uri);
+      } catch {
+        // client may already be disposed
+      }
+    },
+  };
+}
