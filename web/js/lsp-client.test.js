@@ -194,6 +194,25 @@ test("LspClient speaks initialize, didOpen/didChange, completion, publishDiagnos
   }
 });
 
+test("LspClient tracks document versions for stale-diagnostic checks (Finding 2.2.1)", async () => {
+  const channel = new MessageChannel();
+  const client = new LspClient(channel.port1);
+  try {
+    const uri = "file:///versions.kk";
+    assert.equal(client.documentVersion(uri), undefined);
+    client.didOpen(uri, "demo", "hi");
+    assert.equal(client.documentVersion(uri), 1);
+    assert.equal(client.didChange(uri, "hi!"), 2);
+    assert.equal(client.documentVersion(uri), 2);
+    client.didClose(uri);
+    assert.equal(client.documentVersion(uri), undefined);
+  } finally {
+    client.dispose();
+    channel.port1.close();
+    channel.port2.close();
+  }
+});
+
 test("LspClient rejects in-flight requests on dispose and answers server requests", async () => {
   const channel = new MessageChannel();
   const seen = [];

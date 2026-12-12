@@ -21,7 +21,7 @@
 // hosts -- the discrepancy app and the markdown surface -- and anything either
 // of them needs from it should be visible in one place.
 
-import { Editor, keys, keyText } from "../vendor/vici/index.js";
+import { Editor, keys, keyText, shift as shiftOffset } from "../vendor/vici/index.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "../vendor/vici/index.js";
 import {
   keyOf,
@@ -281,6 +281,71 @@ export class VimEditor {
       this.#batchBeforeText = null;
       if (edits.length > 0 && this.editor.text() !== before) this.onEdited(edits);
     }
+  }
+
+  /**
+   * Replace `[startByte, endByte)` with `newText` as one atomic edit and
+   * leave the cursor after the inserted text. This is the seam completion
+   * acceptance uses for server `textEdit`s whose range does not end at the
+   * cursor: replaying relative `<Right>`/`<BS>` keys cannot cross lines
+   * vici's way, deletes text outside the range when the range ends before
+   * the cursor, and records those relative keys into dot-repeat and macro
+   * replay, where they corrupt other lines (review Findings 2.2.4, 3.1).
+   *
+   * The edit goes through the document directly, so it joins the open
+   * insert-session undo group like any typed edit, but it records no keys:
+   * dot-repeat after such an accept replays only what was actually typed
+   * in the session. (The fast path, where the new text merely extends the
+   * typed prefix, still commits keys and repeats exactly.)
+   */
+  replaceRange(startByte, endByte, newText) {
+    const ed = this.editor;
+    const buf = ed.buffer;
+    const start = Math.max(0, Math.min(startByte, buf.length));
+    const end = Math.max(start, Math.min(endByte, buf.length));
+    const beforeText = ed.text();
+    let edit = null;
+    if (buf.textIn(start, end) !== newText) {
+      edit = ed.doc.replace(start, end, newText);
+      // `Editor.#edit` shifts jumps and marks through every edit; the
+      // document replace bypasses it, so do the same shift here.
+      for (let i = 0; i < ed.jumps.length; i += 1) ed.jumps[i] = shiftOffset(edit, ed.jumps[i]);
+      for (let i = 0; i < ed.marks.length; i += 1) {
+        if (ed.marks[i] !== null) ed.marks[i] = shiftOffset(edit, ed.marks[i]);
+      }
+      this.#shiftDecorations(edit);
+    }
+    const insertedBytes = encoder.encode(newText).length;
+    ed.cursor = Math.min(ed.buffer.length, start + insertedBytes);
+    ed.sticky = this.#graphemeColAt(ed.cursor);
+    if (edit !== null) this.#afterEdit([edit], beforeText);
+    return edit;
+  }
+
+  /** Grapheme column of a byte offset within its row (vici's sticky column). */
+  #graphemeColAt(byte) {
+    const buf = this.editor.buffer;
+    const row = buf.rowOf(byte);
+    const start = buf.rowStart(row);
+    const contentEnd = buf.rowContentEnd(row);
+    if (buf.asciiRow(row)) return Math.max(0, Math.min(byte, contentEnd) - start);
+    const rowText = buf.textIn(start, contentEnd);
+    const byteAt = new Array(rowText.length + 1);
+    let bytes = 0;
+    for (let i = 0; i < rowText.length; ) {
+      const code = rowText.codePointAt(i);
+      const units = code > 0xffff ? 2 : 1;
+      const width = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+      for (let k = 0; k < units; k += 1) byteAt[i + k] = bytes;
+      bytes += width;
+      i += units;
+    }
+    byteAt[rowText.length] = bytes;
+    let col = 0;
+    for (const unit of buf.rowGraphemes(row)) {
+      if (byteAt[unit] < byte - start) col += 1;
+    }
+    return col;
   }
 
   /** Report the edits of one dispatch, unless they left the text unchanged. */

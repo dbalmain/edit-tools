@@ -131,6 +131,27 @@ export function attachCompletion(editor, options = {}) {
     popupEl.textContent = "";
   }
 
+  /** Synchronously drop open items that no longer match the buffer (Finding 2.2.3). */
+  function refilterOpenItems() {
+    const { prefix } = prefixInfo();
+    if (prefix.length < minPrefix || !filterItems) {
+      close();
+      return;
+    }
+    const needle = prefix.toLowerCase();
+    const kept = items.filter((item) => {
+      if (item.textEdit) return false;
+      return (item.filterText ?? item.label ?? "").toLowerCase().startsWith(needle);
+    });
+    if (kept.length === 0) {
+      close();
+      return;
+    }
+    items = kept;
+    if (selectedIndex >= kept.length) selectedIndex = kept.length - 1;
+    renderPopup();
+  }
+
   function positionPopup() {
     if (!open || !editor.cursorEl) return;
     const rect = editor.cursorEl.getBoundingClientRect();
@@ -203,7 +224,7 @@ export function attachCompletion(editor, options = {}) {
 
   function accept() {
     if (!open || items.length === 0) return false;
-    const item = items[selectedIndex];
+    const item = items[selectedIndex >= 0 ? selectedIndex : 0];
     if (!item) return false;
     const text = editor.text();
     const cursor = editor.cursor;
@@ -228,26 +249,24 @@ export function attachCompletion(editor, options = {}) {
 
     accepting = true;
     try {
-      // Common fast path: replacement starts with the exact bytes already typed
-      // before the cursor and does not extend past the cursor -- just append the tail.
-      const existing = editor.editor.buffer.textIn(startByte, endByte);
-      if (endByte === cursor && newText.startsWith(existing)) {
-        const tail = newText.slice(existing.length);
-        if (tail) editor.commitText(tail);
-      } else {
-        // Move to endByte if replacement extends past cursor, then backspace to startByte.
-        while (editor.cursor < endByte) {
-          const prev = editor.cursor;
-          editor.dispatch("<Right>", { autoIndent: false });
-          if (editor.cursor <= prev) break;
+      // One batch: a single onChange / didChange / highlight refresh for
+      // the whole acceptance, however it is applied (review Finding 3.5).
+      editor.batch(() => {
+        // Common fast path: replacement starts with the exact bytes already typed
+        // before the cursor and does not extend past the cursor -- just append the tail.
+        // Committing keys keeps dot-repeat and macro replay exact here.
+        const existing = editor.editor.buffer.textIn(startByte, endByte);
+        if (endByte === cursor && newText.startsWith(existing)) {
+          const tail = newText.slice(existing.length);
+          if (tail) editor.commitText(tail);
+        } else {
+          // Arbitrary ranges (multi-line, ending before the cursor, …)
+          // replace atomically; relative <Right>/<BS> replay cannot reach
+          // them across lines and corrupts the buffer and dot-repeat
+          // (review Findings 2.2.4, 3.1).
+          editor.replaceRange(startByte, endByte, newText);
         }
-        while (editor.cursor > startByte) {
-          const prev = editor.cursor;
-          editor.dispatch("<BS>", { autoIndent: false });
-          if (editor.cursor >= prev) break;
-        }
-        if (newText) editor.commitText(newText);
-      }
+      });
     } finally {
       accepting = false;
     }
@@ -360,6 +379,14 @@ export function attachCompletion(editor, options = {}) {
         close();
         return;
       }
+      // While a debounced re-request is pending, the open items are stale
+      // against the new buffer: accepting one now would commit the wrong
+      // item (or apply a textEdit range computed before this keystroke).
+      // Re-filter synchronously against the new prefix -- dropping
+      // textEdit items outright, and everything when the host asked for
+      // server-side ranking (`filter: false`) -- until the fresh response
+      // for the current buffer arrives (review Finding 2.2.3).
+      if (open) refilterOpenItems();
       const { prefix, lastChar } = prefixInfo();
       if (lastChar && triggerCharacters.has(lastChar)) {
         request({ triggerKind: 2, triggerCharacter: lastChar });
@@ -598,6 +625,12 @@ export async function attachLsp(editor, client, options = {}) {
 
   const unsubDiag = client.onDiagnostics((params) => {
     if (params?.uri !== uri) return;
+    // A delayed publish for a version this client has already moved past
+    // describes a buffer that no longer exists; drop it rather than
+    // painting it over the newer text (review Finding 2.2.1).
+    const latest =
+      typeof client.documentVersion === "function" ? client.documentVersion(uri) : undefined;
+    if (typeof params.version === "number" && typeof latest === "number" && params.version < latest) return;
     diagnostics.setDiagnostics(params.diagnostics ?? []);
   });
 

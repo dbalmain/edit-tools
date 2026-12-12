@@ -1106,3 +1106,142 @@ test("an astral trigger character opens completion (Finding 2.1.3)", async () =>
   await waitFor("comp.isOpen");
   assert.equal(await page("window.sawTrigger"), "😀");
 });
+
+test("delayed publishDiagnostics for an older version are dropped (Finding 2.2.1)", async () => {
+  await page(`(async () => {
+    const { LspClient } = await import("../../web/js/lsp-client.js");
+    const { attachLsp } = await import("../../web/js/completion.js");
+    mount({ text: "unknown" });
+    const ch = new MessageChannel();
+    window.serverPort = ch.port2;
+    ch.port2.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (!msg.method) return;
+      if (msg.method === "initialize") {
+        ch.port2.postMessage({ jsonrpc: "2.0", id: msg.id, result: { capabilities: { completionProvider: { triggerCharacters: [":"] } } } });
+      } else if (msg.method === "shutdown") {
+        ch.port2.postMessage({ jsonrpc: "2.0", id: msg.id, result: null });
+      } else if (msg.method === "textDocument/completion") {
+        ch.port2.postMessage({ jsonrpc: "2.0", id: msg.id, result: { isIncomplete: false, items: [] } });
+      }
+    });
+    ch.port2.start();
+    window.client = new LspClient(ch.port1);
+    window.lsp = await attachLsp(editor, window.client, {
+      uri: "file:///stale.kk", languageId: "demo", semanticTokens: false, debounceMs: 0,
+    });
+    editor.focus();
+  })()`);
+  await page('editor.handle("c"); editor.handle("w"); editor.handle("o"); editor.handle("k"); editor.handle("<Esc>")');
+  assert.equal(await page("editor.text()"), "ok");
+  const latest = await page("client.documentVersion('file:///stale.kk')");
+  assert.equal(typeof latest, "number");
+  assert.ok(latest > 1);
+
+  await page(`serverPort.postMessage({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: {
+    uri: "file:///stale.kk", version: 1,
+    diagnostics: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 7 } }, severity: 1, message: "Unknown 'unknown'" }],
+  } })`);
+  await delay(30);
+  assert.deepEqual(await page("editor.getDiagnostics()"), []);
+  assert.equal(await page("lsp.diagnostics.barEl.hidden"), true);
+
+  // The current version still applies.
+  await page(`serverPort.postMessage({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: {
+    uri: "file:///stale.kk", version: ${latest},
+    diagnostics: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 2 } }, severity: 1, message: "Bad ok" }],
+  } })`);
+  await waitFor("editor.getDiagnostics().length === 1");
+  assert.match(await page("lsp.diagnostics.barEl.textContent"), /Bad ok/);
+});
+
+test("typing with the popup open re-filters it synchronously; stale items cannot be accepted (Finding 2.2.3)", async () => {
+  const setup = `mount({ text: "" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 80,
+      complete: () => [{ label: "status" }, { label: "service" }],
+    });
+    editor.focus(); editor.handle("i"); editor.handle("s");`;
+  await page(`(async () => { const { attachCompletion } = await import("../../web/js/completion.js"); window.attachCompletion = attachCompletion; })()`);
+  await page(setup);
+  await waitFor("comp.isOpen");
+  await page('editor.handle("e")');
+  // Synchronously (long before the 80 ms debounce fires) only "service" matches "se".
+  assert.deepEqual(await page("comp.items.map((x) => x.label)"), ["service"]);
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "service");
+
+  await page(setup);
+  await waitFor("comp.isOpen");
+  await page('editor.handle("z")');
+  assert.equal(await page("comp.isOpen"), false);
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "sz\n");
+});
+
+test("a multi-line textEdit replaces exactly its range and undoes with the insert session (Finding 2.2.4)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    mount({ text: "foo\\nbar" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => [{
+        label: "baz",
+        textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 1, character: 3 } }, newText: "baz" },
+      }],
+    });
+    editor.focus();
+  })()`);
+  await page('editor.handle("i"); editor.handle("<C-n>")');
+  await waitFor("comp.isOpen");
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "baz");
+  assert.equal(await page("editor.cursor"), 3);
+  await page('editor.handle("<Esc>"); editor.handle("u")');
+  assert.equal(await page("editor.text()"), "foo\nbar");
+});
+
+test("a textEdit ending before the cursor leaves the text after it alone (Finding 2.2.4)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    mount({ text: "abcdef" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => [{
+        label: "XY",
+        textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 2 } }, newText: "XY" },
+      }],
+    });
+    editor.focus();
+  })()`);
+  await page('editor.handle("A"); editor.handle("<C-n>")');
+  await waitFor("comp.isOpen");
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "XYcdef");
+  assert.equal(await page("editor.cursor"), 2);
+});
+
+test("dot-repeat after a slow-path textEdit does not corrupt other lines (Finding 3.1)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    mount({ text: "fooBAR\\nbaz" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => [{
+        label: "foobar",
+        textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 6 } }, newText: "foobar" },
+      }],
+    });
+    editor.focus(); editor.editor.jumpTo(3); editor.render();
+  })()`);
+  await page('editor.handle("i"); editor.handle("<C-n>")');
+  await waitFor("comp.isOpen");
+  await page('editor.handle("<CR>")');
+  assert.equal(await page("editor.text()"), "foobar\nbaz");
+  await page('editor.handle("<Esc>"); editor.handle("j"); editor.handle("0"); editor.handle(".")');
+  // The replacement range was absolute, so no relative key replay can
+  // reproduce it on another line; what must not happen is the old
+  // behaviour of replaying <Right>/<BS> counts and eating into the
+  // previous line. Replaying the session (entry + Esc) changes nothing.
+  assert.equal(await page("editor.text()"), "foobar\nbaz");
+});

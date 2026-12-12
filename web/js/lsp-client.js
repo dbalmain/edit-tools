@@ -459,6 +459,11 @@ export class LspClient {
     return result;
   }
 
+  /** The latest version this client has sent for `uri`, or undefined if none is open. */
+  documentVersion(uri) {
+    return this.#versions.get(uri);
+  }
+
   /** Notify the server that a document was opened. */
   didOpen(uri, languageId, text, version = 1) {
     this.#versions.set(uri, version);
