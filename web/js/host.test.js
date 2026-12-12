@@ -7,7 +7,17 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { continuation, keyOf, tableSlots, extensionEscape, POINTER_WINDOW_MS } from "./host.js";
+import {
+  continuation,
+  keyOf,
+  tableSlots,
+  extensionEscape,
+  POINTER_WINDOW_MS,
+  scopeClass,
+  diagClass,
+  shiftSpans,
+  decorationPieces,
+} from "./host.js";
 
 const rust = { indent: 4, lineComment: "//" };
 const python = { indent: 4, lineComment: "#" };
@@ -203,4 +213,63 @@ test("a blur is an Escape candidate only when immediate focus checks pass", () =
   // The boundary is the window, not "any pointer ever".
   assert.equal(extensionEscape({ ...script, sincePointer: POINTER_WINDOW_MS }), false);
   assert.equal(extensionEscape({ ...script, sincePointer: POINTER_WINDOW_MS + 1 }), true);
+});
+
+// -- decorations (highlight spans & diagnostics) -----------------------
+
+test("scopeClass expands dotted scopes and diagClass maps LSP severities", () => {
+  assert.equal(scopeClass("keyword"), "hl-keyword");
+  assert.equal(scopeClass("string.escape"), "hl-string hl-string-escape");
+  assert.equal(scopeClass(""), "");
+  assert.equal(diagClass(1), "vici-diag-error");
+  assert.equal(diagClass(2), "vici-diag-warning");
+  assert.equal(diagClass(3), "vici-diag-info");
+  assert.equal(diagClass(4), "vici-diag-hint");
+  assert.equal(diagClass(99), "vici-diag-info");
+});
+
+test("shiftSpans preserves unaffected spans, shifts later ones, and drops edited ones", () => {
+  const spans = [
+    { start: 0, end: 3, scope: "keyword" },
+    { start: 4, end: 9, scope: "function" },
+    { start: 10, end: 15, scope: "string" },
+  ];
+  // Insert 2 bytes inside the second span (at byte 6).
+  const inserted = shiftSpans(spans, { startByte: 6, oldEndByte: 6, newEndByte: 8 });
+  assert.deepEqual(inserted, [
+    { start: 0, end: 3, scope: "keyword" },
+    { start: 12, end: 17, scope: "string" },
+  ]);
+  // Delete bytes [3, 10) touching nothing in first or third spans.
+  const deleted = shiftSpans(spans, { startByte: 3, oldEndByte: 10, newEndByte: 3 });
+  assert.deepEqual(deleted, [
+    { start: 0, end: 3, scope: "keyword" },
+    { start: 3, end: 8, scope: "string" },
+  ]);
+});
+
+test("decorationPieces returns null when empty and merges overlapping spans and diagnostics", () => {
+  assert.equal(decorationPieces(10, [], []), null);
+  assert.equal(decorationPieces(0, [{ start: 0, end: 5, scope: "keyword" }], []), null);
+
+  const pieces = decorationPieces(
+    12,
+    [
+      { start: 0, end: 3, scope: "keyword" },
+      { start: 4, end: 10, scope: "string" },
+    ],
+    [
+      { start: 2, end: 8, severity: 2 },
+      { start: 6, end: 11, severity: 1 },
+    ],
+  );
+  assert.deepEqual(pieces, [
+    { start: 0, end: 2, scope: "keyword", severity: null },
+    { start: 2, end: 3, scope: "keyword", severity: 2 },
+    { start: 3, end: 4, scope: null, severity: 2 },
+    { start: 4, end: 6, scope: "string", severity: 2 },
+    { start: 6, end: 10, scope: "string", severity: 1 },
+    { start: 10, end: 11, scope: null, severity: 1 },
+    { start: 11, end: 12, scope: null, severity: null },
+  ]);
 });

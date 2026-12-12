@@ -737,3 +737,282 @@ test("remounting opted-in editors shares one document pointer listener", async (
   await delay(40);
   await assertState("BODY", "insert", initial);
 });
+
+// -- opt-in host highlighting, diagnostics, completion popup, and LSP --
+
+test("VimEditor host highlight hook paints external spans, shifts across edits, and drops stale async results", async () => {
+  const source = "def f = 'a\\n'\n";
+  await page(`(async () => {
+    window.resolvers = [];
+    mount({
+      text: ${JSON.stringify(source)},
+      highlight: (text) => new Promise((resolve) => window.resolvers.push({ text, resolve })),
+    });
+  })()`);
+  await waitFor("window.resolvers.length === 1");
+  // Resolve initial spans (keyword "def", string.escape "\\n")
+  await page(`window.resolvers[0].resolve([
+    { start: 0, end: 3, scope: "keyword" },
+    { start: 10, end: 12, scope: "string.escape" },
+  ])`);
+  await waitFor("editor.code.querySelector('.hl-keyword') !== null");
+  assert.deepEqual(
+    await page(`[...editor.code.querySelectorAll("[class^='hl-']")].map((el) => [el.className, el.textContent])`),
+    [
+      ["hl-keyword", "def"],
+      ["hl-string hl-string-escape", "\\n"],
+    ],
+  );
+
+  // Trigger an edit while a second highlight request is in flight, then edit again:
+  // the older async response must be ignored.
+  await page(`editor.focus(); editor.handle("i"); editor.handle(" "); editor.handle("<Esc>")`);
+  await waitFor("window.resolvers.length === 2");
+  // Before the second highlight resolves, existing spans shifted right by 1 byte.
+  assert.equal(await page("editor.code.querySelector('.hl-keyword').textContent"), "def");
+
+  await page(`editor.handle("i"); editor.handle("x"); editor.handle("<Esc>")`);
+  await waitFor("window.resolvers.length === 3");
+  // Resolve stale #2 with bogus scope -- must NOT apply.
+  await page(`window.resolvers[1].resolve([{ start: 0, end: 1, scope: "error" }])`);
+  await delay(20);
+  assert.equal(await page("editor.code.querySelector('.hl-error')"), null);
+  // Resolve current #3 -- applies cleanly.
+  await page(`window.resolvers[2].resolve([{ start: 2, end: 5, scope: "keyword" }])`);
+  await waitFor("editor.code.querySelector('.hl-keyword')?.textContent === 'def'");
+});
+
+test("diagnostics render wavy underlines composed with highlights and show a cursor-line message bar", async () => {
+  const source = "def ok = 200\nbad line\nthird";
+  await page(`(async () => {
+    const { attachDiagnostics } = await import("../../web/js/completion.js");
+    mount({ text: ${JSON.stringify(source)} });
+    editor.setSpans([
+      { start: 0, end: 3, scope: "keyword" },
+      { start: 13, end: 16, scope: "function" },
+    ]);
+    window.diag = attachDiagnostics(editor);
+    window.diag.setDiagnostics([
+      {
+        range: { start: { line: 1, character: 0 }, end: { line: 1, character: 3 } },
+        severity: 1,
+        message: "Unknown verb 'bad'",
+      },
+      {
+        range: { start: { line: 1, character: 4 }, end: { line: 1, character: 8 } },
+        severity: 2,
+        message: "Minor style warning",
+      },
+    ]);
+  })()`);
+
+  // Line 0 has no diagnostic -> bar hidden, underline exists on line 1 composed with highlight class.
+  assert.equal(await page("diag.barEl.hidden"), true);
+  assert.equal(await page("editor.code.querySelector('.hl-function.vici-diag-error')?.textContent"), "bad");
+  assert.equal(await page("editor.code.querySelector('.vici-diag-warning')?.textContent"), "line");
+  // Code textContent is unpolluted by the diagnostic bar.
+  assert.equal(await page("editor.code.textContent"), source);
+
+  // Move to line 1 -> diagnostic bar shows highest severity (error) + count of additional diagnostics.
+  await page('editor.handle("j")');
+  assert.equal(await page("diag.barEl.hidden"), false);
+  assert.match(await page("diag.barEl.className"), /vici-diag-error-bar/);
+  assert.equal(await page("diag.barEl.querySelector('.vici-diag-text').textContent"), "Unknown verb 'bad' (+1 more)");
+
+  // Move to line 2 -> diagnostic bar hides again.
+  await page('editor.handle("j")');
+  assert.equal(await page("diag.barEl.hidden"), true);
+});
+
+test("completion popup triggers on typing and vi keys, accepts with Enter/Tab preserving undo, and dismisses with Esc", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    mount({ text: "" });
+    const items = [
+      { label: "status", kind: 5, detail: "HTTP code" },
+      { label: "service", kind: 5, detail: "service name" },
+      { label: "count", kind: 14, detail: "aggregate" },
+    ];
+    const statusVals = [
+      { label: "200", kind: 12 },
+      { label: "500", kind: 12 },
+    ];
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      triggerCharacters: [":"],
+      complete: ({ text, cursor }) => {
+        const before = text.slice(0, cursor);
+        if (before.endsWith("status:")) return statusVals;
+        return items;
+      },
+    });
+    editor.focus();
+  })()`);
+
+  // Type "s" in insert mode -> popup opens with "status" and "service" (filtered by prefix).
+  await key("i", "KeyI", 73, "i");
+  await key("s", "KeyS", 83, "s");
+  await waitFor("comp.isOpen");
+  assert.deepEqual(await page("comp.items.map((x) => x.label)"), ["status", "service"]);
+  assert.equal(await page("comp.selectedIndex"), 0);
+
+  // Ctrl-N moves to "service", Ctrl-P wraps back to "status".
+  await page('editor.handle("<C-n>")');
+  assert.equal(await page("comp.selectedIndex"), 1);
+  assert.equal(await page('comp.popupEl.querySelector("[aria-selected=true] .vici-completion-label").textContent'), "service");
+  await page('editor.handle("<C-p>")');
+  assert.equal(await page("comp.selectedIndex"), 0);
+
+  // Enter accepts "status" and closes popup while staying in insert mode.
+  await key("Enter", "Enter", 13, "\r");
+  assert.equal(await page("comp.isOpen"), false);
+  await assertState("editor", "insert", "status");
+
+  // Trigger character ":" pops up status codes; Tab accepts the second item after Ctrl-N.
+  await key(":", "Semicolon", 186, ":", 8);
+  await waitFor("comp.isOpen && comp.items[0]?.label === '200'");
+  await page('editor.handle("<C-n>")');
+  await key("Tab", "Tab", 9);
+  assert.equal(await page("comp.isOpen"), false);
+  await assertState("editor", "insert", "status:500");
+
+  // Esc while popup is open dismisses popup without leaving insert mode; second Esc enters normal mode.
+  await key(" ", "Space", 32, " ");
+  await page('editor.handle("<C-p>")');
+  await waitFor("comp.isOpen");
+  assert.equal(await page("comp.selectedIndex"), 2, "Ctrl-P selects last item");
+  await key("Escape", "Escape", 27);
+  assert.equal(await page("comp.isOpen"), false);
+  await assertState("editor", "insert", "status:500 ");
+  await key("Escape", "Escape", 27);
+  await assertState("editor", "normal", "status:500 ");
+
+  // Undo reverts the entire insert session including accepted completions.
+  await key("u", "KeyU", 85, "u");
+  await assertState("editor", "normal", "");
+
+  // Tab after whitespace inserts a literal tab rather than opening completion; Tab after a word opens completion.
+  await key("i", "KeyI", 73, "i");
+  await key("Tab", "Tab", 9);
+  assert.equal(await page("comp.isOpen"), false);
+  await assertState("editor", "insert", "\t");
+  await key("c", "KeyC", 67, "c");
+  await waitFor("comp.isOpen");
+  await key("Escape", "Escape", 27); // dismiss
+  assert.equal(await page("comp.isOpen"), false);
+  await key("Tab", "Tab", 9); // re-trigger on non-whitespace
+  await waitFor("comp.isOpen");
+  // Clicking an item accepts without blurring the editor.
+  await click(".vici-completion-item");
+  assert.equal(await page("comp.isOpen"), false);
+  await assertState("editor", "insert", "\tcount");
+});
+
+test("LspClient + attachLsp drive a real browser Web Worker for semantic tokens, diagnostics, and completions", async () => {
+  const workerSrc = await readFile(new URL("./lsp-demo-worker.js", import.meta.url), "utf8");
+  // Strip `export ` so the worker runs as a classic Blob Worker even from a file:// page.
+  const classicWorkerSrc = workerSrc.replace(/^export\s+/gm, "");
+  await page(`(async () => {
+    const { LspClient } = await import("../../web/js/lsp-client.js");
+    const { attachLsp } = await import("../../web/js/completion.js");
+    mount({ text: 'def q = status:500 # TODO\\n' });
+    const blob = new Blob([${JSON.stringify(classicWorkerSrc)}], { type: "text/javascript" });
+    const url = URL.createObjectURL(blob);
+    window.worker = new Worker(url);
+    window.client = new LspClient(window.worker);
+    window.lsp = await attachLsp(editor, window.client, {
+      uri: "file:///worker-test.kk",
+      languageId: "demo-lsp",
+      debounceMs: 0,
+      tokenDebounceMs: 0,
+    });
+    editor.focus();
+  })()`);
+  await waitFor("window.client?.initialized === true && editor.code.querySelector('.hl-keyword') !== null");
+
+  // Semantic tokens came from the real Web Worker thread.
+  assert.equal(await page("editor.code.querySelector('.hl-keyword').textContent"), "def");
+  assert.equal(await page("editor.code.querySelector('.hl-number').textContent"), "500");
+  // Diagnostics published by the worker on didOpen.
+  await waitFor("editor.code.querySelector('.vici-diag-warning')?.textContent === 'TODO'");
+  assert.equal(await page("lsp.diagnostics.barEl.hidden"), false);
+  assert.match(await page("lsp.diagnostics.barEl.textContent"), /Unresolved TODO/);
+
+  // Completions from the worker on typing "st".
+  await page('editor.handle("o")');
+  await key("s", "KeyS", 83, "s");
+  await key("t", "KeyT", 84, "t");
+  await waitFor("lsp.completion.isOpen && lsp.completion.items[0]?.label === 'status'");
+  await key("Enter", "Enter", 13, "\r");
+  assert.match(await page("editor.text()"), /\nstatus/);
+
+  await page("lsp.destroy(); client.dispose(); worker.terminate()");
+});
+
+test("the shipped lsp.html demo runs semantic tokens, diagnostics, and completions without loading lang.js or blobs", async () => {
+  const url = new URL("../lsp.html", import.meta.url);
+  await command("Page.navigate", { url: url.href });
+  await waitFor(`location.pathname === ${JSON.stringify(url.pathname)} &&
+    window.lspClient?.initialized === true &&
+    editor.code.querySelector('.hl-keyword') !== null`);
+
+  // Verify no built-in parser / blob resource was loaded.
+  const resources = await page(`performance.getEntriesByType("resource").map((r) => r.name)`);
+  assert.equal(resources.some((r) => r.includes("/data/blobs/") || r.endsWith("/lang.js") || r.includes("ts_lr")), false);
+
+  // Semantic tokens painted keyword, string, number, comment.
+  assert.equal(await page("editor.code.querySelector('.hl-keyword').textContent"), "def");
+  assert.equal(await page("editor.code.querySelector('.hl-string').textContent"), '"checkout"');
+  assert.equal(await page("editor.code.querySelector('.hl-number').textContent"), "500");
+
+  // Starter TODO diagnostic is underlined and shows in bar when cursor moves onto its line.
+  assert.equal(await page("editor.code.querySelector('.vici-diag-warning')?.textContent"), "TODO");
+  await page('editor.handle("G"); editor.handle("k")');
+  await waitFor("!lsp.diagnostics.barEl.hidden");
+  assert.match(await page("lsp.diagnostics.barEl.textContent"), /Unresolved TODO/);
+
+  // Move to blank line 5 (0-based row 4), enter insert mode, type "st" -> "status", Enter accepts.
+  await page('editor.handle("k"); editor.handle("k"); editor.handle("i")');
+  await key("s", "KeyS", 83, "s");
+  await key("t", "KeyT", 84, "t");
+  await waitFor("lsp.completion.isOpen && lsp.completion.items[0]?.label === 'status'");
+  await key("Enter", "Enter", 13, "\r");
+  assert.ok((await page("editor.text()")).includes("\nstatus\n"));
+
+  // Typing " unknown" publishes an error diagnostic over didChange -> publishDiagnostics.
+  await key(" ", "Space", 32, " ");
+  for (const ch of "unknown") await page(`editor.handle(${JSON.stringify(ch)})`);
+  await waitFor("editor.code.querySelector('.vici-diag-error')?.textContent === 'unknown'");
+  assert.match(await page("lsp.diagnostics.barEl.textContent"), /Unknown identifier 'unknown'/);
+});
+
+test("completion textEdit replaces arbitrary prefix ranges and onChange fires once per edit in both surfaces", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    window.changes = [];
+    mount({ text: "FO", onChange: (t) => window.changes.push(t) });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => [{
+        label: "fooBar",
+        textEdit: {
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 2 } },
+          newText: "fooBar",
+        },
+      }],
+    });
+    editor.focus();
+  })()`);
+
+  await page('editor.handle("A"); editor.handle("<C-n>")');
+  await waitFor("comp.isOpen");
+  await key("Enter", "Enter", 13, "\r");
+  await assertState("editor", "insert", "fooBar");
+  assert.equal(await page("window.changes.at(-1)"), "fooBar");
+
+  // Verify MarkdownEditor fires onChange exactly once per keystroke (no double-fire).
+  await page(`window.mdChanges = [];
+    mount({ markdown: true, text: "hi", onChange: (t) => window.mdChanges.push(t) });
+    editor.handle("A"); editor.handle("!")`);
+  assert.deepEqual(await page("window.mdChanges"), ["hi!"]);
+});
