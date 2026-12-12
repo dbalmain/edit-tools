@@ -213,6 +213,176 @@ test("LspClient tracks document versions for stale-diagnostic checks (Finding 2.
   }
 });
 
+function fakeServer(respond) {
+  const channel = new MessageChannel();
+  const seen = [];
+  channel.port2.addEventListener("message", (event) => {
+    seen.push(event.data);
+    const reply = respond?.(event.data);
+    if (reply) channel.port2.postMessage(reply);
+  });
+  channel.port2.start();
+  return { channel, seen };
+}
+
+test("disposing during an async server request neither posts nor rejects unhandled (Finding 2.3.1)", async () => {
+  const { channel, seen } = fakeServer(null);
+  let release;
+  const client = new LspClient(channel.port1, {
+    onRequest: () => new Promise((resolve) => { release = resolve; }),
+  });
+  const unhandled = [];
+  const onUnhandled = (error) => unhandled.push(error);
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    channel.port2.postMessage({ jsonrpc: "2.0", id: 7, method: "workspace/configuration", params: {} });
+    await new Promise((r) => setTimeout(r, 20));
+    client.dispose();
+    release([{ tabSize: 2 }]);
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(seen.some((m) => m.id === 7), false);
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.removeListener("unhandledRejection", onUnhandled);
+    channel.port1.close();
+    channel.port2.close();
+  }
+});
+
+test("a notification carrying id: undefined is not misrouted as a request (Finding 2.3.2)", async () => {
+  const { channel, seen } = fakeServer(null);
+  const diagnosticsLog = [];
+  const client = new LspClient(channel.port1, {
+    onDiagnostics: (params) => diagnosticsLog.push(params),
+  });
+  try {
+    channel.port2.postMessage({
+      jsonrpc: "2.0", id: undefined, method: "textDocument/publishDiagnostics",
+      params: { uri: "file:///x.kk", diagnostics: [] },
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(diagnosticsLog.length, 1);
+    assert.equal(seen.length, 0, "no -32601 response was posted for a notification");
+  } finally {
+    client.dispose();
+    channel.port1.close();
+    channel.port2.close();
+  }
+});
+
+test("unhandled and throwing server requests answer -32601 and -32603", async () => {
+  for (const [onRequest, code] of [
+    [null, -32601],
+    [() => { throw new Error("boom"); }, -32603],
+  ]) {
+    const { channel, seen } = fakeServer(null);
+    const client = new LspClient(channel.port1, onRequest ? { onRequest } : {});
+    try {
+      channel.port2.postMessage({ jsonrpc: "2.0", id: 5, method: "workspace/unknown", params: {} });
+      await new Promise((r) => setTimeout(r, 20));
+      assert.equal(seen.length, 1);
+      assert.equal(seen[0].id, 5);
+      assert.equal(seen[0].error.code, code);
+    } finally {
+      client.dispose();
+      channel.port1.close();
+      channel.port2.close();
+    }
+  }
+});
+
+test("initialize merges capabilities, omits absent params, and is concurrent-safe (Finding 2.3.3)", async () => {
+  const { channel, seen } = fakeServer((msg) => {
+    if (msg.method === "initialize") return { jsonrpc: "2.0", id: msg.id, result: { capabilities: {}, serverInfo: { name: "fake" } } };
+    if (msg.method === "shutdown") return { jsonrpc: "2.0", id: msg.id, result: null };
+    if (msg.method === "custom/echo") return { jsonrpc: "2.0", id: msg.id, result: "ok" };
+    return null;
+  });
+  const client = new LspClient(channel.port1);
+  try {
+    const params = {
+      capabilities: {
+        workspace: { configuration: true },
+        textDocument: { semanticTokens: { requests: { full: true } } },
+      },
+    };
+    const [r1, r2] = await Promise.all([client.initialize(params), client.initialize()]);
+    assert.equal(r1, r2);
+    const inits = seen.filter((m) => m.method === "initialize");
+    assert.equal(inits.length, 1);
+    const caps = inits[0].params.capabilities;
+    assert.equal(caps.workspace.configuration, true);
+    assert.ok(caps.textDocument.completion, "default completion capabilities survive a partial override");
+    assert.ok(caps.textDocument.synchronization, "default synchronization capabilities survive");
+    assert.equal(caps.textDocument.semanticTokens.requests.full, true, "the caller's textDocument override applies");
+
+    await client.initialize();
+    assert.equal(seen.filter((m) => m.method === "initialize").length, 1, "a later initialize does not resend");
+
+    assert.equal(await client.request("custom/echo"), "ok");
+    const echo = seen.find((m) => m.method === "custom/echo");
+    assert.equal(Object.hasOwn(echo, "params"), false, "params is omitted when not supplied");
+    client.notify("custom/note");
+    await new Promise((r) => setTimeout(r, 20));
+    const note = seen.find((m) => m.method === "custom/note");
+    assert.equal(Object.hasOwn(note, "params"), false);
+  } finally {
+    client.dispose();
+    channel.port1.close();
+    channel.port2.close();
+  }
+});
+
+test("shutdown sends shutdown then exit once, then refuses requests (Findings 2.3.3, 4.1.5)", async () => {
+  const { channel, seen } = fakeServer((msg) => {
+    if (msg.method === "shutdown") return { jsonrpc: "2.0", id: msg.id, result: null };
+    return null;
+  });
+  const client = new LspClient(channel.port1);
+  try {
+    await Promise.all([client.shutdown(), client.shutdown()]);
+    await new Promise((r) => setTimeout(r, 20));
+    const shutdowns = seen.filter((m) => m.method === "shutdown");
+    const exits = seen.filter((m) => m.method === "exit");
+    assert.equal(shutdowns.length, 1);
+    assert.equal(exits.length, 1);
+    assert.ok(seen.indexOf(shutdowns[0]) < seen.indexOf(exits[0]), "exit follows shutdown");
+    assert.equal(Object.hasOwn(shutdowns[0], "params"), false, "shutdown carries no params: null");
+    assert.equal(Object.hasOwn(exits[0], "params"), false, "exit carries no params: null");
+    await assert.rejects(() => client.request("textDocument/hover", {}), /disposed/);
+    await client.shutdown();
+    assert.equal(seen.filter((m) => m.method === "shutdown").length, 1, "a second shutdown sends nothing");
+  } finally {
+    channel.port1.close();
+    channel.port2.close();
+  }
+});
+
+test("onNotification unsubscribe and didClose notification reach the server", async () => {
+  const { channel, seen } = fakeServer(null);
+  const seenParams = [];
+  const client = new LspClient(channel.port1);
+  try {
+    const unsubscribe = client.onNotification("custom/ping", (params) => seenParams.push(params));
+    channel.port2.postMessage({ jsonrpc: "2.0", method: "custom/ping", params: { n: 1 } });
+    await new Promise((r) => setTimeout(r, 20));
+    unsubscribe();
+    channel.port2.postMessage({ jsonrpc: "2.0", method: "custom/ping", params: { n: 2 } });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(seenParams, [{ n: 1 }]);
+
+    client.didOpen("file:///close.kk", "demo", "hi");
+    client.didClose("file:///close.kk");
+    await new Promise((r) => setTimeout(r, 20));
+    const close = seen.find((m) => m.method === "textDocument/didClose");
+    assert.deepEqual(close.params, { textDocument: { uri: "file:///close.kk" } });
+  } finally {
+    client.dispose();
+    channel.port1.close();
+    channel.port2.close();
+  }
+});
+
 test("LspClient rejects in-flight requests on dispose and answers server requests", async () => {
   const channel = new MessageChannel();
   const seen = [];

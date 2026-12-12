@@ -578,7 +578,10 @@ export async function attachLsp(editor, client, options = {}) {
   let destroyed = false;
 
   async function refreshTokens() {
-    if (destroyed || !useSemanticTokens || !client.capabilities?.semanticTokensProvider) return;
+    // `full` specifically: a range-only provider must never be sent
+    // `semanticTokens/full` (review Finding 2.3.4). (`full` may be an
+    // options object such as `{ delta: true }`, hence Boolean().)
+    if (destroyed || !useSemanticTokens || !client.capabilities?.semanticTokensProvider?.full) return;
     const gen = ++tokenGen;
     const text = editor.text();
     let res;
@@ -595,7 +598,7 @@ export async function attachLsp(editor, client, options = {}) {
   }
 
   function scheduleTokens() {
-    if (!useSemanticTokens || !client.capabilities?.semanticTokensProvider) return;
+    if (!useSemanticTokens || !client.capabilities?.semanticTokensProvider?.full) return;
     clearTimeout(tokenTimer);
     tokenTimer = setTimeout(refreshTokens, tokenDebounceMs);
   }

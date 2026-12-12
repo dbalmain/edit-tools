@@ -305,6 +305,8 @@ export class LspClient {
   #onAnyNotification;
   #onServerRequest;
   #disposed = false;
+  #initPromise = null;
+  #shutdownPromise = null;
 
   /**
    * @param {{ postMessage: (msg: any) => void, addEventListener: Function, removeEventListener: Function, start?: () => void }} transport
@@ -334,8 +336,11 @@ export class LspClient {
 
   #handleMessage(msg) {
     if (!msg || typeof msg !== "object") return;
-    // Response to one of our requests
-    if (Object.hasOwn(msg, "id") && !Object.hasOwn(msg, "method")) {
+    // Response to one of our requests. `id: undefined` (which structured
+    // clone preserves as an own property) is not an id at all: a server
+    // notification carrying it must not be misrouted as a response or a
+    // request (review Finding 2.3.2).
+    if (msg.id !== undefined && typeof msg.method !== "string") {
       const entry = this.#pending.get(msg.id);
       if (!entry) return;
       this.#pending.delete(msg.id);
@@ -350,20 +355,30 @@ export class LspClient {
       return;
     }
 
-    // Server -> client request
-    if (Object.hasOwn(msg, "id") && typeof msg.method === "string") {
+    // Server -> client request (a real id: present and not null)
+    if (typeof msg.method === "string" && msg.id !== undefined && msg.id !== null) {
+      if (this.#disposed) return;
       if (this.#onServerRequest) {
+        // Every callback re-checks disposal: if dispose() runs while the
+        // handler is in flight, posting the settled result would throw
+        // inside the promise chain as an unhandled rejection (Finding 2.3.1).
         Promise.resolve()
-          .then(() => this.#onServerRequest(msg.method, msg.params))
+          .then(() => (this.#disposed ? null : this.#onServerRequest(msg.method, msg.params)))
           .then(
-            (result) => this.#post({ jsonrpc: "2.0", id: msg.id, result: result ?? null }),
-            (error) =>
+            (result) => {
+              if (this.#disposed) return;
+              this.#post({ jsonrpc: "2.0", id: msg.id, result: result ?? null });
+            },
+            (error) => {
+              if (this.#disposed) return;
               this.#post({
                 jsonrpc: "2.0",
                 id: msg.id,
                 error: { code: -32603, message: error?.message ?? String(error) },
-              }),
-          );
+              });
+            },
+          )
+          .catch(() => {});
       } else {
         this.#post({
           jsonrpc: "2.0",
@@ -396,7 +411,12 @@ export class LspClient {
     return new Promise((resolve, reject) => {
       this.#pending.set(id, { resolve, reject });
       try {
-        this.#post({ jsonrpc: "2.0", id, method, params });
+        // `params` is omitted entirely when not supplied: JSON-RPC 2.0
+        // allows only Structured values there, never null/undefined
+        // (review Finding 2.3.3).
+        const message = { jsonrpc: "2.0", id, method };
+        if (params !== undefined) message.params = params;
+        this.#post(message);
       } catch (error) {
         this.#pending.delete(id);
         reject(error);
@@ -406,7 +426,9 @@ export class LspClient {
 
   /** Send a JSON-RPC notification (no response expected). */
   notify(method, params) {
-    this.#post({ jsonrpc: "2.0", method, params });
+    const message = { jsonrpc: "2.0", method };
+    if (params !== undefined) message.params = params;
+    this.#post(message);
   }
 
   /** Subscribe to a server notification by method name. Returns an unsubscribe function. */
@@ -427,29 +449,51 @@ export class LspClient {
 
   /** Perform the LSP `initialize` handshake and send `initialized`. */
   async initialize(params = {}) {
+    // Concurrent and repeat calls share the one handshake: a second
+    // `initialize` request would be a protocol error, and the first
+    // call's params win (review Finding 2.3.3).
+    if (this.#initPromise) return this.#initPromise;
+    const promise = this.#initialize(params ?? {});
+    this.#initPromise = promise;
+    try {
+      return await promise;
+    } catch (error) {
+      if (this.#initPromise === promise) this.#initPromise = null;
+      throw error;
+    }
+  }
+
+  async #initialize(params) {
+    const defaultTextDocument = {
+      synchronization: { dynamicRegistration: false, willSave: false, didSave: false },
+      completion: {
+        completionItem: {
+          snippetSupport: false,
+          insertReplaceSupport: false,
+          documentationFormat: ["plaintext"],
+        },
+      },
+      publishDiagnostics: {},
+      semanticTokens: {
+        requests: { full: true, range: false },
+        tokenTypes: DEFAULT_TOKEN_TYPES,
+        tokenModifiers: DEFAULT_TOKEN_MODIFIERS,
+        formats: ["relative"],
+      },
+    };
+    // Deep-merge the caller's capabilities into the defaults at the
+    // `textDocument` level, so supplying e.g. `workspace.configuration`
+    // cannot wipe the whole textDocument tree (Finding 2.3.3).
+    const { capabilities: userCapabilities, ...rest } = params;
+    const { textDocument: userTextDocument, ...restCapabilities } = userCapabilities ?? {};
     const result = await this.request("initialize", {
       processId: null,
       rootUri: null,
+      ...rest,
       capabilities: {
-        textDocument: {
-          synchronization: { dynamicRegistration: false, willSave: false, didSave: false },
-          completion: {
-            completionItem: {
-              snippetSupport: false,
-              insertReplaceSupport: false,
-              documentationFormat: ["plaintext"],
-            },
-          },
-          publishDiagnostics: {},
-          semanticTokens: {
-            requests: { full: true, range: false },
-            tokenTypes: DEFAULT_TOKEN_TYPES,
-            tokenModifiers: DEFAULT_TOKEN_MODIFIERS,
-            formats: ["relative"],
-          },
-        },
+        ...restCapabilities,
+        textDocument: { ...defaultTextDocument, ...userTextDocument },
       },
-      ...params,
     });
     this.capabilities = result?.capabilities ?? {};
     this.serverInfo = result?.serverInfo ?? null;
@@ -512,13 +556,20 @@ export class LspClient {
 
   /** Gracefully shut down the server and detach listeners. */
   async shutdown() {
+    // Concurrent and repeat calls share the one shutdown: a second
+    // `shutdown` request after the first is forbidden by LSP 3.17, and
+    // the first call's outcome is every caller's (Finding 2.3.3).
+    if (this.#shutdownPromise) return this.#shutdownPromise;
     if (this.#disposed) return;
-    try {
-      await this.request("shutdown", null);
-      this.notify("exit", null);
-    } finally {
-      this.dispose();
-    }
+    this.#shutdownPromise = (async () => {
+      try {
+        await this.request("shutdown");
+        this.notify("exit");
+      } finally {
+        this.dispose();
+      }
+    })();
+    return this.#shutdownPromise;
   }
 
   /** Detach listeners and reject any in-flight requests. */

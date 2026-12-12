@@ -1245,3 +1245,36 @@ test("dot-repeat after a slow-path textEdit does not corrupt other lines (Findin
   // previous line. Replaying the session (entry + Esc) changes nothing.
   assert.equal(await page("editor.text()"), "foobar\nbaz");
 });
+
+test("a server advertising only semanticTokens range is never sent full (Finding 2.3.4)", async () => {
+  await page(`(async () => {
+    const { attachLsp } = await import("../../web/js/completion.js");
+    mount({ text: "def x" });
+    window.tokenCalls = 0;
+    const stubClient = {
+      initialized: true,
+      capabilities: {
+        completionProvider: { triggerCharacters: ["."] },
+        semanticTokensProvider: {
+          legend: { tokenTypes: ["keyword"], tokenModifiers: [] },
+          full: false, range: true,
+        },
+      },
+      semanticTokensLegend: null,
+      documentVersion: () => 1,
+      didOpen() {},
+      didChange() { return 2; },
+      didClose() {},
+      completion: async () => ({ isIncomplete: false, items: [] }),
+      semanticTokensFull: async () => { window.tokenCalls += 1; return { data: [] }; },
+      onDiagnostics: () => () => {},
+    };
+    window.lspStub = await attachLsp(editor, stubClient, { uri: "file:///range-only.kk", tokenDebounceMs: 0 });
+  })()`);
+  await delay(30);
+  assert.equal(await page("window.tokenCalls"), 0);
+  await page('editor.handle("x")');
+  await delay(30);
+  assert.equal(await page("window.tokenCalls"), 0);
+  await page("lspStub.destroy()");
+});
