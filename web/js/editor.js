@@ -430,8 +430,10 @@ export class VimEditor {
     const frag = document.createDocumentFragment();
     for (let i = 0; i < pieces.length; i += 1) {
       const { start, end, scope, severity } = pieces[i];
-      const last = i === pieces.length - 1;
-      const here = cursor !== null && cursor >= start && (cursor < end || (last && cursor === end));
+      // An EOF cursor (`cursor === bytes.length` === the last piece's end)
+      // is drawn after the loop, outside the final decorated span (review
+      // Finding 2.1.4); every other cursor belongs to exactly one piece.
+      const here = cursor !== null && cursor >= start && cursor < end;
       const cls =
         scope && severity !== null
           ? `${scopeClass(scope)} ${diagClass(severity)}`
@@ -448,6 +450,7 @@ export class VimEditor {
       }
       this.drawText(target, texts[i], here ? cursor - start : null);
     }
+    if (cursor !== null && cursor === bytes.length) frag.append(this.caret(" "));
     into.append(frag);
   }
 

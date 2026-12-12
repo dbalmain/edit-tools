@@ -37,6 +37,23 @@ test("byteOffsetToPosition and positionToByteOffset round-trip across ASCII, CJK
   assert.equal(positionToByteOffset(text, { line: 0, character: 4 }), 7);
 });
 
+test("positions at or past the last line resolve to EOF, not the last line's start (Finding 2.1.1)", () => {
+  const text = "foo\nbar"; // 7 bytes, lines 0 and 1
+  assert.equal(positionToByteOffset(text, { line: 2, character: 0 }), 7);
+  assert.equal(positionToByteOffset(text, { line: 99, character: 0 }), 7);
+  assert.deepEqual(
+    rangeToByteSpan(text, { start: { line: 1, character: 0 }, end: { line: 2, character: 0 } }),
+    { start: 4, end: 7 },
+  );
+  assert.deepEqual(
+    rangeToByteSpan(text, { start: { line: 0, character: 0 }, end: { line: 2, character: 0 } }),
+    { start: 0, end: 7 },
+  );
+  // Trailing newline: line 1 is the empty last line, EOF is its start.
+  assert.equal(positionToByteOffset("foo\n", { line: 2, character: 0 }), 4);
+  assert.equal(positionToByteOffset("foo\n", { line: 1, character: 0 }), 4);
+});
+
 test("rangeToByteSpan converts multi-line LSP ranges", () => {
   const text = "def foo\n  status:500\n";
   const span = rangeToByteSpan(text, {
@@ -89,6 +106,28 @@ test("diagnosticsToByteSpans widens zero-width ranges by one code point safely",
   // Zero-width at EOL stays zero-width without crossing newline.
   assert.equal(diags[1].start, 6);
   assert.equal(diags[1].end, 6);
+});
+
+test("diagnosticsToByteSpans never splits an astral character on a mid-surrogate range (Finding 2.1.2)", () => {
+  // "a😀b": UTF-16 a(0), 😀(1..3), b(3); bytes a(1) 😀(4) b(1).
+  // character 2 lands on 😀's low surrogate; widening must cover all 4
+  // bytes of 😀, not 3 (which would split the character and, in the
+  // editor, silently drop every decoration in the buffer).
+  const diags = diagnosticsToByteSpans("a😀b", [
+    { range: { start: { line: 0, character: 2 }, end: { line: 0, character: 2 } }, severity: 1, message: "mid" },
+  ]);
+  assert.deepEqual([diags[0].start, diags[0].end], [1, 5]);
+
+  // Out-of-bounds lines stay at EOF (or 0) and are not widened over a
+  // character of the clamped line.
+  const oob = diagnosticsToByteSpans("hello\nworld", [
+    { range: { start: { line: 99, character: 0 }, end: { line: 99, character: 0 } }, severity: 1, message: "oob" },
+    { range: { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } }, severity: 1, message: "eof" },
+    { range: { start: { line: -1, character: 0 }, end: { line: -1, character: 0 } }, severity: 1, message: "neg" },
+  ]);
+  assert.deepEqual([oob[0].start, oob[0].end], [11, 11]);
+  assert.deepEqual([oob[1].start, oob[1].end], [11, 11]);
+  assert.deepEqual([oob[2].start, oob[2].end], [0, 0]);
 });
 
 test("LspClient speaks initialize, didOpen/didChange, completion, publishDiagnostics, and semanticTokens/full", async () => {

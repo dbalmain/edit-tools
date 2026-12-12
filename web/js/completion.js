@@ -113,7 +113,9 @@ export function attachCompletion(editor, options = {}) {
     const before = linePrefixAtCursor(editor);
     const match = wordPattern.exec(before);
     const prefix = match ? match[0] : "";
-    const lastChar = before.length > 0 ? before[before.length - 1] : "";
+    // By code point, not code unit: an astral trigger character must match
+    // whole, not as its trailing low surrogate (review Finding 2.1.3).
+    const lastChar = before.length > 0 ? ([...before].at(-1) ?? "") : "";
     return { before, prefix, lastChar };
   }
 

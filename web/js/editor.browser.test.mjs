@@ -1065,3 +1065,44 @@ test("an imperative setSpans is not overwritten by an in-flight highlight (Findi
   assert.equal(await page("editor.code.querySelector('.hl-function')?.textContent"), "ef");
   assert.equal(await page("editor.code.querySelector('.hl-keyword')"), null);
 });
+
+test("a mid-surrogate zero-width diagnostic does not wipe out every decoration (Finding 2.1.2)", async () => {
+  await page(`(async () => {
+    const { diagnosticsToByteSpans } = await import("../../web/js/lsp-client.js");
+    mount({ text: "a😀b" });
+    editor.setSpans([{ start: 0, end: 1, scope: "keyword" }]);
+    editor.setDiagnostics(diagnosticsToByteSpans(editor.text(), [{
+      range: { start: { line: 0, character: 2 }, end: { line: 0, character: 2 } },
+      severity: 1, message: "mid-surrogate",
+    }]));
+  })()`);
+  assert.equal(await page("editor.code.querySelector('.hl-keyword')?.textContent"), "a");
+  assert.equal(await page("editor.code.querySelector('.vici-diag-error')?.textContent"), "😀");
+});
+
+test("the insert-mode EOF caret is drawn outside the final decorated span (Finding 2.1.4)", async () => {
+  await page(`mount({ text: 'def 日本 = "😀"' });
+    const enc = new TextEncoder();
+    const start = enc.encode('def 日本 = ').length;
+    editor.setSpans([{ start, end: enc.encode(editor.text()).length, scope: "string" }]);
+    editor.handle("A");`);
+  assert.equal(await page("editor.code.querySelector('.hl-string')?.textContent"), String.fromCharCode(34) + "😀" + String.fromCharCode(34));
+  assert.equal(await page("editor.cursorEl.parentElement === editor.code"), true);
+});
+
+test("an astral trigger character opens completion (Finding 2.1.3)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../web/js/completion.js");
+    mount({ text: "" });
+    window.sawTrigger = null;
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      triggerCharacters: ["😀"],
+      complete: ({ triggerCharacter }) => { window.sawTrigger = triggerCharacter; return [{ label: "x" }]; },
+    });
+    editor.handle("i");
+  })()`);
+  await page('editor.handle("😀")');
+  await waitFor("comp.isOpen");
+  assert.equal(await page("window.sawTrigger"), "😀");
+});

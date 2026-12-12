@@ -121,7 +121,11 @@ function indexLines(text) {
     }
     bytes += 1; // LF
   }
-  return { lines, starts };
+  // The loop adds an LF after the final line too, which the text does not
+  // have: EOF is one byte back. A position on line `lines.length` (the
+  // usual LSP spelling of end-of-document) resolves there, not to the
+  // start of the last line (review Finding 2.1.1).
+  return { lines, starts, totalBytes: Math.max(0, bytes - 1) };
 }
 
 /**
@@ -155,24 +159,29 @@ export function byteOffsetToPosition(text, byteOffset) {
  * into a clamped UTF-8 byte offset in `text`.
  */
 export function positionToByteOffset(text, position) {
-  const { lines, starts } = indexLines(text);
-  if (lines.length === 0) return 0;
-  const line = Math.max(0, Math.min(position?.line ?? 0, lines.length - 1));
+  const { lines, starts, totalBytes } = indexLines(text);
+  const line = position?.line ?? 0;
+  if (line < 0) return 0;
+  if (line >= lines.length) return totalBytes;
   return starts[line] + utf16ToUtf8(lines[line], position?.character ?? 0);
 }
 
 /** Convert an LSP `{ start, end }` range to `{ start, end }` UTF-8 byte offsets. */
 export function rangeToByteSpan(text, range) {
-  const { lines, starts } = indexLines(text);
-  return rangeToByteSpanIndexed(lines, starts, range);
+  const { lines, starts, totalBytes } = indexLines(text);
+  return rangeToByteSpanIndexed(lines, starts, totalBytes, range);
 }
 
-function rangeToByteSpanIndexed(lines, starts, range) {
-  if (lines.length === 0) return { start: 0, end: 0 };
-  const sLine = Math.max(0, Math.min(range?.start?.line ?? 0, lines.length - 1));
-  const eLine = Math.max(0, Math.min(range?.end?.line ?? sLine, lines.length - 1));
-  const start = starts[sLine] + utf16ToUtf8(lines[sLine], range?.start?.character ?? 0);
-  const end = starts[eLine] + utf16ToUtf8(lines[eLine], range?.end?.character ?? 0);
+function positionToByteOffsetIndexed(lines, starts, totalBytes, position) {
+  const line = position?.line ?? 0;
+  if (line < 0) return 0;
+  if (line >= lines.length) return totalBytes;
+  return starts[line] + utf16ToUtf8(lines[line], position?.character ?? 0);
+}
+
+function rangeToByteSpanIndexed(lines, starts, totalBytes, range) {
+  const start = positionToByteOffsetIndexed(lines, starts, totalBytes, range?.start);
+  const end = positionToByteOffsetIndexed(lines, starts, totalBytes, range?.end);
   return { start, end: Math.max(start, end) };
 }
 
@@ -236,18 +245,37 @@ export function decodeSemanticTokens(text, data, legend, scopeMap = DEFAULT_SEMA
  */
 export function diagnosticsToByteSpans(text, diagnostics) {
   if (!Array.isArray(diagnostics) || diagnostics.length === 0) return [];
-  const { lines, starts } = indexLines(text);
+  const { lines, starts, totalBytes } = indexLines(text);
   const out = [];
   for (const diag of diagnostics) {
     if (!diag || !diag.range) continue;
-    let { start, end } = rangeToByteSpanIndexed(lines, starts, diag.range);
+    let { start, end } = rangeToByteSpanIndexed(lines, starts, totalBytes, diag.range);
     if (start === end) {
-      const sLine = Math.max(0, Math.min(diag.range.start?.line ?? 0, lines.length - 1));
-      const lineText = lines[sLine];
-      const ch = Math.max(0, Math.min(diag.range.start?.character ?? 0, lineText.length));
-      if (ch < lineText.length) {
-        const code = lineText.codePointAt(ch);
-        end = start + utf8BytesOf(code);
+      // Widen by the code point at the snapped start. A `character` inside
+      // a surrogate pair snaps back to the pair's start in `utf16ToUtf8`,
+      // so widen from that code point (4 bytes), never from a lone low
+      // surrogate (3 bytes, which would split the character and make the
+      // editor drop every decoration). Out-of-bounds lines stay put at
+      // EOF/0 instead of widening over the clamped line's first character
+      // (review Finding 2.1.2).
+      const sLine = diag.range.start?.line ?? 0;
+      if (sLine >= 0 && sLine < lines.length && start < totalBytes) {
+        const lineText = lines[sLine];
+        let ch = Math.max(0, Math.min(diag.range.start?.character ?? 0, lineText.length));
+        if (
+          ch > 0 &&
+          ch < lineText.length &&
+          lineText.charCodeAt(ch) >= 0xdc00 &&
+          lineText.charCodeAt(ch) <= 0xdfff &&
+          lineText.charCodeAt(ch - 1) >= 0xd800 &&
+          lineText.charCodeAt(ch - 1) <= 0xdbff
+        ) {
+          ch -= 1;
+        }
+        if (ch < lineText.length) {
+          const code = lineText.codePointAt(ch);
+          end = Math.min(totalBytes, start + utf8BytesOf(code));
+        }
       }
     }
     out.push({
