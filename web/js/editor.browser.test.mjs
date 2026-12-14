@@ -944,15 +944,13 @@ test("completion popup triggers on typing and vi keys, accepts with Enter/Tab pr
   assert.equal(await page("comp.isOpen"), false);
   await assertState("editor", "insert", "status:500");
 
-  // Esc while popup is open dismisses popup without leaving insert mode; second Esc enters normal mode.
+  // Esc while the popup is open dismisses it and leaves insert mode, as in Vim.
   await key(" ", "Space", 32, " ");
   await page('editor.handle("<C-p>")');
   await waitFor("comp.isOpen");
   assert.equal(await page("comp.selectedIndex"), 2, "Ctrl-P selects last item");
   await key("Escape", "Escape", 27);
   assert.equal(await page("comp.isOpen"), false);
-  await assertState("editor", "insert", "status:500 ");
-  await key("Escape", "Escape", 27);
   await assertState("editor", "normal", "status:500 ");
 
   // Undo reverts the entire insert session including accepted completions.
@@ -966,8 +964,9 @@ test("completion popup triggers on typing and vi keys, accepts with Enter/Tab pr
   await assertState("editor", "insert", "\t");
   await key("c", "KeyC", 67, "c");
   await waitFor("comp.isOpen");
-  await key("Escape", "Escape", 27); // dismiss
+  await page('editor.handle("<C-e>")'); // dismiss, staying in insert mode
   assert.equal(await page("comp.isOpen"), false);
+  await assertState("editor", "insert", "\tc");
   await key("Tab", "Tab", 9); // re-trigger on non-whitespace
   await waitFor("comp.isOpen");
   // Clicking an item accepts without blurring the editor.

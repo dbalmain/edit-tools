@@ -81,8 +81,8 @@ function linePrefixAtCursor(editor) {
  *     literal tab, Finding 3.4).
  *   * `<CR>` accepts the selected item; `<Tab>` / `<C-y>` accept the
  *     selected item, or the first item when nothing is selected.
- *   * `<Esc>` / `<C-e>` dismiss the popup without leaving insert mode.
- *   * `<C-c>` dismisses the popup and leaves insert mode.
+ *   * `<Esc>` and `<C-c>` dismiss the popup and leave insert mode, as in Vim.
+ *   * `<C-e>` dismisses the popup without leaving insert mode.
  *
  * @param {import('./editor.js').VimEditor} editor
  * @param {object} options
@@ -441,11 +441,11 @@ export function attachCompletion(editor, options = {}) {
           accept();
           return true;
         }
-        if (key === "<Esc>" || key === "<C-e>") {
+        if (key === "<C-e>") {
           close();
           return true;
         }
-        if (key === "<C-c>") {
+        if (key === "<Esc>" || key === "<C-c>") {
           close();
           return false;
         }
