@@ -33,7 +33,7 @@ dependencies: run `pnpm install` in `editor-js/` once.
 
 The browser regression suite is separate from `./test.sh`. It needs Chromium
 on `PATH` (or `CHROMIUM` set to its executable), the browser assets built
-by `./web/gen.py`, and `editor-js/node_modules`. Run it with
+by `./web/gen.py`, and `pnpm install` run in `editor-js/`. Run it with
 `node --test --test-isolation=none editor-js/test/editor.browser.test.mjs`.
 It checks that Shift+Comma types a literal `<` and that browser text commits
 keep their indentation and undo with the rest of the insert session.
@@ -42,6 +42,8 @@ discrepancy for the language page. It also checks paste, cut and drop cancellati
 
 - [DESIGN.md](DESIGN.md) — how the formatter works, what it cannot do, and the
   measured scores. Start here.
+- [editor-js/README.md](editor-js/README.md) — the browser editor as a package
+  other projects install: its API, extension points and CSS variables.
 - [docs/house-style.md](docs/house-style.md) — what we optimise for when we
   differ from the canonical formatter, and why some divergences are the design
   working rather than defects.

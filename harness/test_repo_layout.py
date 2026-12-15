@@ -10,6 +10,7 @@ from pathlib import Path
 TOP_LEVEL_DIRECTORIES = {
     "corpus",
     "docs",
+    "editor-js",
     "harness",
     "packages",
     "proposals",
@@ -114,6 +115,11 @@ UNRESOLVED_BY_DESIGN = {
     (".ai/reviews/merge/astra/note-01.md", "spike/scanner-vm/toml.program.js"),
     (".ai/reviews/merge/astra/note-02.md", "spike/scanner-vm/toml.program.js"),
     (".ai/reviews/merge/astra/prompt-03.md", "spike/scanner-vm/toml.program.js"),
+    # Frozen notes written while the editor lived in `web/js/`; it moved to
+    # `editor-js/src/` and `editor-js/test/` when it became a package (D54).
+    (".ai/done-bom.md", "web/js/host.js"),
+    (".ai/done-fits-suffix.md", "web/js/host.test.js"),
+    (".ai/reviews/a2b/hermetic/note.md", "web/js/host.test.js"),
 }
 
 _PATH_IN_PROSE = re.compile(r"`([A-Za-z0-9_./-]+)`")

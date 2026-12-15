@@ -323,7 +323,7 @@ one block where that rule is wrong: rendering it is the whole point, and going
 raw on entry hands the width straight back at the moment you want to edit.
 
 `web/js/table.js` has `tableSlots`, which is where the cells are (it was in
-`web/js/host.js` until the editor became the `editor-js/` package):
+the editor's host module until the editor became the `editor-js/` package):
 
 - It reads the **block's text**, not the tree. The block's range is patched
   between parses but its interior is not, and the interior is exactly what is
