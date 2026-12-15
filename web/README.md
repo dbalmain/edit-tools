@@ -21,7 +21,11 @@ and its first consumer, and use only its public API.
 `serve.sh` serves the repository root, not `web/`, because the pages import
 `../editor-js/src/index.js` and map `@dbalmain/vici` to
 `../editor-js/node_modules/@dbalmain/vici/src/index.js`. So every page URL
-has a `/web/` prefix: `http://localhost:8017/web/markdown.html`.
+has a `/web/` prefix: `http://localhost:8017/web/markdown.html`. It answers
+only the path prefixes listed in `web/serve-allow.txt` (`web/serve.py` is the
+server), so `.git/` and the rest of the checkout are not served; a page that
+needs a new directory adds it there, and the browser suite, which serves the
+same list, fails until it does.
 
 `gen.py` is the only build step, and both directories it writes are
 gitignored. `--skip-blobs` reuses the parse tables when only the divergence

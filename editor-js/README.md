@@ -153,40 +153,54 @@ const edits = await client.formatting("file:///cart.query", {
 
 ### Styling: `editor.css` and its variables
 
-`editor.css` (D55) holds the editor, the completion popup, diagnostics, the
-`.hl-*` highlight classes and the theme variables. Restyle it **only** by
-setting variables, on `:root` or on any ancestor of the editor's host element:
+`editor.css` (D55) holds the editor, the completion popup, diagnostics and the
+`.hl-*` highlight classes. Restyle it **only** by setting `--editor-*`
+variables, on `:root` or on any ancestor of the editor's host element:
 
 ```css
 .query-pane {
   --editor-font-size: 14px;
   --editor-line-height: 1.55;
-  --hl-property: #7a5214;
-  --hl-parameter: #9c4230;
+  --editor-hl-property: #7a5214;
+  --editor-hl-parameter: #9c4230;
 }
 ```
 
-| Variable                                                                                  | Default                | What it sets                                                                             |
-| ----------------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------- |
-| `--editor-font-size`                                                                      | `13px`                 | the code's font size                                                                     |
-| `--editor-line-height`                                                                    | `1.5`                  | the code's line height                                                                   |
-| `--hl-property`, `--hl-parameter`, `--hl-variable`                                        | the text colour        | the `property`, `parameter` and `variable` scopes, which are uncoloured until you opt in |
-| `--hl-keyword`, `--hl-string`, `--hl-number`, `--hl-type`, `--hl-function`, `--hl-escape` | theme                  | the other highlight scopes                                                               |
-| `--panel`, `--sunk`, `--rule`, `--rule-soft`                                              | theme                  | surfaces and borders                                                                     |
-| `--ink`, `--ink-soft`, `--ink-faint`                                                      | theme                  | text                                                                                     |
-| `--pine`, `--clay`, `--amber`, and each one's `-wash`                                     | theme                  | accents; diagnostics use clay (error), amber (warning) and pine (info)                   |
-| `--cursor`, `--cursor-ink`                                                                | theme                  | the block cursor                                                                         |
-| `--mono`                                                                                  | system monospace stack | the editor's font                                                                        |
+The sheet defines no variables itself (D58). Each default is a `var()` fallback
+where the variable is used, so whatever a host sets is inherited and wins,
+whatever its selector. The defaults are a light theme. **Dark mode is the
+host's**: set the variables in your own dark-mode rules. The demo's
+`../web/css/app.css` keeps its palette under its own names, with light and dark
+blocks, and maps it onto the editor in one block:
 
-The theme variables are defined on `:root` for light, for dark under
-`prefers-color-scheme`, and for an explicit `data-theme="dark"` or
-`data-theme="light"` on the root element. Because they are global, a page can
-use them in its own CSS, and a page that already defines variables with these
-names will restyle the editor.
+```css
+:root {
+  --editor-panel: var(--panel);
+  --editor-ink: var(--ink);
+  --editor-accent: var(--pine);
+  /* … one line per variable you set */
+}
+```
 
-The five editor-specific variables have no definition in the sheet: their
-defaults are `var()` fallbacks, so a value set on an ancestor is inherited
-rather than shadowed.
+| Variable                                                                                                                          | Default                       | What it sets                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
+| `--editor-font-family`                                                                                                            | system monospace stack        | the editor's font                                                                        |
+| `--editor-font-size`                                                                                                              | `13px`                        | the code's font size                                                                     |
+| `--editor-line-height`                                                                                                            | `1.5`                         | the code's line height                                                                   |
+| `--editor-panel`, `--editor-sunk`, `--editor-rule`                                                                                | `#ffffff`, `#f2f1ec`, `#e0ded5` | the editor's background, recessed surfaces (the language tag, a hovered item), borders  |
+| `--editor-ink`, `--editor-ink-soft`, `--editor-ink-faint`                                                                         | `#1a1d1b`, `#4e534e`, `#838878` | text, secondary text (punctuation, details), faint text (comments, hints)              |
+| `--editor-accent`, `--editor-accent-wash`                                                                                         | `#2c5b48`, `#e8f0ea`          | the mode label, info diagnostics, the selected completion                                |
+| `--editor-error`, `--editor-error-wash`                                                                                           | `#9c4230`, `#fbecea`          | error diagnostics and `.hl-error`                                                        |
+| `--editor-warning`, `--editor-warning-wash`                                                                                       | `#8a5a15`, `#fbf2e2`          | warning diagnostics and status messages                                                  |
+| `--editor-cursor`, `--editor-cursor-ink`                                                                                          | `--editor-accent`, `#ffffff`  | the block cursor and the character under it                                              |
+| `--editor-hl-keyword`, `--editor-hl-string`, `--editor-hl-number`, `--editor-hl-type`, `--editor-hl-function`, `--editor-hl-escape` | a light palette               | the highlight scopes                                                                     |
+| `--editor-hl-property`, `--editor-hl-parameter`, `--editor-hl-variable`                                                           | the text colour               | the `property`, `parameter` and `variable` scopes, which are uncoloured until you opt in |
+
+`test/css.test.js` keeps this table, the sheet and its fallbacks in step.
+
+The `.hl-*` classes are global, not scoped to the editor, on purpose: a host's
+static code blocks painted with the same span scopes get the same colours, and
+any `.hl-keyword` on the page is styled by this sheet.
 
 ## What is not public
 

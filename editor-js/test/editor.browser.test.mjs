@@ -1811,7 +1811,7 @@ test("jumpTo moves and redraws the cursor, clamps, joins the jump list, and leav
   assert.equal(await page("editor.code.querySelector('.vici-cursor').textContent"), "ñ");
 });
 
-test("editor.css sizes and colours the editor from variables a host sets on an ancestor", async () => {
+test("editor.css sizes and colours the editor from --editor-* variables a host sets, on an ancestor or on :root in dark mode", async () => {
   await page(`new Promise((resolve, reject) => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
@@ -1839,12 +1839,13 @@ test("editor.css sizes and colours the editor from variables a host sets on an a
   const before = await look();
   assert.equal(before.fontSize, "13px");
   assert.equal(before.lineHeight, "19.5px");
-  // The identifier scopes keep the text colour until a host opts in; the
-  // keyword is coloured, which proves the sheet (and its theme) is applied.
+  // The defaults are the use sites' fallbacks: ink and keyword from the
+  // light palette, the identifier scopes in the text colour until opted in.
+  assert.equal(before.ink, "rgb(26, 29, 27)");
+  assert.equal(before.keyword, "rgb(124, 58, 138)");
   assert.equal(before.property, before.ink);
   assert.equal(before.parameter, before.ink);
   assert.equal(before.variable, before.ink);
-  assert.notEqual(before.keyword, before.ink);
 
   // Set on the host element, not on :root: a default defined on the editor's
   // own elements would shadow these, and nothing would change.
@@ -1852,9 +1853,9 @@ test("editor.css sizes and colours the editor from variables a host sets on an a
     const style = document.querySelector("#host").style;
     style.setProperty("--editor-font-size", "17px");
     style.setProperty("--editor-line-height", "2");
-    style.setProperty("--hl-property", "rgb(1, 2, 3)");
-    style.setProperty("--hl-parameter", "rgb(4, 5, 6)");
-    style.setProperty("--hl-variable", "rgb(7, 8, 9)");
+    style.setProperty("--editor-hl-property", "rgb(1, 2, 3)");
+    style.setProperty("--editor-hl-parameter", "rgb(4, 5, 6)");
+    style.setProperty("--editor-hl-variable", "rgb(7, 8, 9)");
   })()`);
   const after = await look();
   assert.equal(after.fontSize, "17px");
@@ -1862,6 +1863,29 @@ test("editor.css sizes and colours the editor from variables a host sets on an a
   assert.equal(after.property, "rgb(1, 2, 3)");
   assert.equal(after.parameter, "rgb(4, 5, 6)");
   assert.equal(after.variable, "rgb(7, 8, 9)");
+
+  // Review finding 6, the discriminating case: a host's plain `:root` rule
+  // with dark mode stamped on the root. When editor.css defined its theme
+  // under `:root[data-theme="dark"]` (specificity 0,2,0), that block beat a
+  // host's `:root` (0,1,0) whatever the load order, so these were ignored.
+  await page(`(() => {
+    document.documentElement.dataset.theme = "dark";
+    const style = document.createElement("style");
+    style.id = "host-root-theme";
+    style.textContent = ":root { --editor-ink: rgb(40, 50, 60); --editor-hl-keyword: rgb(10, 20, 30); }";
+    document.head.append(style);
+  })()`);
+  try {
+    const dark = await look();
+    assert.equal(dark.ink, "rgb(40, 50, 60)");
+    assert.equal(dark.keyword, "rgb(10, 20, 30)");
+  } finally {
+    await page(`(() => {
+      document.getElementById("host-root-theme").remove();
+      delete document.documentElement.dataset.theme;
+      document.querySelector("#host").removeAttribute("style");
+    })()`);
+  }
 });
 
 test("a live editor and its attach handles have every member types/index.d.ts declares (D53)", async () => {

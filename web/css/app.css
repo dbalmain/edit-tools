@@ -1,26 +1,64 @@
-/* The demo pages' stylesheet: page tokens, resets, the header bar and each
- * page's layout. The editor itself, and the theme tokens it shares with these
- * pages, come from the editor package's `editor.css`, imported first.
+/* The demo pages' stylesheet: the palette, its mapping onto the editor's
+ * variables, resets, the header bar and each page's layout. The editor itself
+ * comes from the package's `editor.css`, imported first, which defines no
+ * variables of its own: this sheet is the host, and owns the theme.
  *
  * No web fonts on purpose. `:w` is supposed to work offline -- that is half of
  * what Q1's answer bought -- and a page that blocks on fonts.googleapis.com to
  * render its own text is not offline. Everything below is a system stack.
  *
- * The page-only tokens follow the same three-theme rule as `editor.css`:
- * defined on bare `:root` and redefined in both dark blocks.
+ * Three themes, not two: an explicit choice stamps `data-theme` on the root
+ * element, and the default stamps nothing, so `prefers-color-scheme` carries
+ * the un-stamped case on its own. Every colour is defined on bare `:root` and
+ * redefined in both dark blocks; nothing is defined only inside one.
  */
 
 @import url("../../editor-js/src/editor.css");
 
 :root {
+  --panel: #ffffff;
+  --sunk: #f2f1ec;
+  --rule: #e0ded5;
+  --rule-soft: #ecebe4;
+  --ink: #1a1d1b;
+  --ink-soft: #4e534e;
+  --ink-faint: #838878;
+  --pine: #2c5b48;
+  --pine-wash: #e8f0ea;
+  --clay: #9c4230;
+  --clay-wash: #fbecea;
+  --amber: #8a5a15;
+  --amber-wash: #fbf2e2;
+  --plum: #7c3a8a;
+  --moss: #3d6b2f;
+  --sea: #255f8f;
+  --cursor-ink: #ffffff;
   --ground: #faf9f6;
   --add: #dff0e2;
   --del: #fbe4e0;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --panel: #1b1f22;
+    --sunk: #101315;
+    --rule: #2f353a;
+    --rule-soft: #242a2e;
+    --ink: #e5e9e3;
+    --ink-soft: #a7b0a6;
+    --ink-faint: #767f77;
+    --pine: #7cc0a1;
+    --pine-wash: #1c2a25;
+    --clay: #e08c78;
+    --clay-wash: #2c1d19;
+    --amber: #d6a05f;
+    --amber-wash: #2a2118;
+    --plum: #c99ad6;
+    --moss: #a6cf8f;
+    --sea: #84b4e0;
+    --cursor-ink: #101315;
     --ground: #14171a;
     --add: #1d3226;
     --del: #35201d;
@@ -28,9 +66,52 @@
 }
 
 :root[data-theme="dark"] {
+  --panel: #1b1f22;
+  --sunk: #101315;
+  --rule: #2f353a;
+  --rule-soft: #242a2e;
+  --ink: #e5e9e3;
+  --ink-soft: #a7b0a6;
+  --ink-faint: #767f77;
+  --pine: #7cc0a1;
+  --pine-wash: #1c2a25;
+  --clay: #e08c78;
+  --clay-wash: #2c1d19;
+  --amber: #d6a05f;
+  --amber-wash: #2a2118;
+  --plum: #c99ad6;
+  --moss: #a6cf8f;
+  --sea: #84b4e0;
+  --cursor-ink: #101315;
   --ground: #14171a;
   --add: #1d3226;
   --del: #35201d;
+}
+
+/* The palette onto the editor's variables, in one place. On `:root`, beside
+ * the palette, so each `var()` resolves against whichever theme block won. */
+:root {
+  --editor-panel: var(--panel);
+  --editor-sunk: var(--sunk);
+  --editor-rule: var(--rule);
+  --editor-ink: var(--ink);
+  --editor-ink-soft: var(--ink-soft);
+  --editor-ink-faint: var(--ink-faint);
+  --editor-accent: var(--pine);
+  --editor-accent-wash: var(--pine-wash);
+  --editor-error: var(--clay);
+  --editor-error-wash: var(--clay-wash);
+  --editor-warning: var(--amber);
+  --editor-warning-wash: var(--amber-wash);
+  --editor-cursor: var(--pine);
+  --editor-cursor-ink: var(--cursor-ink);
+  --editor-hl-keyword: var(--plum);
+  --editor-hl-string: var(--moss);
+  --editor-hl-number: var(--amber);
+  --editor-hl-type: var(--sea);
+  --editor-hl-function: var(--pine);
+  --editor-hl-escape: var(--clay);
+  --editor-font-family: var(--mono);
 }
 
 * { box-sizing: border-box; }
