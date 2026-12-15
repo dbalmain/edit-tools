@@ -126,8 +126,14 @@ def vendor() -> None:
     vici is not copied: the editor package (`editor-js/`) depends on it from npm,
     and the pages map `@dbalmain/vici` to `editor-js/node_modules` with an import
     map.
+
+    The directory is rebuilt from empty, so nothing an older gen.py wrote
+    survives. That matters for `vendor/vici/`, which earlier versions wrote: a
+    stale copy would let a consumer that still imports it build against an
+    old vici without noticing.
     """
-    VENDOR.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(VENDOR, ignore_errors=True)
+    VENDOR.mkdir(parents=True)
     for name in VENDOR_MODULES:
         shutil.copy(ROOT / "harness" / name, VENDOR / name)
 

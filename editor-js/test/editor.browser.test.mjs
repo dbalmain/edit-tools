@@ -22,14 +22,24 @@ const MIME_TYPES = {
   ".svg": "image/svg+xml",
 };
 
+// The prefixes `web/serve.py` answers. Serving only these here proves the
+// demo pages need nothing else from the checkout.
+const ALLOWED = (await readFile(join(ROOT, "web/serve-allow.txt"), "utf8"))
+  .split("\n")
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#"));
+
 async function startWebServer() {
   const requests = [];
   const server = createServer(async (req, res) => {
     const pathname = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
     requests.push(pathname);
-    const filePath = resolve(ROOT, "." + pathname);
-    if (!filePath.startsWith(ROOT + "/") && filePath !== ROOT) {
-      res.writeHead(403).end();
+    // Check the path the file read will use, after decoding and resolving,
+    // so an encoded `..%2F` cannot step out of an allowed prefix.
+    const filePath = resolve(ROOT, "." + decodeURIComponent(pathname));
+    const served = filePath.slice(ROOT.length);
+    if (!filePath.startsWith(ROOT + "/") || !ALLOWED.some((prefix) => (served + "/").startsWith(prefix))) {
+      res.writeHead(404).end();
       return;
     }
     try {

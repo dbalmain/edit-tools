@@ -174,3 +174,23 @@ class ReuseTest(unittest.TestCase):
 
 if __name__ == "__main__":
     sys.exit(unittest.main())
+
+
+class VendorTest(unittest.TestCase):
+    """`vendor()` rebuilds `web/vendor/` from empty.
+
+    Discriminating case: a `vici/` an older gen.py wrote. A consumer that still
+    imports `web/vendor/vici/` builds against it without noticing, so it must
+    not survive a run (an `exist_ok` mkdir would keep it).
+    """
+
+    def test_a_stale_vici_copy_does_not_survive(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        vendor = Path(tmp.name) / "vendor"
+        (vendor / "vici").mkdir(parents=True)
+        (vendor / "vici" / "index.js").write_text("// vici 0.1\n")
+        with mock.patch.object(gen, "VENDOR", vendor):
+            gen.vendor()
+        self.assertFalse((vendor / "vici").exists())
+        self.assertTrue((vendor / "runtime.mjs").is_file())
