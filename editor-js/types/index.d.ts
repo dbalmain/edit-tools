@@ -41,6 +41,16 @@ export interface Edit {
 }
 
 /**
+ * One edit for `VimEditor#applyEdits`: replace the bytes `[from, to)` of the
+ * current buffer with `text`.
+ */
+export interface ByteEdit {
+  from: number;
+  to: number;
+  text: string;
+}
+
+/**
  * What a formatter returns: the formatted text, or the text plus a note
  * appended to the status line.
  */
@@ -127,6 +137,21 @@ export class VimEditor {
    * Does not take focus.
    */
   jumpTo(offset: number): void;
+  /**
+   * Apply edits whose offsets are all in the current buffer's coordinates,
+   * through vici's `applyEdits`. Each edit is trimmed to the bytes it
+   * changes; a batch that changes nothing leaves no undo step. The caret
+   * stays on its character, or goes after `edits[cursorAfter]`. The batch is
+   * one undo step of its own unless `joinInsert` folds it into the open
+   * insert session. Hooks see it as one edit; the caller redraws.
+   *
+   * Edits must not overlap, and may share a start only if all but the last
+   * there are insertions. Anything else throws vici's `EditError` (`name`
+   * `"EditError"`, with a `kind`) and changes nothing.
+   *
+   * Returns the edits that changed something, last first.
+   */
+  applyEdits(edits: readonly ByteEdit[], options?: { cursorAfter?: number; joinInsert?: boolean }): Edit[];
   /** Feed one key in vici's spelling (`"i"`, `"<Esc>"`, `"<C-n>"`), as if typed. */
   handle(key: string): void;
   focus(): void;
@@ -259,6 +284,13 @@ export interface AttachLspOptions {
   /** Default: the server's `completionProvider.triggerCharacters`. */
   triggerCharacters?: string[];
   wordPattern?: RegExp;
+  /**
+   * On leaving insert mode for normal mode, ask the server to format the
+   * buffer and apply its edits as one undo step. The answer is dropped if
+   * the buffer or the mode changed while it was out. Needs the server's
+   * `documentFormattingProvider`. Default false.
+   */
+  formatOnInsertLeave?: boolean;
 }
 
 export interface LspBinding {
@@ -349,6 +381,11 @@ export const DEFAULT_SEMANTIC_SCOPES: Readonly<Record<string, string>>;
 export function byteOffsetToPosition(text: string, byteOffset: number): Position;
 export function positionToByteOffset(text: string, position: Position): number;
 export function rangeToByteSpan(text: string, range: Range): { start: number; end: number };
+/**
+ * LSP edits against `text` as `applyEdits` edits, ordered by start and then
+ * end, so an insertion sharing a start with a replacement goes first.
+ */
+export function textEditsToByteEdits(text: string, edits: readonly TextEdit[]): ByteEdit[];
 export function decodeSemanticTokens(
   text: string,
   data: readonly number[],

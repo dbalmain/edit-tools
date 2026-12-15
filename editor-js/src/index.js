@@ -11,6 +11,7 @@ export {
   byteOffsetToPosition,
   positionToByteOffset,
   rangeToByteSpan,
+  textEditsToByteEdits,
   decodeSemanticTokens,
   diagnosticsToByteSpans,
 } from "./lsp-client.js";

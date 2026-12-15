@@ -17,11 +17,14 @@ import {
   byteOffsetToPosition,
   positionToByteOffset,
   rangeToByteSpan,
+  textEditsToByteEdits,
   decodeSemanticTokens,
   diagnosticsToByteSpans,
+  type ByteEdit,
   type CompletionHandle,
   type Diagnostic,
   type DiagnosticsHandle,
+  type Edit,
   type FormatResult,
   type LspBinding,
   type LspDiagnostic,
@@ -65,12 +68,19 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
   void [mode, cursor, text, spans, current];
 
   const client = new LspClient(worker);
-  const lsp: LspBinding = await attachLsp(editor, client, { uri: "file:///checkout.shopql", filter: false });
+  const lsp: LspBinding = await attachLsp(editor, client, {
+    uri: "file:///checkout.shopql",
+    filter: false,
+    formatOnInsertLeave: true,
+  });
   const edits: TextEdit[] = await client.formatting("file:///checkout.shopql", { tabSize: 2, insertSpaces: true });
   for (const edit of edits) {
     const span: { start: number; end: number } = rangeToByteSpan(editor.text(), edit.range);
     void span;
   }
+  const byteEdits: ByteEdit[] = textEditsToByteEdits(editor.text(), edits);
+  const applied: Edit[] = editor.applyEdits(byteEdits, { joinInsert: false, cursorAfter: 0 });
+  void applied;
 
   const completion: CompletionHandle = attachCompletion(editor, { complete: ({ prefix }) => [{ label: `${prefix}login` }] });
   const diagnostics: DiagnosticsHandle = attachDiagnostics(editor);

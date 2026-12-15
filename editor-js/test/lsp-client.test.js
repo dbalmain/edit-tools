@@ -7,6 +7,7 @@ import {
   byteOffsetToPosition,
   positionToByteOffset,
   rangeToByteSpan,
+  textEditsToByteEdits,
   decodeSemanticTokens,
   diagnosticsToByteSpans,
 } from "../src/lsp-client.js";
@@ -35,6 +36,22 @@ test("byteOffsetToPosition and positionToByteOffset round-trip across ASCII, CJK
   assert.equal(positionToByteOffset(text, { line: -1, character: -5 }), 0);
   // Mid-surrogate character offset (4 lands inside 😀 at UTF-16 3..5) stops before 😀.
   assert.equal(positionToByteOffset(text, { line: 0, character: 4 }), 7);
+});
+
+test("textEditsToByteEdits converts to byte edits, puts an insertion before a replacement at its start, and keeps inserts at one spot in order", () => {
+  const at = (line, a, b, newText) => ({ range: { start: { line, character: a }, end: { line, character: b } }, newText });
+  // "é" is 1 UTF-16 unit and 2 bytes, so line 1's offsets differ by one.
+  const text = "cart  total\nqté 2";
+  assert.deepEqual(
+    textEditsToByteEdits(text, [at(1, 3, 4, " "), at(0, 4, 6, " "), at(0, 4, 4, "\n"), at(0, 4, 4, "\t"), at(1, 0, 0, "")]),
+    [
+      { from: 4, to: 4, text: "\n" },
+      { from: 4, to: 4, text: "\t" },
+      { from: 4, to: 6, text: " " },
+      { from: 12, to: 12, text: "" },
+      { from: 16, to: 17, text: " " },
+    ],
+  );
 });
 
 test("positions at or past the last line resolve to EOF, not the last line's start (Finding 2.1.1)", () => {

@@ -1960,6 +1960,112 @@ test("runFormat shows a formatter's error and leaves the buffer", async () => {
   assert.deepEqual(result, ["cart", "unbalanced bracket at 1:4"]);
 });
 
+// A stub LspClient whose formatting answer the test releases by hand, and
+// the response a JSON formatter gives for CART: like several real servers it
+// deletes whitespace and inserts a line break at one position, listing the
+// replacement first. LSP allows that; applied in list order the two overlap.
+const FORMAT_LSP = `
+  window.CART = '{"cart":[1,2],  "total":}';
+  window.FORMATTED = '{\\n  "cart": [1, 2],\\n  "total": 3\\n}';
+  const at = (a, b, newText) => ({ range: { start: { line: 0, character: a }, end: { line: 0, character: b } }, newText });
+  window.CART_EDITS = [
+    at(1, 1, "\\n  "), at(8, 8, " "), at(11, 11, " "),
+    at(14, 16, ""), at(14, 14, "\\n  "),
+    at(24, 24, " "), at(25, 25, "\\n"),
+  ];
+  window.formatCalls = [];
+  window.settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  window.press = (...keys) => { for (const k of keys) editor.handle(k); };
+  window.attachFormatLsp = async (capable = true) => {
+    const { attachLsp } = await import("../../src/completion.js");
+    const client = {
+      initialized: true,
+      capabilities: capable ? { documentFormattingProvider: true } : {},
+      semanticTokensLegend: null,
+      documentVersion: () => 1,
+      didOpen() {}, didChange() { return 2; }, didClose() {},
+      completion: async () => ({ isIncomplete: false, items: [] }),
+      semanticTokensFull: async () => ({ data: [] }),
+      onDiagnostics: () => () => {},
+      formatting: (uri, options) => new Promise((resolve) => formatCalls.push({ text: editor.text(), options, resolve })),
+    };
+    return attachLsp(editor, client, { uri: "file:///cart.json", semanticTokens: false, formatOnInsertLeave: true });
+  };
+`;
+
+test("formatOnInsertLeave applies a server's same-start replace and insert pairs as one undo step, the caret staying on its character", async () => {
+  const result = await page(`(async () => {
+    ${FORMAT_LSP}
+    mount({ text: CART, indent: 2 });
+    const lsp = await attachFormatLsp();
+    press("$", "i", "3", "<Esc>");
+    const out = [formatCalls.length, formatCalls[0].text, formatCalls[0].options, editor.cursor];
+    formatCalls[0].resolve(CART_EDITS); await settle();
+    const text = editor.text();
+    // The caret was on "3"; edits land before it, at it and after it, and
+    // add rows above it.
+    out.push(text, text[editor.cursor], editor.message);
+    press("u"); out.push(editor.text());
+    press("u"); out.push(editor.text());
+    lsp.destroy();
+    return out;
+  })()`);
+  const [calls, asked, options, caret, text, under, message, undoOnce, undoTwice] = result;
+  assert.deepEqual([calls, options, caret], [1, { tabSize: 2, insertSpaces: true }, 24]);
+  assert.equal(asked, '{"cart":[1,2],  "total":3}');
+  assert.equal(text, '{\n  "cart": [1, 2],\n  "total": 3\n}', `message: ${message}`);
+  assert.equal(under, "3");
+  assert.equal(undoOnce, '{"cart":[1,2],  "total":3}', "u undoes the format alone");
+  assert.equal(undoTwice, '{"cart":[1,2],  "total":}', "then the typing");
+});
+
+test("formatOnInsertLeave drops an answer when keys changed the buffer or the mode while it was out", async () => {
+  const result = await page(`(async () => {
+    ${FORMAT_LSP}
+    const out = [];
+    mount({ text: CART });
+    let lsp = await attachFormatLsp();
+    press("$", "i", "3", "<Esc>", "x");
+    formatCalls[0].resolve(CART_EDITS); await settle();
+    out.push(editor.text(), editor.message);
+    lsp.destroy();
+
+    formatCalls.length = 0;
+    mount({ text: CART });
+    lsp = await attachFormatLsp();
+    press("$", "i", "3", "<Esc>", "a");
+    formatCalls[0].resolve(CART_EDITS); await settle();
+    out.push(editor.text(), editor.mode);
+    lsp.destroy();
+    return out;
+  })()`);
+  assert.deepEqual(result, ['{"cart":[1,2],  "total":}', "", '{"cart":[1,2],  "total":3}', "insert"]);
+});
+
+test("formatOnInsertLeave: an answer that changes nothing leaves no undo step, and a server without formatting is never asked", async () => {
+  const result = await page(`(async () => {
+    ${FORMAT_LSP}
+    mount({ text: CART });
+    let lsp = await attachFormatLsp();
+    press("$", "i", "3", "<Esc>");
+    // Rewrites the two spaces with two spaces: an edit, but no change.
+    formatCalls[0].resolve([{ range: { start: { line: 0, character: 13 }, end: { line: 0, character: 16 } }, newText: ",  " }]);
+    await settle();
+    press("u");
+    const out = [editor.text()];
+    lsp.destroy();
+
+    formatCalls.length = 0;
+    mount({ text: CART });
+    lsp = await attachFormatLsp(false);
+    press("$", "i", "3", "<Esc>");
+    out.push(formatCalls.length);
+    lsp.destroy();
+    return out;
+  })()`);
+  assert.deepEqual(result, ['{"cart":[1,2],  "total":}', 0]);
+});
+
 test("jumpTo moves and redraws the cursor, clamps, joins the jump list, and leaves focus alone", async () => {
   await page(`mount(); document.querySelector("#outside").focus(); editor.jumpTo(18)`);
   // "alpha bravo\n" is 12 bytes, so byte 18 is the "e" of "charlie". The

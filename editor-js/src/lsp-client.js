@@ -187,6 +187,24 @@ function rangeToByteSpanIndexed(lines, starts, totalBytes, range) {
 }
 
 /**
+ * Convert LSP `TextEdit`s against `text` into the `{ from, to, text }` byte
+ * edits `VimEditor#applyEdits` takes, ordered by start and then by end. LSP
+ * lets an insertion share its start with a replacement, and a server may
+ * list the replacement first; applyEdits needs the insertion first, which is
+ * also the order VS Code applies them in. The sort is stable, so insertions
+ * at one position keep the server's order, as LSP requires.
+ */
+export function textEditsToByteEdits(text, edits) {
+  const { lines, starts, totalBytes } = indexLines(text);
+  return edits
+    .map(({ range, newText }) => {
+      const { start, end } = rangeToByteSpanIndexed(lines, starts, totalBytes, range);
+      return { from: start, to: end, text: newText ?? "" };
+    })
+    .sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
+/**
  * Decode an LSP `textDocument/semanticTokens/full` relative integer array into
  * editor-tools `{ start, end, scope }` UTF-8 byte spans.
  *

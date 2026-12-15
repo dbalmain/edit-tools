@@ -9,6 +9,7 @@ import { sliceToByte } from "./host.js";
 import {
   byteOffsetToPosition,
   rangeToByteSpan,
+  textEditsToByteEdits,
   decodeSemanticTokens,
   diagnosticsToByteSpans,
   DEFAULT_SEMANTIC_SCOPES,
@@ -664,6 +665,7 @@ export function attachDiagnostics(editor) {
  * @param {boolean} [options.filter=true]
  * @param {string[]} [options.triggerCharacters]
  * @param {RegExp} [options.wordPattern]
+ * @param {boolean} [options.formatOnInsertLeave=false]
  */
 export async function attachLsp(editor, client, options = {}) {
   const uri = options.uri ?? "file:///buffer";
@@ -721,6 +723,43 @@ export async function attachLsp(editor, client, options = {}) {
     },
   });
 
+  // Leaving insert mode asks the server to format the buffer. The answer
+  // applies as one undo step of its own, after the insert session's, and
+  // only to the buffer it was asked about: if the text or the mode moved on
+  // while the request was out, the edits describe a buffer that is gone.
+  let formatGen = 0;
+  async function formatAfterInsert() {
+    const gen = ++formatGen;
+    const text = editor.text();
+    const mode = editor.mode;
+    const current = () => !destroyed && gen === formatGen && editor.text() === text && editor.mode === mode;
+    let edits;
+    try {
+      edits = await client.formatting(uri, { tabSize: editor.syntax().indent, insertSpaces: true });
+    } catch (error) {
+      if (!current()) return;
+      editor.message = `not formatted: ${error?.message ?? error}`;
+      editor.render();
+      return;
+    }
+    if (!current() || !Array.isArray(edits) || edits.length === 0) return;
+    try {
+      editor.applyEdits(textEditsToByteEdits(text, edits));
+    } catch (error) {
+      if (error?.name !== "EditError") throw error;
+      editor.message = `not formatted: ${error.message}`;
+    }
+    editor.render();
+  }
+  const unsubMode =
+    options.formatOnInsertLeave && client.capabilities?.documentFormattingProvider
+      ? editor.addHook({
+          onModeChange(mode, previous) {
+            if (!destroyed && previous === "insert" && mode === "normal") formatAfterInsert();
+          },
+        })
+      : () => {};
+
   const diagnostics = attachDiagnostics(editor);
   const completion = attachCompletion(editor, {
     triggerCharacters: triggerChars,
@@ -756,6 +795,7 @@ export async function attachLsp(editor, client, options = {}) {
       destroyed = true;
       clearTimeout(tokenTimer);
       unsubEdit();
+      unsubMode();
       unsubDiag();
       completion.destroy();
       diagnostics.destroy();
