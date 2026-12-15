@@ -793,14 +793,17 @@ export class MarkdownEditor extends VimEditor {
     }
   }
 
-  /** Patch cached block/guest/span ranges on direct range edits too (Finding 2.2). */
-  replaceRange(startByte, endByte, newText) {
+  /**
+   * Patch cached block/guest/span ranges on edits from outside the keys too:
+   * completion's `replaceRange`, a format, a server's edits (Finding 2.2).
+   */
+  applyEdits(edits, options) {
     const own = this.patched === undefined;
     if (own) this.patched = this.editor.text();
     try {
-      const edit = super.replaceRange(startByte, endByte, newText);
+      const applied = super.applyEdits(edits, options);
       this.catchUp();
-      return edit;
+      return applied;
     } finally {
       if (own) this.patched = undefined;
     }

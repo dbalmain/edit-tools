@@ -21,7 +21,7 @@
 // hosts -- the discrepancy app and the markdown surface -- and anything either
 // of them needs from it should be visible in one place.
 
-import { EditError, Editor, keys, keyText } from "@dbalmain/vici";
+import { EditError, Editor, editsBetween, keys, keyText } from "@dbalmain/vici";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "@dbalmain/vici";
 import {
   keyOf,
@@ -786,10 +786,7 @@ export class VimEditor {
       return this.render();
     }
     const after = typeof result === "string" ? result : result.text;
-    if (after !== before) {
-      this.#putFormatted(after);
-      this.options.onChange?.(after);
-    }
+    if (after !== before) this.#putFormatted(after);
     const status = write
       ? after === before
         ? "written (no change)"
@@ -804,19 +801,24 @@ export class VimEditor {
   }
 
   /**
-   * Replace the buffer with the formatter's output, keeping the cursor on its
-   * row and column rather than its offset: a reformat moves every byte after
-   * the first change, so an offset is meaningless afterwards, while a row
-   * survives all but the rewrapping ones. Read when the result arrives, not
-   * before the await, so a cursor moved meanwhile stays where it was moved.
+   * Put the formatter's output back as edits, so marks, the jump list and
+   * decorations ride through it and `u` undoes it alone. The caret stays on
+   * its character -- except that vici 0.4.0's `editsBetween` makes a run of
+   * changed lines one edit, which pulls a caret inside it to the run's start
+   * (a reindent sends it to the top). There it is put back on its row and
+   * column instead, read when the result arrives so a cursor moved during
+   * the await stays moved. vici 0.4.1 pairs the lines; drop this then.
    */
   #putFormatted(after) {
-    const { row, col } = this.editor.cursorPoint();
-    this.replaceAll(after);
-    const buffer = this.editor.buffer;
+    const ed = this.editor;
+    const caret = ed.cursor;
+    const { row, col } = ed.cursorPoint();
+    const edits = editsBetween(ed.text(), after);
+    this.applyEdits(edits);
+    if (!edits.some(({ from, to }) => from <= caret && caret < to)) return;
+    const buffer = ed.buffer;
     const target = Math.min(row, buffer.rowCount - 1);
-    const start = buffer.rowStart(target);
-    this.editor.jumpTo(Math.min(start + col, buffer.rowContentEnd(target)));
+    ed.jumpTo(Math.min(buffer.rowStart(target) + col, buffer.rowContentEnd(target)));
   }
 
   // -- host access -----------------------------------------------------

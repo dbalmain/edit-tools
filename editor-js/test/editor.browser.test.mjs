@@ -2066,6 +2066,51 @@ test("formatOnInsertLeave: an answer that changes nothing leaves no undo step, a
   assert.deepEqual(result, ['{"cart":[1,2],  "total":}', 0]);
 });
 
+test("runFormat keeps the caret on its character across changes above and below it, and marks with it", async () => {
+  const result = await page(`(async () => {
+    ${DEFERRED_FORMAT}
+    mount({ text: "a  b\\nqty 2\\nc  d", leader: ",", format: deferredFormat });
+    press("j", "$", "m", "a", ",", "F");
+    calls[0].resolve("# cart\\na b\\nqty 2\\nc d"); await settle();
+    // A restore by row and column would land on row 1, "a b".
+    return [editor.text(), editor.text()[editor.cursor], editor.editor.cursorPoint(), editor.editor.mark("a") === editor.cursor];
+  })()`);
+  assert.deepEqual(result, ["# cart\na b\nqty 2\nc d", "2", { row: 2, col: 4 }, true]);
+});
+
+test("runFormat keeps the caret's row across a reindent of every line (vici 0.4.0 makes it one edit)", async () => {
+  const result = await page(`(async () => {
+    ${DEFERRED_FORMAT}
+    mount({ text: "fn f() {\\nx\\ny\\nz\\n}", leader: ",", format: deferredFormat });
+    press("j", "j", ",", "F");
+    calls[0].resolve("fn f() {\\n  x\\n  y\\n  z\\n}"); await settle();
+    return [editor.text(), editor.editor.cursorPoint().row];
+  })()`);
+  assert.deepEqual(result, ["fn f() {\n  x\n  y\n  z\n}", 2]);
+});
+
+test("runFormat is its own undo step: u undoes the format, then the typing; a format that changes nothing leaves none", async () => {
+  const result = await page(`(async () => {
+    ${DEFERRED_FORMAT}
+    const changes = [];
+    mount({ text: "cart  total", leader: ",", format: deferredFormat, onChange: (t) => changes.push(t) });
+    press("A", "x", "<Esc>", ",", "F");
+    const typed = changes.length;
+    calls[0].resolve("cart totalx"); await settle();
+    const out = [changes.length - typed, editor.text()];
+    press("u"); out.push(editor.text());
+    press("u"); out.push(editor.text());
+
+    mount({ text: "cart total", leader: ",", format: deferredFormat });
+    press("A", "x", "<Esc>", ",", "F");
+    calls[1].resolve(calls[1].text); await settle();
+    press("u"); out.push(editor.text());
+    return out;
+  })()`);
+  // One onChange for the format, not one from the edit and one from runFormat.
+  assert.deepEqual(result, [1, "cart totalx", "cart  totalx", "cart  total", "cart total"]);
+});
+
 test("jumpTo moves and redraws the cursor, clamps, joins the jump list, and leaves focus alone", async () => {
   await page(`mount(); document.querySelector("#outside").focus(); editor.jumpTo(18)`);
   // "alpha bravo\n" is 12 bytes, so byte 18 is the "e" of "charlie". The
