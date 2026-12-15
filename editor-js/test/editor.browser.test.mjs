@@ -10,7 +10,7 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-const WEB_ROOT = resolve(fileURLToPath(new URL("../", import.meta.url)));
+const ROOT = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -26,8 +26,8 @@ async function startWebServer() {
   const server = createServer(async (req, res) => {
     const pathname = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
     requests.push(pathname);
-    const filePath = resolve(WEB_ROOT, "." + pathname);
-    if (!filePath.startsWith(WEB_ROOT + "/") && filePath !== WEB_ROOT) {
+    const filePath = resolve(ROOT, "." + pathname);
+    if (!filePath.startsWith(ROOT + "/") && filePath !== ROOT) {
       res.writeHead(403).end();
       return;
     }
@@ -48,7 +48,7 @@ async function startWebServer() {
   };
 }
 
-const fixture = new URL("../../harness/fixtures/editor-browser.html", import.meta.url);
+const fixture = new URL("fixtures/editor-browser.html", import.meta.url);
 const initial = "alpha bravo\ncharlie delta";
 let profile;
 let browser;
@@ -672,9 +672,9 @@ test("the opted-in extension blur is restored as Escape", async () => {
 
 for (const name of ["language", "markdown"]) {
   test(`the shipped ${name} page restores extension blur as Escape`, async () => {
-    const url = new URL(`../${name}.html`, import.meta.url);
+    const url = new URL(`../../web/${name}.html`, import.meta.url);
     if (name === "language") {
-      const index = new URL("../data/languages.json", import.meta.url);
+      const index = new URL("../../web/data/languages.json", import.meta.url);
       const languages = JSON.parse(await readFile(index, "utf8"));
       const entry = languages.find(({ divergences }) => divergences > 0);
       assert.ok(entry, "the generated data contains a discrepancy to open");
@@ -849,7 +849,7 @@ test("a stale highlight result for the same text loses to a newer one (Finding 4
 test("diagnostics render wavy underlines composed with highlights and show a cursor-line message bar", async () => {
   const source = "def ok = 200\nbad line\nthird";
   await page(`(async () => {
-    const { attachDiagnostics } = await import("../../web/js/completion.js");
+    const { attachDiagnostics } = await import("../../src/completion.js");
     mount({ text: ${JSON.stringify(source)} });
     editor.setSpans([
       { start: 0, end: 3, scope: "keyword" },
@@ -890,7 +890,7 @@ test("diagnostics render wavy underlines composed with highlights and show a cur
 
 test("completion popup triggers on typing and vi keys, accepts with Enter/Tab preserving undo, and dismisses with Esc", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     mount({ text: "" });
     const items = [
       { label: "status", kind: 5, detail: "HTTP code" },
@@ -976,12 +976,12 @@ test("completion popup triggers on typing and vi keys, accepts with Enter/Tab pr
 });
 
 test("LspClient + attachLsp drive a real browser Web Worker for semantic tokens, diagnostics, and completions", async () => {
-  const workerSrc = await readFile(new URL("./lsp-demo-worker.js", import.meta.url), "utf8");
+  const workerSrc = await readFile(new URL("../../web/js/lsp-demo-worker.js", import.meta.url), "utf8");
   // Strip `export ` so the worker runs as a classic Blob Worker even from a file:// page.
   const classicWorkerSrc = workerSrc.replace(/^export\s+/gm, "");
   await page(`(async () => {
-    const { LspClient } = await import("../../web/js/lsp-client.js");
-    const { attachLsp } = await import("../../web/js/completion.js");
+    const { LspClient } = await import("../../src/lsp-client.js");
+    const { attachLsp } = await import("../../src/completion.js");
     mount({ text: 'def q = status:500 # TODO\\n' });
     const blob = new Blob([${JSON.stringify(classicWorkerSrc)}], { type: "text/javascript" });
     const url = URL.createObjectURL(blob);
@@ -1022,10 +1022,10 @@ test("LspClient drives the demo server in a real module Web Worker (Finding 4.1.
   // `{ type: "module" }` Worker (the shipped page over HTTP is also covered
   // below via loopback HTTP).
   await page(`(async () => {
-    const { LspClient } = await import("../../web/js/lsp-client.js");
-    const { attachLsp } = await import("../../web/js/completion.js");
+    const { LspClient } = await import("../../src/lsp-client.js");
+    const { attachLsp } = await import("../../src/completion.js");
     mount({ text: 'def q = status:500 # TODO\\n' });
-    const src = await (await fetch("../../web/js/lsp-demo-worker.js")).text();
+    const src = await (await fetch("../../../web/js/lsp-demo-worker.js")).text();
     const blob = new Blob([src], { type: "text/javascript" });
     window.worker = new Worker(URL.createObjectURL(blob), { type: "module" });
     window.client = new LspClient(window.worker);
@@ -1045,20 +1045,20 @@ test("LspClient drives the demo server in a real module Web Worker (Finding 4.1.
 });
 
 test("the shipped lsp.html demo runs over HTTP in a real module Web Worker without loading lang.js or blobs (Findings 4.1.1, 4.1.2)", async () => {
-  // Serving web/ over loopback HTTP exercises lsp-demo.js's real
+  // Serving the repo root over loopback HTTP exercises lsp-demo.js's real
   // `new Worker(new URL("./lsp-demo-worker.js", ...), { type: "module" })`
   // branch and lets the server log every fetch (including `.blob.json`
   // fetches that CDP Debugger.scriptParsed cannot see).
   const srv = await startWebServer();
   try {
-    const lspUrl = `${srv.baseUrl}/lsp.html`;
+    const lspUrl = `${srv.baseUrl}/web/lsp.html`;
     await command("Page.navigate", { url: lspUrl });
     await waitFor(`location.href === ${JSON.stringify(lspUrl)} &&
       window.lspClient?.initialized === true &&
       editor.code.querySelector('.hl-keyword') !== null`);
     assert.equal(await page("location.protocol"), "http:");
     assert.equal(await page("window.lspTransportKind"), "worker", "http:// constructs the real module Worker");
-    assert.ok(srv.requests.includes("/js/lsp-demo-worker.js"), `expected worker request; saw ${JSON.stringify(srv.requests)}`);
+    assert.ok(srv.requests.includes("/web/js/lsp-demo-worker.js"), `expected worker request; saw ${JSON.stringify(srv.requests)}`);
     assert.ok((await page("performance.getEntriesByType('resource').length")) > 0);
     assert.equal(
       srv.requests.some((u) => u.includes("/data/blobs/") || u.endsWith("/lang.js") || u.includes("ts_lr")),
@@ -1094,14 +1094,14 @@ test("the shipped lsp.html demo runs over HTTP in a real module Web Worker witho
     // Control: markdown.html over the same HTTP server genuinely fetches
     // BOTH lang.js AND /data/blobs/*.blob.json, proving neither clause above is vacuous.
     srv.requests.length = 0;
-    const mdUrl = `${srv.baseUrl}/markdown.html`;
+    const mdUrl = `${srv.baseUrl}/web/markdown.html`;
     await command("Page.navigate", { url: mdUrl });
     await waitFor(`location.href === ${JSON.stringify(mdUrl)} && document.querySelector(".vici-code .hl-keyword") !== null`);
     assert.equal(srv.requests.some((u) => u.endsWith("/lang.js")), true, JSON.stringify(srv.requests));
     assert.equal(srv.requests.some((u) => u.includes("/data/blobs/")), true, JSON.stringify(srv.requests));
 
     // Also verify the file:// MessageChannel fallback still works.
-    const fileUrl = new URL("../lsp.html", import.meta.url);
+    const fileUrl = new URL("../../web/lsp.html", import.meta.url);
     await command("Page.navigate", { url: fileUrl.href });
     await waitFor(`location.protocol === 'file:' &&
       window.lspClient?.initialized === true &&
@@ -1114,7 +1114,7 @@ test("the shipped lsp.html demo runs over HTTP in a real module Web Worker witho
 
 test("completion textEdit replaces arbitrary prefix ranges and onChange fires once per edit in both surfaces", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     window.changes = [];
     mount({ text: "FO", onChange: (t) => window.changes.push(t) });
     window.comp = attachCompletion(editor, {
@@ -1196,7 +1196,7 @@ test("an imperative setSpans is not overwritten by an in-flight highlight (Findi
 
 test("a mid-surrogate zero-width diagnostic does not wipe out every decoration (Finding 2.1.2)", async () => {
   await page(`(async () => {
-    const { diagnosticsToByteSpans } = await import("../../web/js/lsp-client.js");
+    const { diagnosticsToByteSpans } = await import("../../src/lsp-client.js");
     mount({ text: "a😀b" });
     editor.setSpans([{ start: 0, end: 1, scope: "keyword" }]);
     editor.setDiagnostics(diagnosticsToByteSpans(editor.text(), [{
@@ -1220,7 +1220,7 @@ test("the insert-mode EOF caret is drawn outside the final decorated span (Findi
 
 test("an astral trigger character opens completion (Finding 2.1.3)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     mount({ text: "" });
     window.sawTrigger = null;
     window.comp = attachCompletion(editor, {
@@ -1237,8 +1237,8 @@ test("an astral trigger character opens completion (Finding 2.1.3)", async () =>
 
 test("delayed publishDiagnostics for an older version are dropped (Finding 2.2.1)", async () => {
   await page(`(async () => {
-    const { LspClient } = await import("../../web/js/lsp-client.js");
-    const { attachLsp } = await import("../../web/js/completion.js");
+    const { LspClient } = await import("../../src/lsp-client.js");
+    const { attachLsp } = await import("../../src/completion.js");
     mount({ text: "unknown" });
     const ch = new MessageChannel();
     window.serverPort = ch.port2;
@@ -1290,7 +1290,7 @@ test("typing with the popup open re-filters it synchronously; stale items cannot
       complete: () => [{ label: "status" }, { label: "service" }],
     });
     editor.focus(); editor.handle("i"); editor.handle("s");`;
-  await page(`(async () => { const { attachCompletion } = await import("../../web/js/completion.js"); window.attachCompletion = attachCompletion; })()`);
+  await page(`(async () => { const { attachCompletion } = await import("../../src/completion.js"); window.attachCompletion = attachCompletion; })()`);
   await page(setup);
   await waitFor("comp.isOpen");
   await page('editor.handle("e")');
@@ -1309,7 +1309,7 @@ test("typing with the popup open re-filters it synchronously; stale items cannot
 
 test("a multi-line textEdit replaces exactly its range and undoes with the insert session (Finding 2.2.4)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     mount({ text: "foo\\nbar" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -1331,7 +1331,7 @@ test("a multi-line textEdit replaces exactly its range and undoes with the inser
 
 test("a textEdit ending before the cursor leaves the text after it alone (Finding 2.2.4)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     mount({ text: "abcdef" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -1351,7 +1351,7 @@ test("a textEdit ending before the cursor leaves the text after it alone (Findin
 
 test("dot-repeat after a slow-path textEdit does not corrupt other lines (Finding 3.1)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     mount({ text: "fooBAR\\nbaz" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -1376,7 +1376,7 @@ test("dot-repeat after a slow-path textEdit does not corrupt other lines (Findin
 
 test("a server advertising only semanticTokens range is never sent full (Finding 2.3.4)", async () => {
   await page(`(async () => {
-    const { attachLsp } = await import("../../web/js/completion.js");
+    const { attachLsp } = await import("../../src/completion.js");
     mount({ text: "def x" });
     window.tokenCalls = 0;
     const stubClient = {
@@ -1409,7 +1409,7 @@ test("a server advertising only semanticTokens range is never sent full (Finding
 
 test("Enter inserts a newline on an auto-opened popup until the user selects (Finding 3.3)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     mount({ text: "" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -1434,7 +1434,7 @@ test("Enter inserts a newline on an auto-opened popup until the user selects (Fi
 
 test("dot-repeat and counts still replay a fast-path completion exactly", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     mount({ text: "a\\nb\\nc" });
     window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "status" }] });
     editor.focus();
@@ -1451,7 +1451,7 @@ test("dot-repeat and counts still replay a fast-path completion exactly", async 
 
 test("Tab inserts a literal tab and renders it when completion finds nothing or throws (Findings 3.4, 2.1)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     window.attachCompletion = attachCompletion;
     mount({ text: "" });
     window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [] });
@@ -1531,7 +1531,7 @@ test("VimEditor.replaceRange preserves normal-mode cursor invariant, UTF-8 bound
 
 test("refilterOpenItems closes on empty prefix/trigger with minPrefix: 0 and keeps selectedIndex consistent across debounce (Finding 2.4)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     window.attachCompletion = attachCompletion;
   })()`);
 
@@ -1579,7 +1579,7 @@ test("refilterOpenItems closes on empty prefix/trigger with minPrefix: 0 and kee
 
 test("debounced refresh preserves the nth duplicate-label item the user selected (report-03 Finding 2.1)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     window.attachCompletion = attachCompletion;
   })()`);
 
@@ -1616,7 +1616,7 @@ test("debounced refresh preserves the nth duplicate-label item the user selected
 
 test("debounced refresh selects nothing when the selected label is gone, but preserves a surviving unique label (report-03 Finding 2.1)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     window.attachCompletion = attachCompletion;
   })()`);
 
@@ -1658,7 +1658,7 @@ test("debounced refresh selects nothing when the selected label is gone, but pre
 
 test("completion accept normalizes reversed textEdit ranges (Finding 2.5)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     mount({ text: "abcd" });
     window.comp = attachCompletion(editor, {
       debounceMs: 0,
@@ -1681,7 +1681,7 @@ test("completion accept normalizes reversed textEdit ranges (Finding 2.5)", asyn
 
 test("case-insensitive prefix completion without textEdit preserves dot-repeat and single onChange (Finding 2.6)", async () => {
   await page(`(async () => {
-    const { attachCompletion } = await import("../../web/js/completion.js");
+    const { attachCompletion } = await import("../../src/completion.js");
     window.changes = [];
     mount({ text: "a\\nb\\nc", onChange: (t) => window.changes.push(t) });
     window.comp = attachCompletion(editor, {

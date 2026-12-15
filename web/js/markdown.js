@@ -33,9 +33,8 @@
 // constructs its own with its own text, formatter and `onWrite`.
 
 import { parse, syntaxOf, guestSpans } from "./lang.js";
-import { VimEditor } from "./editor.js";
-import { tableSlots } from "./host.js";
-import { NORMAL } from "../vendor/vici/index.js";
+import { VimEditor } from "../../editor-js/src/index.js";
+import { tableSlots } from "./table.js";
 
 /** Node types that hold blocks rather than being one. See the header. */
 const CONTAINERS = new Set(["document", "section"]);
@@ -656,7 +655,7 @@ export class MarkdownEditor extends VimEditor {
    */
   handle(key) {
     const stepping = key === "<Tab>" || key === "<S-Tab>";
-    if (stepping && this.ex === null && !this.leaderPending && this.editor.mode === NORMAL) {
+    if (stepping && this.ex === null && !this.leaderPending && this.mode === "normal") {
       this.message = "";
       if (this.moveCell(key === "<Tab>" ? 1 : -1)) return this.render();
     }

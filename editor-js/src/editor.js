@@ -21,8 +21,8 @@
 // hosts -- the discrepancy app and the markdown surface -- and anything either
 // of them needs from it should be visible in one place.
 
-import { Editor, keys, keyText, shift as shiftOffset } from "../vendor/vici/index.js";
-import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "../vendor/vici/index.js";
+import { Editor, keys, keyText, shift as shiftOffset } from "@dbalmain/vici";
+import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "@dbalmain/vici";
 import {
   keyOf,
   continuation,
@@ -34,8 +34,6 @@ import {
   shiftSpans,
   decorationPieces,
 } from "./host.js";
-
-export { keyOf, continuation };
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -49,6 +47,15 @@ function normalizeRanges(list) {
 }
 
 const lastPointerDown = new WeakMap();
+
+/** vici's mode constants as the public names `VimEditor#mode` reports. */
+const MODE_KEY = new Map([
+  [NORMAL, "normal"],
+  [INSERT, "insert"],
+  [REPLACE, "replace"],
+  [VISUAL, "visual"],
+  [VISUAL_LINE, "visual-line"],
+]);
 
 const MODE_NAME = new Map([
   [NORMAL, ""],
@@ -68,6 +75,8 @@ export class VimEditor {
   #batchDepth = 0;
   #batchEdits = null;
   #batchBeforeText = null;
+  /** The mode last reported to `onModeChange` hooks (a vici constant). */
+  #reportedMode = NORMAL;
 
   /**
    * @param {HTMLElement} host container to build the view in
@@ -481,8 +490,12 @@ export class VimEditor {
   }
 
   /**
-   * Register an opt-in extension hook (`{ onKey?, onEdit?, onRender? }`).
-   * Returns an unsubscribe function.
+   * Register an opt-in extension hook (`{ onKey?, onEdit?, onRender?,
+   * onModeChange? }`). Returns an unsubscribe function.
+   *
+   * `onModeChange(mode, previous, editor)` fires once per actual change of
+   * `mode`, whatever caused it: a key, a completion popup's `<Esc>`, or
+   * `setText` (which always returns vici to normal mode).
    */
   addHook(hook) {
     this.#hooks.add(hook);
@@ -670,6 +683,16 @@ export class VimEditor {
     // actually changed counts as an edit for hosts and reparses (review
     // Finding 1.1); decorations above already shifted by a zero delta.
     this.#afterEdit(edits, beforeText);
+    this.#reportMode();
+  }
+
+  /** Tell `onModeChange` hooks if the mode differs from the last one reported. */
+  #reportMode() {
+    const now = this.editor.mode;
+    if (now === this.#reportedMode) return;
+    const previous = MODE_KEY.get(this.#reportedMode);
+    this.#reportedMode = now;
+    for (const hook of this.#hooks) hook.onModeChange?.(MODE_KEY.get(now), previous, this);
   }
 
   /** Called after one or more buffer edits inside `dispatch`. */
@@ -836,6 +859,7 @@ export class VimEditor {
     }
     this.#refreshHighlight();
     for (const hook of this.#hooks) hook.onEdit?.(text, null, this);
+    this.#reportMode();
   }
 
   setText(text) {
@@ -848,5 +872,26 @@ export class VimEditor {
   /** The cursor's byte offset -- what the markdown surface asks the tree about. */
   get cursor() {
     return this.editor.cursor;
+  }
+
+  /**
+   * The vi mode: `"normal"`, `"insert"`, `"replace"`, `"visual"` or
+   * `"visual-line"`. A name rather than vici's numeric constant, so a host
+   * never needs to import vici to read it.
+   */
+  get mode() {
+    return MODE_KEY.get(this.editor.mode);
+  }
+
+  /**
+   * Move the cursor to the UTF-8 byte offset `offset` and redraw. The offset
+   * is clamped to the buffer and to a character the current mode can rest on,
+   * and the move is recorded in the jump list, so `<C-o>` returns to where the
+   * cursor was -- the same as vi's own `:123` and `G`. Focus is the host's
+   * call: this does not take it.
+   */
+  jumpTo(offset) {
+    this.editor.jumpTo(offset);
+    this.render();
   }
 }

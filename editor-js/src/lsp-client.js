@@ -7,6 +7,7 @@
 //   * textDocument/completion
 //   * textDocument/publishDiagnostics (server -> client notification)
 //   * textDocument/semanticTokens/full
+//   * textDocument/formatting
 //   * shutdown / exit
 //
 // Also exports pure coordinate conversions between LSP UTF-16 `{ line, character }`
@@ -474,6 +475,7 @@ export class LspClient {
         },
       },
       publishDiagnostics: {},
+      formatting: { dynamicRegistration: false },
       semanticTokens: {
         requests: { full: true, range: false },
         tokenTypes: DEFAULT_TOKEN_TYPES,
@@ -552,6 +554,21 @@ export class LspClient {
       textDocument: { uri },
     });
     return result ?? null;
+  }
+
+  /**
+   * Ask the server to format the whole document (`textDocument/formatting`).
+   * `options` is LSP `FormattingOptions` and needs at least `tabSize` and
+   * `insertSpaces`. Resolves with the server's `TextEdit[]`, whose ranges
+   * are LSP positions over the text the server last saw; a `null` result
+   * (nothing to change) resolves as `[]`.
+   */
+  async formatting(uri, options) {
+    const result = await this.request("textDocument/formatting", {
+      textDocument: { uri },
+      options,
+    });
+    return Array.isArray(result) ? result : [];
   }
 
   /** Gracefully shut down the server and detach listeners. */

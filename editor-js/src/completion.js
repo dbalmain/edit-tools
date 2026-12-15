@@ -5,7 +5,6 @@
 // `setSpans`, `setDiagnostics`) and places its DOM chrome outside `.vici-view`
 // so `contenteditable`, native copy, and IME preedit stay untouched.
 
-import { INSERT } from "../vendor/vici/index.js";
 import { sliceToByte } from "./host.js";
 import {
   byteOffsetToPosition,
@@ -269,7 +268,7 @@ export function attachCompletion(editor, options = {}) {
     }
 
     close();
-    if (editor.editor.mode !== INSERT) return false;
+    if (editor.mode !== "insert") return false;
 
     accepting = true;
     try {
@@ -321,7 +320,7 @@ export function attachCompletion(editor, options = {}) {
     clearTimeout(timer);
     const id = ++requestId;
     const run = async () => {
-      if (id !== requestId || editor.editor.mode !== INSERT) return;
+      if (id !== requestId || editor.mode !== "insert") return;
       const text = editor.text();
       const cursor = editor.cursor;
       const position = byteOffsetToPosition(text, cursor);
@@ -332,7 +331,7 @@ export function attachCompletion(editor, options = {}) {
       } catch {
         if (id === requestId) {
           const canFallBack =
-            tabFallback && editor.editor.mode === INSERT && editor.text() === text && editor.cursor === cursor;
+            tabFallback && editor.mode === "insert" && editor.text() === text && editor.cursor === cursor;
           close();
           if (canFallBack) {
             editor.dispatch("<Tab>", { autoIndent: false });
@@ -341,7 +340,7 @@ export function attachCompletion(editor, options = {}) {
         }
         return;
       }
-      if (id !== requestId || editor.editor.mode !== INSERT || editor.text() !== text || editor.cursor !== cursor) {
+      if (id !== requestId || editor.mode !== "insert" || editor.text() !== text || editor.cursor !== cursor) {
         return;
       }
       let list = Array.isArray(raw) ? raw : (raw?.items ?? []);
@@ -358,7 +357,7 @@ export function attachCompletion(editor, options = {}) {
         // tab, not a swallowed keystroke (review Finding 3.4) -- but only
         // when nothing has been typed over it in the meantime.
         const canFallBack =
-          tabFallback && editor.editor.mode === INSERT && editor.text() === text && editor.cursor === cursor;
+          tabFallback && editor.mode === "insert" && editor.text() === text && editor.cursor === cursor;
         close();
         if (canFallBack) {
           editor.dispatch("<Tab>", { autoIndent: false });
@@ -414,7 +413,7 @@ export function attachCompletion(editor, options = {}) {
 
   const removeHook = editor.addHook({
     onKey(key) {
-      if (editor.editor.mode !== INSERT) {
+      if (editor.mode !== "insert") {
         if (open) close();
         return false;
       }
@@ -479,7 +478,7 @@ export function attachCompletion(editor, options = {}) {
     onEdit(_text, edits) {
       if (accepting) return;
       // Whole-buffer replacement or non-insert edit closes any open popup.
-      if (edits === null || editor.editor.mode !== INSERT) {
+      if (edits === null || editor.mode !== "insert") {
         close();
         return;
       }
@@ -507,7 +506,7 @@ export function attachCompletion(editor, options = {}) {
     },
 
     onRender() {
-      if (editor.editor.mode !== INSERT) {
+      if (editor.mode !== "insert") {
         if (open) close();
         return;
       }

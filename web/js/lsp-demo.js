@@ -2,9 +2,7 @@
 // providing fixed completions, diagnostics, and semantic tokens highlighting
 // without loading `lang.js` or any `ts_lr` parse table.
 
-import { VimEditor } from "./editor.js";
-import { LspClient } from "./lsp-client.js";
-import { attachLsp } from "./completion.js";
+import { VimEditor, LspClient, attachLsp } from "../../editor-js/src/index.js";
 import { attachToyLspServer } from "./lsp-demo-worker.js";
 
 const STARTER = `# Toy LSP demo — try insert mode (i / A), type "st" or "status:", or press Ctrl-N / Tab

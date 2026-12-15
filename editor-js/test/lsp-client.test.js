@@ -1,4 +1,4 @@
-// Pure Node tests for `web/js/lsp-client.js` (no DOM, no vendor/).
+// Pure Node tests for `src/lsp-client.js` (no DOM, no vendor/).
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -9,8 +9,8 @@ import {
   rangeToByteSpan,
   decodeSemanticTokens,
   diagnosticsToByteSpans,
-} from "./lsp-client.js";
-import { attachToyLspServer } from "./lsp-demo-worker.js";
+} from "../src/lsp-client.js";
+import { attachToyLspServer } from "../../web/js/lsp-demo-worker.js";
 
 test("byteOffsetToPosition and positionToByteOffset round-trip across ASCII, CJK, and emoji", () => {
   // Line 0: "a日本😀b" -> UTF-8 bytes: a(1) + 日(3) + 本(3) + 😀(4) + b(1) = 12 bytes
@@ -408,6 +408,38 @@ test("LspClient rejects in-flight requests on dispose and answers server request
     client.dispose();
     await assert.rejects(() => inflight, /disposed/);
   } finally {
+    channel.port1.close();
+    channel.port2.close();
+  }
+});
+
+test("formatting sends textDocument/formatting, returns the edits, maps null to [], and rejects on an error", async () => {
+  const edits = [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }, newText: "cart" }];
+  const answers = [edits, null, { code: -32603, message: "formatter crashed" }];
+  const { channel, seen } = fakeServer((msg) => {
+    if (msg.method === "initialize") return { jsonrpc: "2.0", id: msg.id, result: { capabilities: { documentFormattingProvider: true } } };
+    if (msg.method !== "textDocument/formatting") return null;
+    const answer = answers.shift();
+    return answer && "code" in answer
+      ? { jsonrpc: "2.0", id: msg.id, error: answer }
+      : { jsonrpc: "2.0", id: msg.id, result: answer };
+  });
+  const client = new LspClient(channel.port1);
+  try {
+    await client.initialize();
+    const init = seen.find((msg) => msg.method === "initialize");
+    assert.deepEqual(init.params.capabilities.textDocument.formatting, { dynamicRegistration: false });
+
+    const options = { tabSize: 2, insertSpaces: true, trimTrailingWhitespace: true };
+    assert.deepEqual(await client.formatting("file:///checkout.kk", options), edits);
+    const sent = seen.find((msg) => msg.method === "textDocument/formatting");
+    assert.deepEqual(sent.params, { textDocument: { uri: "file:///checkout.kk" }, options });
+
+    // `null` is LSP for "no edits"; an error is not, and must not read as one.
+    assert.deepEqual(await client.formatting("file:///checkout.kk", options), []);
+    await assert.rejects(() => client.formatting("file:///checkout.kk", options), /formatter crashed/);
+  } finally {
+    client.dispose();
     channel.port1.close();
     channel.port2.close();
   }
