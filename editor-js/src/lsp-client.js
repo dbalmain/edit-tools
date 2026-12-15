@@ -406,7 +406,7 @@ export class LspClient {
   }
 
   /** Send a JSON-RPC request and resolve with its `result`. */
-  request(method, params) {
+  request(method, params = undefined) {
     if (this.#disposed) return Promise.reject(new Error("LspClient is disposed"));
     const id = this.#nextId++;
     return new Promise((resolve, reject) => {
@@ -426,7 +426,7 @@ export class LspClient {
   }
 
   /** Send a JSON-RPC notification (no response expected). */
-  notify(method, params) {
+  notify(method, params = undefined) {
     const message = { jsonrpc: "2.0", method };
     if (params !== undefined) message.params = params;
     this.#post(message);
@@ -520,7 +520,7 @@ export class LspClient {
   }
 
   /** Notify the server of a full-document text change. */
-  didChange(uri, text, version) {
+  didChange(uri, text, version = undefined) {
     const next = version ?? (this.#versions.get(uri) ?? 0) + 1;
     this.#versions.set(uri, next);
     this.notify("textDocument/didChange", {
@@ -537,7 +537,7 @@ export class LspClient {
   }
 
   /** Request completions at `position` (`{ line, character }`). Always returns `{ isIncomplete, items }`. */
-  async completion(uri, position, context) {
+  async completion(uri, position, context = undefined) {
     const params = { textDocument: { uri }, position };
     if (context) params.context = context;
     const result = await this.request("textDocument/completion", params);

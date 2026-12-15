@@ -1,6 +1,9 @@
 // A consumer of the public API, type-checked by `test/types.test.js` with
 // `tsc --noEmit`. It imports the package by name, so the `exports` map's
 // `types` entry is exercised too. Never run.
+//
+// Every return value lands in a local with an explicit type, so a declared
+// return type that changes shape fails here rather than being discarded.
 
 import {
   VimEditor,
@@ -16,7 +19,14 @@ import {
   rangeToByteSpan,
   decodeSemanticTokens,
   diagnosticsToByteSpans,
+  type CompletionHandle,
+  type Diagnostic,
+  type DiagnosticsHandle,
+  type LspBinding,
+  type LspDiagnostic,
   type Mode,
+  type Position,
+  type Span,
   type TextEdit,
   type VimEditorHook,
 } from "@dbalmain/editor-tools";
@@ -39,22 +49,36 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
       if (edits !== null) void edits[0]?.startByte;
     },
   };
-  const unhook = editor.addHook(hook);
-  editor.jumpTo(positionToByteOffset(editor.text(), { line: 0, character: 2 }));
+  const unhook: () => void = editor.addHook(hook);
+  const offset: number = positionToByteOffset(editor.text(), { line: 0, character: 2 });
+  editor.jumpTo(offset);
   const mode: Mode = editor.mode;
-  void mode;
+  const cursor: number = editor.cursor;
+  const text: string = editor.text();
+  const spans: readonly Span[] = editor.getSpans();
+  const current: readonly Diagnostic[] = editor.getDiagnostics();
+  void [mode, cursor, text, spans, current];
 
   const client = new LspClient(worker);
-  const lsp = await attachLsp(editor, client, { uri: "file:///checkout.shopql", filter: false });
+  const lsp: LspBinding = await attachLsp(editor, client, { uri: "file:///checkout.shopql", filter: false });
   const edits: TextEdit[] = await client.formatting("file:///checkout.shopql", { tabSize: 2, insertSpaces: true });
-  for (const edit of edits) void rangeToByteSpan(editor.text(), edit.range);
+  for (const edit of edits) {
+    const span: { start: number; end: number } = rangeToByteSpan(editor.text(), edit.range);
+    void span;
+  }
 
-  const completion = attachCompletion(editor, { complete: ({ prefix }) => [{ label: `${prefix}login` }] });
-  const diagnostics = attachDiagnostics(editor);
+  const completion: CompletionHandle = attachCompletion(editor, { complete: ({ prefix }) => [{ label: `${prefix}login` }] });
+  const diagnostics: DiagnosticsHandle = attachDiagnostics(editor);
   diagnostics.setDiagnostics([{ start: 0, end: 1, severity: 2, message: "slow query" }]);
-  const position = byteOffsetToPosition(editor.text(), editor.cursor);
-  editor.setSpans(decodeSemanticTokens(editor.text(), [0, position.character, 1, 0, 0], null, DEFAULT_SEMANTIC_SCOPES));
-  void diagnosticsToByteSpans(editor.text(), [{ range: { start: position, end: position }, message: "x" }]);
+  const position: Position = byteOffsetToPosition(editor.text(), editor.cursor);
+  const decoded: Span[] = decodeSemanticTokens(editor.text(), [0, position.character, 1, 0, 0], null, DEFAULT_SEMANTIC_SCOPES);
+  editor.setSpans(decoded);
+  const published: LspDiagnostic[] = [{ range: { start: position, end: position }, message: "x" }];
+  const converted: Array<{ start: number; end: number; severity: number; message: string }> = diagnosticsToByteSpans(
+    editor.text(),
+    published,
+  );
+  void converted;
   void [DEFAULT_TOKEN_TYPES.length, DEFAULT_TOKEN_MODIFIERS.length, editor.view === document.activeElement];
 
   return () => {

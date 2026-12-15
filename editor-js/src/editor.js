@@ -49,7 +49,7 @@ function normalizeRanges(list) {
 const lastPointerDown = new WeakMap();
 
 /** vici's mode constants as the public names `VimEditor#mode` reports. */
-const MODE_KEY = new Map([
+export const MODE_KEY = new Map([
   [NORMAL, "normal"],
   [INSERT, "insert"],
   [REPLACE, "replace"],

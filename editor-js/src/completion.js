@@ -94,8 +94,8 @@ function linePrefixAtCursor(editor) {
  * @param {RegExp} [options.wordPattern]
  * @param {boolean} [options.filter=true]
  */
-export function attachCompletion(editor, options = {}) {
-  if (typeof options.complete !== "function") {
+export function attachCompletion(editor, options) {
+  if (typeof options?.complete !== "function") {
     throw new TypeError("attachCompletion requires an options.complete function");
   }
   const triggerCharacters = new Set(options.triggerCharacters ?? DEFAULT_TRIGGER_CHARS);
