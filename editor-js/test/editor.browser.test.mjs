@@ -1788,6 +1788,48 @@ test("onModeChange reports leaving insert mode through the completion popup's Es
   assert.deepEqual(await page("window.changes"), [["insert", "normal"], ["normal", "insert"]]);
 });
 
+test("onModeChange delivers in order when a hook changes mode from inside it (review finding 8)", async () => {
+  // Discriminating case: hook A re-enters insert mode when it sees insert ->
+  // normal. Delivered depth-first, hook B would get A's nested report first
+  // and the stale insert -> normal last, and believe the editor was in
+  // normal mode while it is in insert.
+  const result = await page(`(() => {
+    mount({ text: "cart" });
+    const seen = [];
+    editor.addHook({ onModeChange: (mode, previous) => { if (mode === "normal" && previous === "insert") editor.handle("i"); } });
+    editor.addHook({ onModeChange: (mode, previous) => seen.push(previous + ">" + mode) });
+    editor.handle("i");
+    editor.handle("<Esc>");
+    return { seen, mode: editor.mode };
+  })()`);
+  assert.deepEqual(result.seen, ["normal>insert", "insert>normal", "normal>insert"]);
+  assert.equal(result.mode, "insert");
+  assert.equal(result.seen.at(-1).split(">")[1], result.mode);
+});
+
+test("a hook may replace the buffer synchronously from onModeChange", async () => {
+  // What a format-on-leaving-insert host does. The replacement must stick,
+  // be drawn, reach onEdit as a whole-buffer change, and leave the reports
+  // in order (setText returns to normal mode, which is already the mode).
+  const result = await page(`(() => {
+    mount({ text: "cart" });
+    const log = [];
+    editor.addHook({
+      onModeChange: (mode, previous) => {
+        log.push(previous + ">" + mode);
+        if (mode === "normal" && previous === "insert") editor.setText("cart total");
+      },
+      onEdit: (text, edits) => log.push(edits === null ? "replaced:" + text : "edit"),
+    });
+    for (const k of ["A", "x", "<Esc>"]) editor.handle(k);
+    return { log, text: editor.text(), drawn: editor.code.textContent, mode: editor.mode };
+  })()`);
+  assert.deepEqual(result.log, ["normal>insert", "edit", "insert>normal", "replaced:cart total"]);
+  assert.equal(result.text, "cart total");
+  assert.equal(result.drawn, "cart total");
+  assert.equal(result.mode, "normal");
+});
+
 test("jumpTo moves and redraws the cursor, clamps, joins the jump list, and leaves focus alone", async () => {
   await page(`mount(); document.querySelector("#outside").focus(); editor.jumpTo(18)`);
   // "alpha bravo\n" is 12 bytes, so byte 18 is the "e" of "charlie". The

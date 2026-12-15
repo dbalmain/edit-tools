@@ -77,6 +77,8 @@ export class VimEditor {
   #batchBeforeText = null;
   /** The mode last reported to `onModeChange` hooks (a vici constant). */
   #reportedMode = NORMAL;
+  /** Mode reports not yet delivered to every hook; [0] is being delivered. */
+  #modeReports = [];
 
   /**
    * @param {HTMLElement} host container to build the view in
@@ -686,13 +688,34 @@ export class VimEditor {
     this.#reportMode();
   }
 
-  /** Tell `onModeChange` hooks if the mode differs from the last one reported. */
+  /**
+   * Tell `onModeChange` hooks if the mode differs from the last one reported.
+   *
+   * Reports queue and drain in order. A hook may change the mode, or replace
+   * the buffer, from inside `onModeChange`; the report that causes is queued
+   * and delivered to every hook after the current one has reached them all.
+   * Without the queue, the nested report would reach every hook first and
+   * the hooks after the one that re-entered would then get the stale report
+   * last, so they would believe the editor was in the wrong mode (review
+   * finding 8).
+   */
   #reportMode() {
     const now = this.editor.mode;
     if (now === this.#reportedMode) return;
-    const previous = MODE_KEY.get(this.#reportedMode);
+    this.#modeReports.push([MODE_KEY.get(now), MODE_KEY.get(this.#reportedMode)]);
     this.#reportedMode = now;
-    for (const hook of this.#hooks) hook.onModeChange?.(MODE_KEY.get(now), previous, this);
+    if (this.#modeReports.length > 1) return; // a drain further up the stack delivers it
+    try {
+      while (this.#modeReports.length > 0) {
+        const [mode, previous] = this.#modeReports[0];
+        for (const hook of [...this.#hooks]) hook.onModeChange?.(mode, previous, this);
+        this.#modeReports.shift();
+      }
+    } finally {
+      // A hook threw: drop what is left rather than deliver it after a later
+      // report. `#reportedMode` is already the editor's mode.
+      this.#modeReports.length = 0;
+    }
   }
 
   /** Called after one or more buffer edits inside `dispatch`. */
