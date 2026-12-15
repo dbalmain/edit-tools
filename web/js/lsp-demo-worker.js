@@ -1,7 +1,7 @@
 // Toy LSP server over `postMessage` for the demo page (`web/lsp.html`) and tests.
 //
 // Returns fixed completions, simple diagnostics, and semantic tokens over the
-// exact JSON-RPC 2.0 subset `web/js/lsp-client.js` speaks. Runs inside a Web
+// exact JSON-RPC 2.0 subset `editor-js/src/lsp-client.js` speaks. Runs inside a Web
 // Worker when loaded via `new Worker(...)`, and also exports `attachToyLspServer`
 // for `MessageChannel` / Node tests.
 

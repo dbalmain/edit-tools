@@ -55,7 +55,6 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 DATA = WEB / "data"
 VENDOR = WEB / "vendor"
-VICI = Path.home() / "w" / "vici" / "js" / "src"
 
 # The line-comment marker each language continues on `<CR>` and `o`.
 #
@@ -122,17 +121,15 @@ VENDOR_MODULES = ("ts_lr.mjs", "ts_doc.mjs", "ts_inject.mjs", "ts_secondary.mjs"
 
 
 def vendor() -> None:
-    """Copy vici and the parse layer, and re-export the CommonJS formatter as ESM."""
+    """Copy the parse layer, and re-export the CommonJS formatter as ESM.
+
+    vici is not copied: the editor package (`editor-js/`) depends on it from npm,
+    and the pages map `@dbalmain/vici` to `editor-js/node_modules` with an import
+    map.
+    """
     VENDOR.mkdir(parents=True, exist_ok=True)
     for name in VENDOR_MODULES:
         shutil.copy(ROOT / "harness" / name, VENDOR / name)
-
-    target = VENDOR / "vici"
-    if target.exists():
-        shutil.rmtree(target)
-    if not VICI.is_dir():
-        sys.exit(f"vici sources not found at {VICI}; clone dbalmain/vici next to this repo")
-    shutil.copytree(VICI, target)
 
     bundle = (ROOT / "runtime-js" / "bundle.js").read_text(encoding="utf-8")
     marker = "module.exports = { format, Refusal };"

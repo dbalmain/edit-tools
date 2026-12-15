@@ -27,14 +27,14 @@ with `npm ci --prefix harness`, then run `./test.sh`.
 Two probes and `harness/lang_format.test.mjs`
 read gitignored parse tables under `web/data/blobs/` and the injection configs
 beside them, written by `./web/gen.py` (sixteen grammars, 22.9 MB raw, so they
-are not committed; `gen.py` needs a vici checkout next to this repo). The
-script fails at the start if they are missing rather than ten minutes later
-inside a probe.
+are not committed). The script fails at the start if they are missing rather
+than ten minutes later inside a probe. It also needs the editor package's
+dependencies: run `pnpm install` in `editor-js/` once.
 
 The browser regression suite is separate from `./test.sh`. It needs Chromium
-on `PATH` (or `CHROMIUM` set to its executable) and the browser assets built
-by `./web/gen.py`. Run it with
-`node --test --test-isolation=none web/js/editor.browser.test.mjs`.
+on `PATH` (or `CHROMIUM` set to its executable), the browser assets built
+by `./web/gen.py`, and `editor-js/node_modules`. Run it with
+`node --test --test-isolation=none editor-js/test/editor.browser.test.mjs`.
 It checks that Shift+Comma types a literal `<` and that browser text commits
 keep their indentation and undo with the rest of the insert session.
 It opens both shipped pages to check Escape recovery and requires a generated

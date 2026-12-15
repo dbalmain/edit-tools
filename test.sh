@@ -14,7 +14,6 @@
 # and harness/lang_format.test.mjs reads the go, json and python tables there plus
 # web/data/injections.json and secondaries.json, written by the same script.
 # One blob per grammar, over 40 MB raw in all -- not committed on purpose.
-# gen.py itself exits unless a vici checkout sits next to this repo.
 # Fail here, before the rest of the suite, if those tables are missing.
 set -e
 cd "$(dirname "$0")"
@@ -43,10 +42,14 @@ do
     fi
 done
 if [ "$missing" -eq 1 ]; then
-    echo "run ./web/gen.py to write them (needs a vici checkout next to this repo;" >&2
-    echo "one blob per grammar, over 40 MB raw, so they are gitignored)." >&2
+    echo "run ./web/gen.py to write them (one blob per grammar, over 40 MB raw," >&2
+    echo "so they are gitignored)." >&2
     echo "Required by harness/probe_injection_parity.py, harness/probe_secondary_grammar.py" >&2
     echo "and harness/lang_format.test.mjs (which also reads the go, json and python tables and both configs)." >&2
+    exit 1
+fi
+if [ ! -d editor-js/node_modules/@dbalmain/vici ]; then
+    echo "$0: editor-js/node_modules is missing; run: (cd editor-js && pnpm install)" >&2
     exit 1
 fi
 ./build.sh
@@ -54,10 +57,14 @@ cargo test --manifest-path rust/Cargo.toml
 cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
 node --test runtime-js/bundle.test.js
 node --test runtime-js/highlight.test.js
-# The web apps' host-side policy. `web/js/host.js` has no imports on purpose,
-# so this runs on a clean checkout, before `web/gen.py` has written vendor/.
-node --test web/js/host.test.js
-node --test web/js/lsp-client.test.js
+# The editor package's Node suites: host policy, the LSP client, and the
+# check that `types/index.d.ts` matches the runtime exports (it imports the
+# package, so `editor-js/node_modules` must be installed). The browser suite
+# (`editor-js/test/editor.browser.test.mjs`) needs Chromium and is run
+# separately; see editor-js/README.md.
+node --test editor-js/test/*.test.js
+# The markdown demo's pipe-table map, which has no imports.
+node --test web/js/table.test.js
 # Same discovery as `python3 -m unittest discover -s harness`, with writes
 # into the checkout made fatal. See the module docstring for why a grep cannot
 # do this job.

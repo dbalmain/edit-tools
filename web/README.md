@@ -1,6 +1,8 @@
 # The web apps
 
-Three things, sharing one editor component and one parse layer:
+Three things, sharing one editor component and one parse layer. The editor
+is the package in `../editor-js/` (see its README); these pages are its demo
+and its first consumer, and use only its public API.
 
 | Page | What it is |
 | --- | --- |
@@ -11,9 +13,15 @@ Three things, sharing one editor component and one parse layer:
 ## Running it
 
 ```sh
-./web/gen.py        # writes web/data/ and web/vendor/; takes a few minutes
-./web/serve.sh      # http://localhost:8017/
+(cd editor-js && pnpm install)   # vici, which the pages load through an import map
+./web/gen.py                     # writes web/data/ and web/vendor/; takes a few minutes
+./web/serve.sh                   # http://localhost:8017/web/
 ```
+
+`serve.sh` serves the repository root, not `web/`, because the pages import
+`../editor-js/src/index.js` and map `@dbalmain/vici` to
+`../editor-js/node_modules/@dbalmain/vici/src/index.js`. So every page URL
+has a `/web/` prefix: `http://localhost:8017/web/markdown.html`.
 
 `gen.py` is the only build step, and both directories it writes are
 gitignored. `--skip-blobs` reuses the parse tables when only the divergence
@@ -64,7 +72,6 @@ either, so deleting them is always safe.
 - `data/packages/<lang>.json` -- the formatting packages, copied
 - `data/highlight/<lang>.json` -- the highlight rules, copied from
   `packages/<lang>.highlight.json`
-- `vendor/vici/` -- the editing core, copied from `~/w/vici/js/src`
 - `vendor/ts_*.mjs` -- the parse layer, copied from `harness/`
 - `vendor/runtime.mjs` -- `runtime-js/bundle.js` with its one CommonJS export
   line rewritten as ESM. Otherwise byte-identical, so the browser runs the same
@@ -200,7 +207,7 @@ would fire on half of all tables and buy nothing that this does not.
 
 vim, from [vici](https://github.com/dbalmain/vici) -- motions, operators,
 counts, text objects, visual mode, undo, dot-repeat, macros, marks, surround.
-Four things are the host's rather than vici's, and `js/editor.js` says why; a
+Four things are the host's rather than vici's, and `editor-js/src/editor.js` says why; a
 fifth, cell stepping, belongs to the markdown surface alone:
 
 | Key | What it does |
