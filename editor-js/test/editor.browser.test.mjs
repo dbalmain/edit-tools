@@ -1724,3 +1724,131 @@ test("setText/replaceAll inside batch does not emit a stale onEdited afterward (
     { text: "eplaced", isNull: false, n: 1 },
   ]);
 });
+
+// -- public extension points (D48) ----------------------------------------
+
+test("mode names every vi mode, and onModeChange fires once per change whatever caused it", async () => {
+  await page(`window.changes = [];
+    mount({ text: "cart total" });
+    window.stop = editor.addHook({ onModeChange: (mode, previous, ed) => window.changes.push([mode, previous, ed === editor]) });`);
+  const step = async (keys) => page(`(${JSON.stringify(keys)}).forEach((k) => editor.handle(k)); editor.mode`);
+
+  assert.equal(await page("editor.mode"), "normal");
+  assert.equal(await step(["v"]), "visual");
+  assert.equal(await step(["V"]), "visual-line");
+  assert.equal(await step(["<Esc>"]), "normal");
+  assert.equal(await step(["R"]), "replace");
+  assert.equal(await step(["<Esc>"]), "normal");
+  // Keys that leave the mode alone report nothing: `ra` edits in normal mode,
+  // and typing in insert mode is one change in, not one per key.
+  assert.equal(await step(["r", "a", "i", "x", "y"]), "insert");
+  assert.deepEqual(await page("window.changes"), [
+    ["visual", "normal", true],
+    ["visual-line", "visual", true],
+    ["normal", "visual-line", true],
+    ["replace", "normal", true],
+    ["normal", "replace", true],
+    ["insert", "normal", true],
+  ]);
+
+  // No key at all: setText returns vici to normal mode, and that is a change
+  // too. A hook driven only by vici's per-key mode effects would miss it.
+  await page("window.changes = []; editor.setText('checkout')");
+  assert.deepEqual(await page("window.changes"), [["normal", "insert", true]]);
+
+  await page("window.changes = []; stop(); editor.handle('i')");
+  assert.deepEqual(await page("window.changes"), []);
+});
+
+test("onModeChange reports leaving insert mode through the completion popup's Esc", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../src/completion.js");
+    mount({ text: "" });
+    window.comp = attachCompletion(editor, { debounceMs: 0, complete: () => [{ label: "login" }, { label: "logout" }] });
+    window.changes = [];
+    editor.addHook({ onModeChange: (mode, previous) => window.changes.push([mode, previous]) });
+    editor.focus();
+  })()`);
+  await key("i", "KeyI", 73, "i");
+  await key("l", "KeyL", 76, "l");
+  await waitFor("comp.isOpen");
+  await key("Escape", "Escape", 27);
+  assert.equal(await page("comp.isOpen"), false);
+  assert.deepEqual(await page("window.changes"), [["insert", "normal"], ["normal", "insert"]]);
+});
+
+test("jumpTo moves and redraws the cursor, clamps, joins the jump list, and leaves focus alone", async () => {
+  await page(`mount(); document.querySelector("#outside").focus(); editor.jumpTo(18)`);
+  // "alpha bravo\n" is 12 bytes, so byte 18 is the "e" of "charlie". The
+  // drawn caret moved without a host render() call.
+  assert.equal(await page("editor.cursor"), 18);
+  assert.equal(await page("editor.code.querySelector('.vici-cursor').textContent"), "e");
+  assert.equal(await page("document.activeElement.id"), "outside");
+
+  // Recorded as a jump, as `:123` and `G` are: <C-o> goes back. Setting the
+  // cursor without vici's jumpTo would leave <C-o> nowhere to go.
+  await page('editor.handle("<C-o>")');
+  assert.equal(await page("editor.cursor"), 0);
+
+  // Past the end clamps to the last character normal mode can rest on.
+  await page("editor.jumpTo(9999)");
+  assert.equal(await page("editor.cursor"), initial.length - 1);
+
+  // Inside a multi-byte character snaps to its start: "ñ" is bytes 1..2.
+  await page(`mount({ text: "añb" }); editor.jumpTo(2)`);
+  assert.equal(await page("editor.cursor"), 1);
+  assert.equal(await page("editor.code.querySelector('.vici-cursor').textContent"), "ñ");
+});
+
+test("editor.css sizes and colours the editor from variables a host sets on an ancestor", async () => {
+  await page(`new Promise((resolve, reject) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "../../src/editor.css";
+    link.onload = resolve;
+    link.onerror = () => reject(new Error("editor.css did not load"));
+    document.head.append(link);
+  })`);
+  await page(`mount({ text: "cart qty sku if", spans: [
+    { start: 0, end: 4, scope: "property" },
+    { start: 5, end: 8, scope: "parameter" },
+    { start: 9, end: 12, scope: "variable" },
+    { start: 13, end: 15, scope: "keyword" },
+  ] })`);
+  const look = () => page(`(() => {
+    const code = getComputedStyle(editor.code);
+    const color = (cls) => getComputedStyle(editor.code.querySelector(cls)).color;
+    return {
+      fontSize: code.fontSize, lineHeight: code.lineHeight, ink: code.color,
+      property: color(".hl-property"), parameter: color(".hl-parameter"),
+      variable: color(".hl-variable"), keyword: color(".hl-keyword"),
+    };
+  })()`);
+
+  const before = await look();
+  assert.equal(before.fontSize, "13px");
+  assert.equal(before.lineHeight, "19.5px");
+  // The identifier scopes keep the text colour until a host opts in; the
+  // keyword is coloured, which proves the sheet (and its theme) is applied.
+  assert.equal(before.property, before.ink);
+  assert.equal(before.parameter, before.ink);
+  assert.equal(before.variable, before.ink);
+  assert.notEqual(before.keyword, before.ink);
+
+  // Set on the host element, not on :root: a default defined on the editor's
+  // own elements would shadow these, and nothing would change.
+  await page(`(() => {
+    const style = document.querySelector("#host").style;
+    style.setProperty("--editor-font-size", "17px");
+    style.setProperty("--editor-line-height", "2");
+    style.setProperty("--hl-property", "rgb(1, 2, 3)");
+    style.setProperty("--hl-parameter", "rgb(4, 5, 6)");
+    style.setProperty("--hl-variable", "rgb(7, 8, 9)");
+  })()`);
+  const after = await look();
+  assert.equal(after.fontSize, "17px");
+  assert.equal(after.lineHeight, "34px");
+  assert.equal(after.property, "rgb(1, 2, 3)");
+  assert.equal(after.parameter, "rgb(4, 5, 6)");
+  assert.equal(after.variable, "rgb(7, 8, 9)");
+});
