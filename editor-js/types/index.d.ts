@@ -67,7 +67,8 @@ export interface VimEditorOptions {
   lineComment?: string | null;
   /**
    * What `:w` and `<leader>F` run over the whole buffer. If the buffer or the
-   * mode changes while it is awaited, the result is not applied.
+   * mode changes while it is awaited, the result is not applied. It goes
+   * back through `applyEdits`: one undo step, the caret on its character.
    */
   format?: (text: string) => FormatResult | Promise<FormatResult>;
   /** Called after a successful `:w`, with the formatted text. */
@@ -93,8 +94,8 @@ export interface VimEditorHook {
   /** Sees each key, in vici's spelling, before vici does. Return `true` to consume it. */
   onKey?(key: string, editor: VimEditor): boolean | void;
   /**
-   * After each logical edit. `edits` is `null` when the whole buffer was
-   * replaced (`setText`, `:w`), so hosts know to resync rather than patch.
+   * After each logical edit. `edits` is `null` when `setText` replaced the
+   * whole buffer, so hosts know to resync rather than patch.
    */
   onEdit?(text: string, edits: readonly Edit[] | null, editor: VimEditor): void;
   /** After each redraw. */

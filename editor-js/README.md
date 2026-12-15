@@ -47,7 +47,7 @@ Without a bundler, a page cannot resolve bare names by itself: map both the
 package and vici with an import map before the first module script. pnpm links
 only your direct dependencies at the top of `node_modules`, and vici is the
 package's dependency, not yours. So add it as a direct dependency at the range
-the package asks for (`pnpm add @dbalmain/vici@^0.3.0`), which links it there
+the package asks for (`pnpm add @dbalmain/vici@^0.4.0`), which links it there
 and keeps one copy:
 
 ```html
@@ -87,12 +87,13 @@ counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
 | `attachLsp(editor, client, options)`                                        | Both of the above plus semantic tokens, wired to an `LspClient`              |
 | `LspClient`                                                                 | A JSON-RPC 2.0 LSP client over `postMessage` (a Web Worker or `MessagePort`) |
 | `byteOffsetToPosition`, `positionToByteOffset`, `rangeToByteSpan`           | Coordinate conversion                                                        |
+| `textEditsToByteEdits(text, edits)`                                         | LSP `TextEdit`s as `applyEdits` edits                                        |
 | `decodeSemanticTokens`, `diagnosticsToByteSpans`                            | LSP payloads to the editor's spans                                           |
 | `DEFAULT_TOKEN_TYPES`, `DEFAULT_TOKEN_MODIFIERS`, `DEFAULT_SEMANTIC_SCOPES` | The client's semantic-token legend and scope map                             |
 
 `VimEditor` members: `text()`, `setText(text)`, `cursor`, `mode`, `message`,
-`composing`, `jumpTo(offset)`, `handle(key)`, `focus()`, `blur()`, `render()`,
-`addHook(hook)`, `setSpans` / `getSpans`, `setDiagnostics` / `getDiagnostics`,
+`composing`, `jumpTo(offset)`, `applyEdits(edits, options)`, `handle(key)`,
+`focus()`, `blur()`, `render()`, `addHook(hook)`, `setSpans` / `getSpans`, `setDiagnostics` / `getDiagnostics`,
 and the read-only `host`, `view` and `language`. Its options are in the
 declarations: `text`, `language`, `indent`, `lineComment`, `format` (what `:w`
 and `\F` run), `onWrite`, `onChange`, `spans`, `diagnostics`, `highlight`,
@@ -114,7 +115,7 @@ removes it:
 - `onKey(key, editor)` sees each key, in vici's spelling, before vici does;
   return `true` to consume it.
 - `onEdit(text, edits, editor)` runs after each logical edit. `edits` is `null`
-  when the whole buffer was replaced (`setText`, `:w`).
+  when `setText` replaced the whole buffer.
 - `onRender(editor)` runs after each redraw.
 - `onModeChange(mode, previous, editor)` runs once per actual change of mode,
   whatever caused it.
@@ -161,6 +162,34 @@ editor.jumpTo(positionToByteOffset(editor.text(), error.position));
 editor.focus();
 ```
 
+### `applyEdits(edits, options)`
+
+Applies `{ from, to, text }` edits made outside the keys: a formatter's, a
+language server's. Every offset is a byte offset into the buffer as it stands,
+and the edits must not overlap; several may share a start if all but the last
+there are insertions. Each edit is trimmed to the bytes it changes, so a batch
+that changes nothing leaves no undo step.
+
+The batch is one undo step of its own, even in insert mode, unless
+`{ joinInsert: true }` makes it part of the insert session (as an accepted
+completion is). The caret stays on its character, or goes to the end of
+`edits[i]` with `{ cursorAfter: i }`. Marks, the jump list and highlight spans
+move with the text, and hooks see one edit. It does not redraw; call `render()`.
+
+Edits that break those rules throw vici's `EditError` (`name` `"EditError"`,
+`kind` one of `Malformed`, `Reversed`, `PastEnd`, `SplitsChar`, `Overlap`,
+`NoSuchEdit`) and change nothing. Catch it in a key handler.
+
+```js
+// Apply a server's formatting answer to the text it was asked about.
+const text = editor.text();
+const edits = await client.formatting(uri, { tabSize: 2, insertSpaces: true });
+if (editor.text() === text) {
+  editor.applyEdits(textEditsToByteEdits(text, edits));
+  editor.render();
+}
+```
+
 ### `format` and `:w`
 
 `options.format(text)` is what `:w` and `<leader>F` run over the whole buffer.
@@ -173,6 +202,11 @@ applied**: the buffer is left alone, the status says
 `not formatted: the buffer changed while formatting` (`not written: …` for
 `:w`), and `onWrite` does not fire. A cursor that only moved is kept where it
 was moved to.
+
+The result goes back as line edits through `applyEdits`, so `u` undoes the
+format alone and marks and the jump list survive it. The caret stays on its
+character. One exception for now: vici 0.4.0 turns a run of changed lines into
+one edit, so a caret inside a reindented block keeps its row and column instead.
 
 ```js
 const editor = new VimEditor(host, {
@@ -191,7 +225,15 @@ const editor = new VimEditor(host, {
 Sends `textDocument/formatting` and resolves with the server's `TextEdit[]`
 (`[]` when the server answers `null`). `options` is LSP `FormattingOptions`, so
 `tabSize` and `insertSpaces` are required. The edits' ranges are over the text
-the server last saw; applying them to the buffer is not part of the package yet.
+the server last saw. `textEditsToByteEdits` turns them into edits for
+`applyEdits` (see the example there). It orders an insertion ahead of a
+replacement at the same start, as VS Code does, because servers may list the
+replacement first.
+
+`attachLsp(editor, client, { formatOnInsertLeave: true })` does this on every
+return from insert to normal mode, as one undo step after the typing's. An
+answer is dropped if the buffer or the mode changed while it was out, and a
+server without `documentFormattingProvider` is never asked.
 
 ```js
 const edits = await client.formatting("file:///cart.query", {
