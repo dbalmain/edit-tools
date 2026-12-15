@@ -43,18 +43,30 @@ import { VimEditor } from "@dbalmain/editor-tools";
 TypeScript resolves the types from the package's `exports`. A side-effect CSS
 import needs your bundler's module types, such as `"types": ["vite/client"]`.
 
-A page served without a bundler cannot resolve the bare name `@dbalmain/vici` by
-itself. Map it with an import map before the first module script:
+Without a bundler, a page cannot resolve bare names by itself: map both the
+package and vici with an import map before the first module script. pnpm links
+only your direct dependencies at the top of `node_modules`, and vici is the
+package's dependency, not yours. So add it as a direct dependency at the range
+the package asks for (`pnpm add @dbalmain/vici@^0.3.0`), which links it there
+and keeps one copy:
 
 ```html
 <script type="importmap">
   {
-    "imports": { "@dbalmain/vici": "/node_modules/@dbalmain/vici/src/index.js" }
+    "imports": {
+      "@dbalmain/editor-tools": "/node_modules/@dbalmain/editor-tools/src/index.js",
+      "@dbalmain/vici": "/node_modules/@dbalmain/vici/src/index.js"
+    }
   }
 </script>
+<link
+  rel="stylesheet"
+  href="/node_modules/@dbalmain/editor-tools/src/editor.css"
+/>
 ```
 
-The demo pages in `../web/` do exactly this.
+The demo pages in `../web/` use the same import map with relative paths into
+this directory's own `node_modules`.
 
 ## The public API
 
@@ -78,13 +90,19 @@ counts them. LSP positions are UTF-16; `byteOffsetToPosition`,
 | `decodeSemanticTokens`, `diagnosticsToByteSpans`                            | LSP payloads to the editor's spans                                           |
 | `DEFAULT_TOKEN_TYPES`, `DEFAULT_TOKEN_MODIFIERS`, `DEFAULT_SEMANTIC_SCOPES` | The client's semantic-token legend and scope map                             |
 
-`VimEditor` members: `text()`, `setText(text)`, `cursor`, `mode`,
-`jumpTo(offset)`, `handle(key)`, `focus()`, `blur()`, `render()`,
+`VimEditor` members: `text()`, `setText(text)`, `cursor`, `mode`, `message`,
+`composing`, `jumpTo(offset)`, `handle(key)`, `focus()`, `blur()`, `render()`,
 `addHook(hook)`, `setSpans` / `getSpans`, `setDiagnostics` / `getDiagnostics`,
 and the read-only `host`, `view` and `language`. Its options are in the
 declarations: `text`, `language`, `indent`, `lineComment`, `format` (what `:w`
 and `\F` run), `onWrite`, `onChange`, `spans`, `diagnostics`, `highlight`,
 `leader` and `extensionEscapeFallback`.
+
+`message` is the status line's one message: set it and call `render()` to show
+it; the next key clears it. `composing` is true while an IME composition is open
+in the view, and `render()` defers drawing until it ends, because replacing the
+view's DOM mid-composition cancels it. A host calling `render()` from a hook
+needs no guard of its own.
 
 ## Extension points
 
@@ -100,6 +118,12 @@ removes it:
 - `onRender(editor)` runs after each redraw.
 - `onModeChange(mode, previous, editor)` runs once per actual change of mode,
   whatever caused it.
+
+A hook may call back into the editor synchronously, including `handle`,
+`setText` and `jumpTo` from `onModeChange`. Mode reports are queued and
+delivered in order: if a hook changes the mode while a report is being
+delivered, every hook gets the current report first and the new one after it, so
+no hook is left believing the editor is in a mode it has left.
 
 ```js
 const stop = editor.addHook({
@@ -135,6 +159,31 @@ buffer and to a character boundary, and the move goes on the jump list, so
 // Jump to an error the server reported as an LSP position.
 editor.jumpTo(positionToByteOffset(editor.text(), error.position));
 editor.focus();
+```
+
+### `format` and `:w`
+
+`options.format(text)` is what `:w` and `<leader>F` run over the whole buffer.
+It returns the formatted text, or `{ text, message }` to add a note to the
+status (`formatted -- 2 tables realigned`), directly or as a promise.
+
+Keys keep arriving while the formatter is awaited. If they changed the buffer or
+the mode, the result is for a text the user has moved past, so it is **not
+applied**: the buffer is left alone, the status says
+`not formatted: the buffer changed while formatting` (`not written: …` for
+`:w`), and `onWrite` does not fire. A cursor that only moved is kept where it
+was moved to.
+
+```js
+const editor = new VimEditor(host, {
+  format: async (text) => {
+    const { formatted, reordered } = await formatQuery(text);
+    return {
+      text: formatted,
+      message: reordered ? `${reordered} clauses reordered` : undefined,
+    };
+  },
+});
 ```
 
 ### `LspClient#formatting(uri, options)`
@@ -182,19 +231,19 @@ blocks, and maps it onto the editor in one block:
 }
 ```
 
-| Variable                                                                                                                          | Default                       | What it sets                                                                             |
-| --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
-| `--editor-font-family`                                                                                                            | system monospace stack        | the editor's font                                                                        |
-| `--editor-font-size`                                                                                                              | `13px`                        | the code's font size                                                                     |
-| `--editor-line-height`                                                                                                            | `1.5`                         | the code's line height                                                                   |
-| `--editor-panel`, `--editor-sunk`, `--editor-rule`                                                                                | `#ffffff`, `#f2f1ec`, `#e0ded5` | the editor's background, recessed surfaces (the language tag, a hovered item), borders  |
-| `--editor-ink`, `--editor-ink-soft`, `--editor-ink-faint`                                                                         | `#1a1d1b`, `#4e534e`, `#838878` | text, secondary text (punctuation, details), faint text (comments, hints)              |
-| `--editor-accent`, `--editor-accent-wash`                                                                                         | `#2c5b48`, `#e8f0ea`          | the mode label, info diagnostics, the selected completion                                |
-| `--editor-error`, `--editor-error-wash`                                                                                           | `#9c4230`, `#fbecea`          | error diagnostics and `.hl-error`                                                        |
-| `--editor-warning`, `--editor-warning-wash`                                                                                       | `#8a5a15`, `#fbf2e2`          | warning diagnostics and status messages                                                  |
-| `--editor-cursor`, `--editor-cursor-ink`                                                                                          | `--editor-accent`, `#ffffff`  | the block cursor and the character under it                                              |
-| `--editor-hl-keyword`, `--editor-hl-string`, `--editor-hl-number`, `--editor-hl-type`, `--editor-hl-function`, `--editor-hl-escape` | a light palette               | the highlight scopes                                                                     |
-| `--editor-hl-property`, `--editor-hl-parameter`, `--editor-hl-variable`                                                           | the text colour               | the `property`, `parameter` and `variable` scopes, which are uncoloured until you opt in |
+| Variable                                                                                                                            | Default                         | What it sets                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
+| `--editor-font-family`                                                                                                              | system monospace stack          | the editor's font                                                                        |
+| `--editor-font-size`                                                                                                                | `13px`                          | the code's font size                                                                     |
+| `--editor-line-height`                                                                                                              | `1.5`                           | the code's line height                                                                   |
+| `--editor-panel`, `--editor-sunk`, `--editor-rule`                                                                                  | `#ffffff`, `#f2f1ec`, `#e0ded5` | the editor's background, recessed surfaces (the language tag, a hovered item), borders   |
+| `--editor-ink`, `--editor-ink-soft`, `--editor-ink-faint`                                                                           | `#1a1d1b`, `#4e534e`, `#838878` | text, secondary text (punctuation, details), faint text (comments, hints)                |
+| `--editor-accent`, `--editor-accent-wash`                                                                                           | `#2c5b48`, `#e8f0ea`            | the mode label, info diagnostics, the selected completion                                |
+| `--editor-error`, `--editor-error-wash`                                                                                             | `#9c4230`, `#fbecea`            | error diagnostics and `.hl-error`                                                        |
+| `--editor-warning`, `--editor-warning-wash`                                                                                         | `#8a5a15`, `#fbf2e2`            | warning diagnostics and status messages                                                  |
+| `--editor-cursor`, `--editor-cursor-ink`                                                                                            | `--editor-accent`, `#ffffff`    | the block cursor and the character under it                                              |
+| `--editor-hl-keyword`, `--editor-hl-string`, `--editor-hl-number`, `--editor-hl-type`, `--editor-hl-function`, `--editor-hl-escape` | a light palette                 | the highlight scopes                                                                     |
+| `--editor-hl-property`, `--editor-hl-parameter`, `--editor-hl-variable`                                                             | the text colour                 | the `property`, `parameter` and `variable` scopes, which are uncoloured until you opt in |
 
 `test/css.test.js` keeps this table, the sheet and its fallbacks in step.
 
@@ -210,12 +259,11 @@ commit:
 - `editor.editor`, the vici core. Use `mode`, `cursor`, `jumpTo` and `handle`
   instead; vici's numeric mode constants are not part of this API.
 - Every other `VimEditor` field and method not in the declarations: `code`,
-  `options`, `ex`, `message`, `batch`, `dispatch`, `replaceRange`, `runFormat`,
-  and the drawing seams `syntax`, `draw`, `drawText`, `forgetView` and
-  `replaceAll`. The markdown surface in `../web/js/markdown.js` subclasses
-  `VimEditor` through those seams. It is a demo in the same repository and
-  changes with the package; subclassing is not an extension point for other
-  projects.
+  `options`, `ex`, `batch`, `dispatch`, `replaceRange`, `runFormat`, and the
+  drawing seams `syntax`, `draw`, `drawText`, `forgetView` and `replaceAll`. The
+  markdown surface in `../web/js/markdown.js` subclasses `VimEditor` through
+  those seams. It is a demo in the same repository and changes with the package;
+  subclassing is not an extension point for other projects.
 - The `.vici-*` class names and the DOM inside the host element. Style through
   the variables above, not by selecting these.
 - Deep imports such as `@dbalmain/editor-tools/src/host.js`; the package's
@@ -224,8 +272,10 @@ commit:
 ## Repository layout
 
 The package sits at `editor-js/` in the editor-tools repository, beside
-`runtime-js/` (D54). `../web/` is its demo and first consumer, and uses only the
-public API above.
+`runtime-js/` (D54). `../web/` is its demo and first consumer. The language and
+LSP demos use only the public API above; the markdown surface is an in-repo
+exception that subclasses `VimEditor` and restyles `.vici-*` (see above), and is
+not a pattern to copy.
 
 ```sh
 cd editor-js
@@ -238,9 +288,22 @@ The browser suite launches headless Chromium (`chromium` on `PATH`, or
 `CHROMIUM` set to its path). It also opens the demo pages, so it needs
 `../web/data/` and `../web/vendor/` from `./web/gen.py`.
 
-`test/types.test.js` is the d.ts staleness check. It compares the runtime
-exports of `src/index.js` with the value exports the TypeScript compiler finds
-in `types/index.d.ts`. It checks that each declared class member exists at
-runtime, and runs `tsc --noEmit` over `test/types/consumer.ts`, a consumer of
-every export. The browser suite checks the declared members of a live editor and
-its attach handles.
+`test/types.test.js` is the d.ts staleness check. Reading `types/index.d.ts`
+with the TypeScript compiler, it checks that the runtime agrees on:
+
+- the value exports of `src/index.js`, and each declared class member;
+- each declared function's, constructor's and method's required parameter count
+  (`Function#length`) and parameter names in order, so an added, dropped or
+  swapped parameter fails; an optional runtime parameter needs a default;
+- the names that cross as strings: the hooks `editor.js` calls, the options it
+  reads, and the `Mode` names it reports.
+
+It also runs `tsc --noEmit` over `test/types/consumer.ts`, which uses every
+export and assigns every return value to a typed local, so a changed return type
+fails there. The browser suite checks the declared members of a live editor and
+its attach handles. What it cannot see: a parameter's or return value's _type_
+drifting while the runtime's behaviour drifts with it; the unit tests'
+assertions on each function's results are the guard there.
+
+The suites import the toy LSP server from `../web/js/lsp-demo-worker.js`, so
+they run from this repository, not from an installed copy.

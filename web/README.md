@@ -2,7 +2,9 @@
 
 Three things, sharing one editor component and one parse layer. The editor
 is the package in `../editor-js/` (see its README); these pages are its demo
-and its first consumer, and use only its public API.
+and its first consumer. The language and LSP pages use only its public API;
+the markdown surface subclasses the editor through internals, as an in-repo
+exception.
 
 | Page | What it is |
 | --- | --- |

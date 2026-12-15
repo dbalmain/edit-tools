@@ -9,12 +9,14 @@
     "url": "git+https://github.com/dbalmain/edit-tools.git",
     "directory": "editor-js"
   },
+  "types": "./types/index.d.ts",
   "exports": {
     ".": {
       "types": "./types/index.d.ts",
       "default": "./src/index.js"
     },
-    "./editor.css": "./src/editor.css"
+    "./editor.css": "./src/editor.css",
+    "./package.json": "./package.json"
   },
   "files": [
     "src",
