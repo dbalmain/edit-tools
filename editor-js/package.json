@@ -27,7 +27,7 @@
     "*.css"
   ],
   "dependencies": {
-    "@dbalmain/vici": "^0.3.0"
+    "@dbalmain/vici": "^0.4.0"
   },
   "devDependencies": {
     "typescript": "^5.9.3"
