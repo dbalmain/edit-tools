@@ -43,9 +43,10 @@ test("the runtime exports and the declared value exports are the same set", () =
 });
 
 test("every declared VimEditor method and accessor exists on its prototype", () => {
-  // Fields (`host`, `view`, `language`) are assigned per instance and are
-  // checked in the browser suite; everything else lives on the prototype.
-  const fields = new Set(["host", "view", "language"]);
+  // Fields (`host`, `view`, `language`, `message`, `composing`) are assigned
+  // per instance and are checked in the browser suite; everything else lives
+  // on the prototype.
+  const fields = new Set(["host", "view", "language", "message", "composing"]);
   const missing = members.VimEditor.filter((name) => !fields.has(name) && !(name in runtime.VimEditor.prototype));
   assert.deepEqual(missing, []);
 });

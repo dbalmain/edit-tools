@@ -818,9 +818,15 @@ export class VimEditor {
    * `onWrite` fires, because "save" in this app means "format and keep",
    * and a save that skipped the format would be a different feature.
    *
-   * The cursor is restored by row and column rather than by offset. A
-   * reformat moves every byte after the first change, so an offset is
-   * meaningless afterwards, while a row survives all but the rewrapping ones.
+   * `format(text)` returns the formatted text, or `{ text, message }` to add
+   * a note to the status line ("formatted -- 2 tables realigned").
+   *
+   * The formatter is awaited, and keys keep arriving meanwhile. If the
+   * buffer or the mode changed during the await, the result is for a text
+   * the user has moved past: putting it back would overwrite what they typed
+   * (or, from insert mode, return them to normal mode mid-word). So it is
+   * refused, the buffer is left alone and the status says so; `onWrite`
+   * does not fire. A cursor that merely moved is not a change.
    */
   async runFormat({ write = false } = {}) {
     const format = this.options.format;
@@ -829,33 +835,52 @@ export class VimEditor {
       return this.render();
     }
     const before = this.editor.text();
-    const { row, col } = this.editor.cursorPoint();
+    const mode = this.editor.mode;
     this.message = "formatting…";
     this.render();
-    let after;
+    let result;
     try {
-      after = await format(before);
+      result = await format(before);
     } catch (error) {
       this.message = error?.message ?? String(error);
       return this.render();
     }
+    if (this.editor.text() !== before || this.editor.mode !== mode) {
+      this.message = `${write ? "not written" : "not formatted"}: the buffer changed while formatting`;
+      return this.render();
+    }
+    const after = typeof result === "string" ? result : result.text;
     if (after !== before) {
-      this.replaceAll(after);
-      const buffer = this.editor.buffer;
-      const target = Math.min(row, buffer.rowCount - 1);
-      const start = buffer.rowStart(target);
-      this.editor.jumpTo(Math.min(start + col, buffer.rowContentEnd(target)));
+      this.#putFormatted(after);
       this.options.onChange?.(after);
     }
-    this.message = write
+    const status = write
       ? after === before
         ? "written (no change)"
         : "written"
       : after === before
         ? "already formatted"
         : "formatted";
+    const note = typeof result === "string" ? "" : (result.message ?? "");
+    this.message = note ? `${status} -- ${note}` : status;
     if (write) this.options.onWrite?.(after);
     this.render();
+  }
+
+  /**
+   * Replace the buffer with the formatter's output, keeping the cursor on its
+   * row and column rather than its offset: a reformat moves every byte after
+   * the first change, so an offset is meaningless afterwards, while a row
+   * survives all but the rewrapping ones. Read when the result arrives, not
+   * before the await, so a cursor moved meanwhile stays where it was moved.
+   */
+  #putFormatted(after) {
+    const { row, col } = this.editor.cursorPoint();
+    this.replaceAll(after);
+    const buffer = this.editor.buffer;
+    const target = Math.min(row, buffer.rowCount - 1);
+    const start = buffer.rowStart(target);
+    this.editor.jumpTo(Math.min(start + col, buffer.rowContentEnd(target)));
   }
 
   // -- host access -----------------------------------------------------

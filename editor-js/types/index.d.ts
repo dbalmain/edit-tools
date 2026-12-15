@@ -40,6 +40,12 @@ export interface Edit {
   newEndPoint: { row: number; col: number };
 }
 
+/**
+ * What a formatter returns: the formatted text, or the text plus a note
+ * appended to the status line.
+ */
+export type FormatResult = string | { text: string; message?: string };
+
 export interface VimEditorOptions {
   /** Initial buffer text. */
   text?: string;
@@ -49,8 +55,11 @@ export interface VimEditorOptions {
   indent?: number;
   /** Line-comment marker continued on `<CR>`, `o` and `O`; null for none. */
   lineComment?: string | null;
-  /** What `:w` and `<leader>F` run over the whole buffer. */
-  format?: (text: string) => string | Promise<string>;
+  /**
+   * What `:w` and `<leader>F` run over the whole buffer. If the buffer or the
+   * mode changes while it is awaited, the result is not applied.
+   */
+  format?: (text: string) => FormatResult | Promise<FormatResult>;
   /** Called after a successful `:w`, with the formatted text. */
   onWrite?: (text: string) => void;
   /** Called whenever the buffer changes, once per logical edit. */
@@ -97,6 +106,17 @@ export class VimEditor {
   readonly cursor: number;
   /** The vi mode. */
   readonly mode: Mode;
+  /**
+   * The status line's message. Set it to show one; the next key clears it,
+   * and `render()` draws it.
+   */
+  message: string;
+  /**
+   * True while an IME composition is open in the view. `render()` defers
+   * drawing until it ends, because replacing the view's DOM mid-composition
+   * cancels it.
+   */
+  readonly composing: boolean;
   /** The buffer's text. */
   text(): string;
   /** Replace the whole buffer, return to normal mode and redraw. */
@@ -112,7 +132,7 @@ export class VimEditor {
   focus(): void;
   /** Release focus deliberately, without triggering the Escape fallback. */
   blur(): void;
-  /** Redraw from the buffer. */
+  /** Redraw from the buffer. Deferred while `composing`. */
   render(): void;
   /** Register an extension hook. Returns an unsubscribe function. */
   addHook(hook: VimEditorHook): () => void;

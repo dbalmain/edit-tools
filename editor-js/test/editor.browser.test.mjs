@@ -1830,6 +1830,91 @@ test("a hook may replace the buffer synchronously from onModeChange", async () =
   assert.equal(result.mode, "normal");
 });
 
+// A formatter whose answer the test releases by hand, so keys can land while
+// it is awaited. `settle()` lets runFormat's continuation run. The leader is
+// "," so the keys need no escaping.
+const DEFERRED_FORMAT = `
+  window.calls = [];
+  window.writes = [];
+  window.deferredFormat = (text) => new Promise((resolve) => calls.push({ text, resolve }));
+  window.settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  window.press = (...keys) => { for (const k of keys) editor.handle(k); };
+`;
+
+test("runFormat puts a string result back, reports it, and fires onWrite only for :w", async () => {
+  const result = await page(`(async () => {
+    ${DEFERRED_FORMAT}
+    mount({ text: "cart  total", leader: ",", format: deferredFormat, onWrite: (t) => writes.push(t) });
+    const out = [];
+    press(",", "F");
+    out.push(editor.message);
+    calls[0].resolve("cart total"); await settle();
+    out.push(editor.text(), editor.message, writes.length);
+    press(":", "w", "<CR>");
+    calls[1].resolve(calls[1].text); await settle();
+    out.push(editor.message, writes);
+    return out;
+  })()`);
+  assert.deepEqual(result, ["formatting…", "cart total", "formatted", 0, "written (no change)", ["cart total"]]);
+});
+
+test("runFormat appends a formatter's { text, message } note to the status", async () => {
+  const result = await page(`(async () => {
+    ${DEFERRED_FORMAT}
+    mount({ text: "b\\na", leader: ",", format: deferredFormat });
+    press(",", "F");
+    calls[0].resolve({ text: "a\\nb", message: "2 lines sorted" }); await settle();
+    const first = [editor.text(), editor.message, editor.host.textContent.includes("formatted -- 2 lines sorted")];
+    press(",", "F");
+    calls[1].resolve({ text: "a\\nb" }); await settle();
+    return [...first, editor.message];
+  })()`);
+  assert.deepEqual(result, ["a\nb", "formatted -- 2 lines sorted", true, "already formatted"]);
+});
+
+test("runFormat refuses a result when keys changed the buffer while it was awaited", async () => {
+  // The discriminating case: the user types while the formatter runs.
+  // Applying the result would replace "cart  totalx" with the formatted copy
+  // of "cart  total", losing the x, and drop the user out of insert mode.
+  const result = await page(`(async () => {
+    ${DEFERRED_FORMAT}
+    mount({ text: "cart  total", leader: ",", format: deferredFormat, onWrite: (t) => writes.push(t) });
+    press(":", "w", "<CR>", "A", "x");
+    calls[0].resolve("cart total"); await settle();
+    return [editor.text(), editor.mode, editor.message, writes.length];
+  })()`);
+  assert.deepEqual(result, ["cart  totalx", "insert", "not written: the buffer changed while formatting", 0]);
+});
+
+test("runFormat refuses a result when the mode changed while it was awaited, and keeps a cursor that only moved", async () => {
+  const result = await page(`(async () => {
+    ${DEFERRED_FORMAT}
+    mount({ text: "cart  total\\nqty  2", leader: ",", format: deferredFormat });
+    press(",", "F", "i");
+    calls[0].resolve("cart total\\nqty 2"); await settle();
+    const refused = [editor.text(), editor.mode, editor.message];
+    press("<Esc>", ",", "F", "j", "$");
+    calls[1].resolve("cart total\\nqty 2"); await settle();
+    return [...refused, editor.text(), editor.message, editor.cursor];
+  })()`);
+  assert.deepEqual(result, [
+    "cart  total\nqty  2", "insert", "not formatted: the buffer changed while formatting",
+    // Applied; the cursor stays on row 1 where "j$" put it, clamped to the
+    // shorter line's last character ("2", byte 15), not back on row 0.
+    "cart total\nqty 2", "formatted", 15,
+  ]);
+});
+
+test("runFormat shows a formatter's error and leaves the buffer", async () => {
+  const result = await page(`(async () => {
+    mount({ text: "cart", leader: ",", format: async () => { throw new Error("unbalanced bracket at 1:4"); } });
+    editor.handle(","); editor.handle("F");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return [editor.text(), editor.message];
+  })()`);
+  assert.deepEqual(result, ["cart", "unbalanced bracket at 1:4"]);
+});
+
 test("jumpTo moves and redraws the cursor, clamps, joins the jump list, and leaves focus alone", async () => {
   await page(`mount(); document.querySelector("#outside").focus(); editor.jumpTo(18)`);
   // "alpha bravo\n" is 12 bytes, so byte 18 is the "e" of "charlie". The

@@ -22,6 +22,7 @@ import {
   type CompletionHandle,
   type Diagnostic,
   type DiagnosticsHandle,
+  type FormatResult,
   type LspBinding,
   type LspDiagnostic,
   type Mode,
@@ -39,7 +40,11 @@ export async function mountCheckout(host: HTMLElement, worker: Worker): Promise<
     lineComment: "#",
     extensionEscapeFallback: true,
     onChange: (text: string) => void text.length,
+    format: async (text: string): Promise<FormatResult> => ({ text: text.trim(), message: "1 clause reordered" }),
   });
+  editor.message = "cart saved";
+  const composing: boolean = editor.composing;
+  void composing;
 
   const hook: VimEditorHook = {
     onModeChange(mode: Mode, previous: Mode) {
