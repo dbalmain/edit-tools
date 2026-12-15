@@ -190,7 +190,9 @@ class VendorTest(unittest.TestCase):
         vendor = Path(tmp.name) / "vendor"
         (vendor / "vici").mkdir(parents=True)
         (vendor / "vici" / "index.js").write_text("// vici 0.1\n")
-        with mock.patch.object(gen, "VENDOR", vendor):
+        # No module copies: `shutil.copy` out of `harness/` trips
+        # check_test_writes' audit hook, and they are not what this tests.
+        with mock.patch.object(gen, "VENDOR", vendor), mock.patch.object(gen, "VENDOR_MODULES", ()):
             gen.vendor()
         self.assertFalse((vendor / "vici").exists())
         self.assertTrue((vendor / "runtime.mjs").is_file())
