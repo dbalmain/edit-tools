@@ -1540,6 +1540,51 @@ test("VimEditor.replaceRange preserves normal-mode cursor invariant, UTF-8 bound
   assert.equal(await page("editor.text()"), "x😀b");
 });
 
+test("replaceRange never throws out of a key handler: it orders, clamps and widens a stale range, and drops what vici still refuses", async () => {
+  // Each case is a range vici's applyEdits refuses as given (Reversed,
+  // PastEnd, SplitsChar, Malformed). A replaceRange that passed it straight
+  // through would throw out of `handle`.
+  const cases = [
+    ["abc", "[2, 1]", "axc", ""],
+    ["abc", "[1, 99]", "ax", ""],
+    ["😀b", "[2, 4]", "xb", ""],
+    ["abc", "[NaN, 1]", "abc", "edit dropped: "],
+  ];
+  for (const [text, range, want, message] of cases) {
+    await page(`mount({ text: ${JSON.stringify(text)} });
+      editor.addHook({ onKey(key, ed) {
+        if (key !== "Z") return false;
+        ed.replaceRange(...${range}, "x");
+        return true;
+      } });
+      editor.handle("Z");`);
+    assert.equal(await page("editor.text()"), want, range);
+    if (message) assert.ok((await page("editor.message")).startsWith(message), range);
+  }
+});
+
+test("an accepted completion's edit joins the insert session: typing before and after it undoes as one step", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../src/completion.js");
+    mount({ text: "foo\\nbar" });
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => [{
+        label: "baz",
+        textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 1, character: 3 } }, newText: "baz" },
+      }],
+    });
+    editor.focus();
+  })()`);
+  await page('editor.handle("A"); editor.handle("!"); editor.handle("<C-n>")');
+  await waitFor("comp.isOpen");
+  await page('editor.handle("<CR>"); editor.handle("?")');
+  assert.equal(await page("editor.text()"), "baz?");
+  await page('editor.handle("<Esc>"); editor.handle("u")');
+  // A completion edit with its own undo step would leave "baz" here.
+  assert.equal(await page("editor.text()"), "foo\nbar");
+});
+
 test("refilterOpenItems closes on empty prefix/trigger with minPrefix: 0 and keeps selectedIndex consistent across debounce (Finding 2.4)", async () => {
   await page(`(async () => {
     const { attachCompletion } = await import("../../src/completion.js");

@@ -21,7 +21,7 @@
 // hosts -- the discrepancy app and the markdown surface -- and anything either
 // of them needs from it should be visible in one place.
 
-import { Editor, keys, keyText, shift as shiftOffset } from "@dbalmain/vici";
+import { EditError, Editor, keys, keyText } from "@dbalmain/vici";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "@dbalmain/vici";
 import {
   keyOf,
@@ -295,127 +295,63 @@ export class VimEditor {
   }
 
   /**
-   * Replace `[startByte, endByte)` with `newText` as one atomic edit and
-   * leave the cursor after the inserted text. This is the seam completion
-   * acceptance uses for server `textEdit`s whose range does not end at the
-   * cursor: replaying relative `<Right>`/`<BS>` keys cannot cross lines
-   * vici's way, deletes text outside the range when the range ends before
-   * the cursor, and records those relative keys into dot-repeat and macro
-   * replay, where they corrupt other lines (review Findings 2.2.4, 3.1).
+   * Apply byte-range edits `{ from, to, text }` with vici's `applyEdits`:
+   * every range is in the current buffer's coordinates, edits trimmed to the
+   * bytes they change, the caret kept on its character (or put after
+   * `edits[cursorAfter]`), and the batch one undo step of its own unless
+   * `joinInsert` folds it into the open insert session. Decorations, hooks
+   * and the highlight follow as for a typed edit; the caller redraws.
    *
-   * The edit goes through the document directly, so it joins the open
-   * insert-session undo group like any typed edit, but it records no keys:
-   * dot-repeat after such an accept replays only what was actually typed
-   * in the session. (The fast path, where the new text merely extends the
-   * typed prefix, still commits keys and repeats exactly.)
+   * Returns the edits that changed something, in the order applied (last
+   * first). Throws vici's `EditError`, having changed nothing, when an edit
+   * is malformed, reversed, past the end, splits a character or overlaps
+   * another.
+   */
+  applyEdits(edits, options = undefined) {
+    const beforeText = this.editor.text();
+    const applied = [];
+    for (const effect of this.editor.applyEdits(edits, options)) {
+      if (effect.type !== "edit") continue;
+      this.#shiftDecorations(effect.edit);
+      applied.push(effect.edit);
+    }
+    this.#afterEdit(applied, beforeText);
+    return applied;
+  }
+
+  /**
+   * Replace `[startByte, endByte)` with `newText` inside the open insert
+   * session and leave the caret after it. This is the seam completion
+   * acceptance uses for server `textEdit`s whose range does not end at the
+   * cursor: replaying relative `<Right>`/`<BS>` keys cannot cross lines,
+   * deletes text outside the range when the range ends before the cursor,
+   * and records those keys into dot-repeat and macro replay, where they
+   * corrupt other lines (review Findings 2.2.4, 3.1). The edit joins the
+   * session's undo step but records no keys, so `.` replays only what was
+   * typed.
+   *
+   * It runs inside key handlers, so it never throws an `EditError`: the
+   * range is first clamped to the buffer, put in order and widened to whole
+   * characters, and if vici still refuses it (a non-numeric offset) the edit
+   * is dropped with a status message. Returns the applied edit, or null.
    */
   replaceRange(startByte, endByte, newText) {
-    const ed = this.editor;
-    const buf = ed.buffer;
-    const rawStart = Math.max(0, Math.min(startByte, buf.length));
-    const rawEnd = Math.max(rawStart, Math.min(endByte, buf.length));
-    // Snap to UTF-8 character boundaries so splicing never splits a multi-byte
-    // character into invalid UTF-8 (Finding 2.3).
-    let start = rawStart;
-    while (start > 0 && (buf.byteAt(start) & 0xc0) === 0x80) start -= 1;
-    let end = rawEnd;
-    if (rawEnd === rawStart) {
-      end = start;
-    } else {
-      while (end < buf.length && (buf.byteAt(end) & 0xc0) === 0x80) end += 1;
-    }
-    const beforeText = ed.text();
-    let edit = null;
-    if (buf.textIn(start, end) !== newText) {
-      edit = ed.doc.replace(start, end, newText);
-      // `Editor.#edit` shifts jumps and marks through every edit and records
-      // `[` / `]` change marks; the document replace bypasses it, so mirror
-      // both here (Finding 2.3).
-      for (let i = 0; i < ed.jumps.length; i += 1) ed.jumps[i] = shiftOffset(edit, ed.jumps[i]);
-      for (let i = 0; i < ed.marks.length; i += 1) {
-        if (ed.marks[i] !== null) ed.marks[i] = shiftOffset(edit, ed.marks[i]);
-      }
-      if (ed.marks.length >= 30) {
-        ed.marks[28] = edit.startByte;
-        ed.marks[29] = this.#prevGrapheme(edit.newEndByte);
-      }
-      this.#shiftDecorations(edit);
-    }
-    const insertedBytes = encoder.encode(newText).length;
-    ed.cursor = this.#clampCursor(start + insertedBytes);
-    ed.sticky = this.#graphemeColAt(ed.cursor);
-    if (edit !== null) this.#afterEdit([edit], beforeText);
-    return edit;
-  }
-
-  /** Byte offsets of every grapheme start on `row`, followed by `rowContentEnd(row)`. */
-  #rowGraphemeBytes(row) {
     const buf = this.editor.buffer;
-    const rowStart = buf.rowStart(row);
-    const contentEnd = buf.rowContentEnd(row);
-    const rowText = buf.textIn(rowStart, contentEnd);
-    const byteAt = new Array(rowText.length + 1);
-    let bytes = rowStart;
-    for (let i = 0; i < rowText.length; ) {
-      const code = rowText.codePointAt(i);
-      const units = code > 0xffff ? 2 : 1;
-      const width = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-      for (let k = 0; k < units; k += 1) byteAt[i + k] = bytes;
-      bytes += width;
-      i += units;
+    const clamp = (at) => Math.max(0, Math.min(at, buf.length));
+    let from = clamp(Math.min(startByte, endByte));
+    let to = clamp(Math.max(startByte, endByte));
+    const inside = (at) => at < buf.length && (buf.byteAt(at) & 0xc0) === 0x80;
+    const empty = from === to;
+    while (from > 0 && inside(from)) from -= 1;
+    if (empty) to = from;
+    while (inside(to)) to += 1;
+    try {
+      return this.applyEdits([{ from, to, text: newText }], { joinInsert: true, cursorAfter: 0 })[0] ?? null;
+    } catch (error) {
+      if (!(error instanceof EditError)) throw error;
+      this.message = `edit dropped: ${error.message}`;
+      return null;
     }
-    byteAt[rowText.length] = bytes;
-    const bounds = buf.rowGraphemes(row).map((u) => byteAt[u]);
-    bounds.push(contentEnd);
-    return bounds;
-  }
-
-  /** Clamp `byte` to a legal cursor position for the current mode (vici `M.clamp`). */
-  #clampCursor(byte) {
-    const ed = this.editor;
-    const buf = ed.buffer;
-    const at = Math.max(0, Math.min(byte, buf.length));
-    const row = buf.rowOf(at);
-    const rowStart = buf.rowStart(row);
-    const contentEnd = buf.rowContentEnd(row);
-    const pastEnd = ed.mode === INSERT || ed.mode === REPLACE;
-    if (buf.asciiRow(row)) {
-      const limit = pastEnd ? contentEnd : Math.max(rowStart, contentEnd - 1);
-      return Math.min(at, limit);
-    }
-    const bounds = this.#rowGraphemeBytes(row);
-    const count = bounds.length - 1;
-    const maxIdx = pastEnd ? count : Math.max(count - 1, 0);
-    let col = 0;
-    while (col < maxIdx && bounds[col + 1] <= at) col += 1;
-    return bounds[col];
-  }
-
-  /** Grapheme immediately before `byte`, matching vici's `#previousGrapheme` for `]` mark. */
-  #prevGrapheme(byte) {
-    const buf = this.editor.buffer;
-    const at = Math.max(0, Math.min(byte, buf.length));
-    const row = buf.rowOf(at);
-    const rowStart = buf.rowStart(row);
-    if (at > 0 && at === rowStart) return buf.rowContentEnd(row - 1);
-    if (buf.asciiRow(row)) return Math.max(rowStart, Math.min(at, buf.rowContentEnd(row)) - 1);
-    const bounds = this.#rowGraphemeBytes(row);
-    let col = 0;
-    while (col + 1 < bounds.length && bounds[col + 1] <= at) col += 1;
-    return bounds[Math.max(col - 1, 0)];
-  }
-
-  /** Grapheme column of a byte offset within its row (vici's sticky column). */
-  #graphemeColAt(byte) {
-    const buf = this.editor.buffer;
-    const row = buf.rowOf(byte);
-    const start = buf.rowStart(row);
-    const contentEnd = buf.rowContentEnd(row);
-    if (buf.asciiRow(row)) return Math.max(0, Math.min(byte, contentEnd) - start);
-    const bounds = this.#rowGraphemeBytes(row);
-    let col = 0;
-    while (col + 1 < bounds.length && bounds[col + 1] <= byte) col += 1;
-    return col;
   }
 
   /** Report the edits of one dispatch, unless they left the text unchanged. */
