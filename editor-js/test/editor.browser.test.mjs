@@ -9,6 +9,7 @@ import { extname, join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { declared } from "./declared.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const MIME_TYPES = {
@@ -1851,4 +1852,34 @@ test("editor.css sizes and colours the editor from variables a host sets on an a
   assert.equal(after.property, "rgb(1, 2, 3)");
   assert.equal(after.parameter, "rgb(4, 5, 6)");
   assert.equal(after.variable, "rgb(7, 8, 9)");
+});
+
+test("a live editor and its attach handles have every member types/index.d.ts declares (D53)", async () => {
+  // The Node half (test/types.test.js) cannot build a VimEditor without a
+  // DOM, so instance fields and the handles' shapes are checked here.
+  const { members } = declared();
+  const missing = await page(`(async () => {
+    const { attachCompletion, attachDiagnostics, attachLsp, LspClient } = await import("../../src/index.js");
+    const { attachToyLspServer } = await import("../../../web/js/lsp-demo-worker.js");
+    const members = ${JSON.stringify(members)};
+    mount();
+    const lack = (name, object) => members[name].filter((m) => !(m in object)).map((m) => name + "." + m);
+    const out = [...lack("VimEditor", editor)];
+    const completion = attachCompletion(editor, { complete: () => [] });
+    const diagnostics = attachDiagnostics(editor);
+    out.push(...lack("CompletionHandle", completion), ...lack("DiagnosticsHandle", diagnostics));
+    completion.destroy();
+    diagnostics.destroy();
+    const channel = new MessageChannel();
+    attachToyLspServer(channel.port2);
+    const client = new LspClient(channel.port1);
+    const binding = await attachLsp(editor, client, { uri: "file:///cart.kk" });
+    out.push(...lack("LspBinding", binding));
+    binding.destroy();
+    client.dispose();
+    return out;
+  })()`);
+  assert.deepEqual(missing, []);
+  // Positive control: the check sees declared members at all.
+  assert.ok(members.VimEditor.includes("jumpTo") && members.LspBinding.includes("refreshTokens"));
 });

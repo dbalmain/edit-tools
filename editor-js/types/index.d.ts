@@ -1,0 +1,341 @@
+// The public API of @dbalmain/editor-tools, written by hand (D53).
+//
+// This file is the contract: anything not declared here is internal, whatever
+// JavaScript happens to expose at runtime. `test/types.test.js` fails if the
+// runtime exports of `src/index.js` and the value exports declared here are
+// not the same set, or if a declared class member is missing at runtime, and
+// `test/types/consumer.ts` type-checks a consumer that uses every name.
+//
+// Offsets named `start`, `end`, `offset` or `cursor` are UTF-8 byte offsets
+// into the buffer, as vici counts them. LSP `Position`s are UTF-16, as LSP
+// counts them; the conversion helpers below translate.
+
+// -- the editor --------------------------------------------------------
+
+/** The vi mode, as `VimEditor#mode` and `onModeChange` name it. */
+export type Mode = "normal" | "insert" | "replace" | "visual" | "visual-line";
+
+/** A highlight span: `scope` paints as `.hl-<scope>` (dots become dashes, cumulatively). */
+export interface Span {
+  start: number;
+  end: number;
+  scope: string;
+}
+
+/** A diagnostic range. `severity` is LSP's: 1 error, 2 warning, 3 info, 4 hint. */
+export interface Diagnostic {
+  start: number;
+  end: number;
+  severity?: number;
+  message?: string;
+}
+
+/** One buffer edit, as vici reports it. Rows and columns are 0-based; columns are bytes. */
+export interface Edit {
+  startByte: number;
+  oldEndByte: number;
+  newEndByte: number;
+  startPoint: { row: number; col: number };
+  oldEndPoint: { row: number; col: number };
+  newEndPoint: { row: number; col: number };
+}
+
+export interface VimEditorOptions {
+  /** Initial buffer text. */
+  text?: string;
+  /** Shown in the status line, and the default LSP `languageId`. */
+  language?: string | null;
+  /** Indent width for `>>`, `<<` and autoindent. Default 4. */
+  indent?: number;
+  /** Line-comment marker continued on `<CR>`, `o` and `O`; null for none. */
+  lineComment?: string | null;
+  /** What `:w` and `<leader>F` run over the whole buffer. */
+  format?: (text: string) => string | Promise<string>;
+  /** Called after a successful `:w`, with the formatted text. */
+  onWrite?: (text: string) => void;
+  /** Called whenever the buffer changes, once per logical edit. */
+  onChange?: (text: string) => void;
+  /** Initial highlight spans. */
+  spans?: Span[];
+  /** Initial diagnostics. */
+  diagnostics?: Diagnostic[];
+  /** Supplies highlight spans after each change; a stale answer is dropped. */
+  highlight?: (text: string) => Span[] | null | Promise<Span[] | null>;
+  /** The leader key. Default `\`. */
+  leader?: string;
+  /** Recover from a keyboard extension (Vimium) that blurs the editor on Escape. Default false. */
+  extensionEscapeFallback?: boolean;
+}
+
+/**
+ * An extension hook. Register with `VimEditor#addHook`; every member is optional.
+ */
+export interface VimEditorHook {
+  /** Sees each key, in vici's spelling, before vici does. Return `true` to consume it. */
+  onKey?(key: string, editor: VimEditor): boolean | void;
+  /**
+   * After each logical edit. `edits` is `null` when the whole buffer was
+   * replaced (`setText`, `:w`), so hosts know to resync rather than patch.
+   */
+  onEdit?(text: string, edits: readonly Edit[] | null, editor: VimEditor): void;
+  /** After each redraw. */
+  onRender?(editor: VimEditor): void;
+  /** Once per actual change of `mode`, whatever caused it (a key, a popup's `<Esc>`, `setText`). */
+  onModeChange?(mode: Mode, previous: Mode, editor: VimEditor): void;
+}
+
+export class VimEditor {
+  /** Builds the editor inside `host`, replacing its contents. */
+  constructor(host: HTMLElement, options?: VimEditorOptions);
+  /** The element passed to the constructor. */
+  readonly host: HTMLElement;
+  /** The focusable editing surface. Read it (for focus checks); do not change its contents. */
+  readonly view: HTMLElement;
+  /** The language shown in the status line. */
+  readonly language: string | null;
+  /** The cursor's byte offset. */
+  readonly cursor: number;
+  /** The vi mode. */
+  readonly mode: Mode;
+  /** The buffer's text. */
+  text(): string;
+  /** Replace the whole buffer, return to normal mode and redraw. */
+  setText(text: string): void;
+  /**
+   * Move the cursor to a byte offset and redraw. Clamped to the buffer and to
+   * a character boundary, and recorded in the jump list (`<C-o>` returns).
+   * Does not take focus.
+   */
+  jumpTo(offset: number): void;
+  /** Feed one key in vici's spelling (`"i"`, `"<Esc>"`, `"<C-n>"`), as if typed. */
+  handle(key: string): void;
+  focus(): void;
+  /** Release focus deliberately, without triggering the Escape fallback. */
+  blur(): void;
+  /** Redraw from the buffer. */
+  render(): void;
+  /** Register an extension hook. Returns an unsubscribe function. */
+  addHook(hook: VimEditorHook): () => void;
+  /** Replace the highlight spans. */
+  setSpans(spans: Span[]): void;
+  getSpans(): readonly Span[];
+  /** Replace the diagnostics. */
+  setDiagnostics(diagnostics: Diagnostic[]): void;
+  getDiagnostics(): readonly Diagnostic[];
+}
+
+// -- completion and diagnostics UI -------------------------------------
+
+/** LSP `Position`: 0-based line, UTF-16 character. */
+export interface Position {
+  line: number;
+  character: number;
+}
+
+/** LSP `Range`. */
+export interface Range {
+  start: Position;
+  end: Position;
+}
+
+/** LSP `TextEdit`. */
+export interface TextEdit {
+  range: Range;
+  newText: string;
+}
+
+/** The fields of an LSP `CompletionItem` the popup reads. */
+export interface CompletionItem {
+  label: string;
+  kind?: number;
+  detail?: string;
+  filterText?: string;
+  insertText?: string;
+  textEdit?: TextEdit;
+  [field: string]: unknown;
+}
+
+export interface CompletionContext {
+  text: string;
+  cursor: number;
+  position: Position;
+  /** The word before the cursor, by `wordPattern`. */
+  prefix: string;
+  /** LSP `CompletionTriggerKind`: 1 invoked, 2 trigger character. */
+  triggerKind: number;
+  triggerCharacter: string | null;
+}
+
+export interface CompletionOptions {
+  complete(
+    context: CompletionContext,
+  ): CompletionItem[] | { items: CompletionItem[] } | null | Promise<CompletionItem[] | { items: CompletionItem[] } | null>;
+  /** Characters that open the popup. Default `.` and `:`. */
+  triggerCharacters?: string[];
+  /** Default 80. */
+  debounceMs?: number;
+  /** Word-prefix length that opens the popup while typing. Default 1. */
+  minPrefix?: number;
+  /** What counts as the word before the cursor; must end in `$`. */
+  wordPattern?: RegExp;
+  /** Filter items by prefix client-side. Default true. */
+  filter?: boolean;
+}
+
+export interface CompletionHandle {
+  readonly isOpen: boolean;
+  readonly items: readonly CompletionItem[];
+  /** -1 when nothing is selected. */
+  readonly selectedIndex: number;
+  readonly popupEl: HTMLElement;
+  /** Request completions now, selecting the first item. */
+  open(options?: { triggerKind?: number; triggerCharacter?: string | null }): void;
+  close(): void;
+  /** Step the selection by `delta`, wrapping. */
+  select(delta: number): void;
+  /** Accept the selected item (or the first). Returns whether anything was accepted. */
+  accept(): boolean;
+  setTriggerCharacters(chars: string[]): void;
+  destroy(): void;
+}
+
+/** An LSP `Diagnostic` (UTF-16 range) as a server publishes it. */
+export interface LspDiagnostic {
+  range: Range;
+  severity?: number;
+  message?: string;
+  source?: string;
+  code?: number | string;
+  [field: string]: unknown;
+}
+
+export interface DiagnosticsHandle {
+  readonly barEl: HTMLElement;
+  /** Accepts LSP diagnostics (with `range`) or byte-offset ones. */
+  setDiagnostics(list: LspDiagnostic[] | Diagnostic[]): void;
+  clear(): void;
+  destroy(): void;
+}
+
+/** A semantic token type to scope map, or a function deciding per token. */
+export type ScopeMap =
+  | Record<string, string>
+  | ((tokenType: string, modifiers: string[], typeIndex: number, modBits: number) => string | null | undefined);
+
+export interface AttachLspOptions {
+  /** Default `file:///buffer`. */
+  uri?: string;
+  /** Default the editor's `language`, else `plaintext`. */
+  languageId?: string;
+  /** Paint semantic tokens when the server offers them in full. Default true. */
+  semanticTokens?: boolean;
+  scopeMap?: ScopeMap;
+  /** Passed to `initialize` when the client is not yet initialized. */
+  initializeParams?: Record<string, unknown>;
+  debounceMs?: number;
+  tokenDebounceMs?: number;
+  minPrefix?: number;
+  filter?: boolean;
+  /** Default: the server's `completionProvider.triggerCharacters`. */
+  triggerCharacters?: string[];
+  wordPattern?: RegExp;
+}
+
+export interface LspBinding {
+  readonly completion: CompletionHandle;
+  readonly diagnostics: DiagnosticsHandle;
+  refreshTokens(): Promise<void>;
+  /** Detach everything and send `didClose`. */
+  destroy(): void;
+}
+
+export function attachCompletion(editor: VimEditor, options: CompletionOptions): CompletionHandle;
+export function attachDiagnostics(editor: VimEditor): DiagnosticsHandle;
+export function attachLsp(editor: VimEditor, client: LspClient, options?: AttachLspOptions): Promise<LspBinding>;
+
+// -- the LSP client ----------------------------------------------------
+
+/** A Web Worker, `MessagePort`, or anything with the same four members. */
+export interface PostMessageTransport {
+  postMessage(message: unknown): void;
+  addEventListener(type: "message", listener: (event: MessageEvent) => void): void;
+  removeEventListener(type: "message", listener: (event: MessageEvent) => void): void;
+  start?(): void;
+}
+
+export interface PublishDiagnosticsParams {
+  uri: string;
+  version?: number;
+  diagnostics: LspDiagnostic[];
+}
+
+export interface LspClientOptions {
+  onDiagnostics?(params: PublishDiagnosticsParams): void;
+  /** Every server notification, after any method-specific listeners. */
+  onNotification?(method: string, params: unknown): void;
+  /** Answers server-to-client requests; unanswered ones get -32601. */
+  onRequest?(method: string, params: unknown): unknown;
+}
+
+/** LSP `FormattingOptions`. */
+export interface FormattingOptions {
+  tabSize: number;
+  insertSpaces: boolean;
+  trimTrailingWhitespace?: boolean;
+  insertFinalNewline?: boolean;
+  trimFinalNewlines?: boolean;
+  [key: string]: boolean | number | string | undefined;
+}
+
+export interface SemanticTokensLegend {
+  tokenTypes: string[];
+  tokenModifiers: string[];
+}
+
+export class LspClient {
+  constructor(transport: PostMessageTransport, options?: LspClientOptions);
+  /** The server's capabilities, once `initialize` has resolved. */
+  readonly capabilities: Record<string, any> | null;
+  readonly serverInfo: { name: string; version?: string } | null;
+  readonly semanticTokensLegend: SemanticTokensLegend | null;
+  readonly initialized: boolean;
+  /** Handshake once; repeat and concurrent calls share the first. */
+  initialize(params?: Record<string, unknown>): Promise<unknown>;
+  request<T = unknown>(method: string, params?: unknown): Promise<T>;
+  notify(method: string, params?: unknown): void;
+  onNotification(method: string, listener: (params: any) => void): () => void;
+  onDiagnostics(listener: (params: PublishDiagnosticsParams) => void): () => void;
+  /** The latest version sent for `uri`, or undefined if it is not open. */
+  documentVersion(uri: string): number | undefined;
+  didOpen(uri: string, languageId: string, text: string, version?: number): number;
+  didChange(uri: string, text: string, version?: number): number;
+  didClose(uri: string): void;
+  completion(
+    uri: string,
+    position: Position,
+    context?: { triggerKind: number; triggerCharacter?: string },
+  ): Promise<{ isIncomplete: boolean; items: CompletionItem[] }>;
+  semanticTokensFull(uri: string): Promise<{ resultId?: string; data: number[] } | null>;
+  /** `textDocument/formatting`: the server's edits over the text it last saw; `[]` for none. */
+  formatting(uri: string, options: FormattingOptions): Promise<TextEdit[]>;
+  shutdown(): Promise<void>;
+  dispose(): void;
+}
+
+export const DEFAULT_TOKEN_TYPES: readonly string[];
+export const DEFAULT_TOKEN_MODIFIERS: readonly string[];
+export const DEFAULT_SEMANTIC_SCOPES: Readonly<Record<string, string>>;
+
+export function byteOffsetToPosition(text: string, byteOffset: number): Position;
+export function positionToByteOffset(text: string, position: Position): number;
+export function rangeToByteSpan(text: string, range: Range): { start: number; end: number };
+export function decodeSemanticTokens(
+  text: string,
+  data: readonly number[],
+  legend: SemanticTokensLegend | null | undefined,
+  scopeMap?: ScopeMap,
+): Span[];
+export function diagnosticsToByteSpans(
+  text: string,
+  diagnostics: readonly LspDiagnostic[],
+): Array<Diagnostic & { severity: number; message: string; source?: string; code?: number | string; range: Range }>;
