@@ -64,6 +64,20 @@ function linePrefixAtCursor(editor) {
   return sliceToByte(line, Math.max(0, cursor - rowStart));
 }
 
+const encoder = new TextEncoder();
+
+const utf8Length = (text) => encoder.encode(text).length;
+
+/** The code points `a` and `b` both start with. */
+function commonPrefix(a, b) {
+  let end = 0;
+  for (const ch of a) {
+    if (!b.startsWith(ch, end)) break;
+    end += ch.length;
+  }
+  return a.slice(0, end);
+}
+
 /**
  * Attach an insert-mode completion popup to a `VimEditor`.
  *
@@ -311,7 +325,7 @@ export function attachCompletion(editor, options) {
       newText = item.textEdit.newText ?? "";
     } else {
       const { prefix } = prefixInfo();
-      const prefixBytes = new TextEncoder().encode(prefix).length;
+      const prefixBytes = utf8Length(prefix);
       startByte = Math.max(0, cursor - prefixBytes);
       endByte = cursor;
       newText = item.insertText ?? item.label ?? "";
@@ -325,30 +339,33 @@ export function attachCompletion(editor, options) {
       // One batch: a single onChange / didChange / highlight refresh for
       // the whole acceptance, however it is applied (review Finding 3.5).
       editor.batch(() => {
-        // Common fast path: replacement starts with the exact bytes already typed
-        // before the cursor and does not extend past the cursor -- just append the tail.
-        // Committing keys keeps dot-repeat and macro replay exact here.
         const buf = editor.editor.buffer;
         const rowStart = buf.rowStart(buf.rowOf(cursor));
         const existing = buf.textIn(startByte, endByte);
-        if (endByte === cursor && newText.startsWith(existing)) {
-          const tail = newText.slice(existing.length);
-          if (tail) editor.commitText(tail);
-        } else if (!item.textEdit && endByte === cursor && startByte >= rowStart) {
-          // Same-line prefix replacement without a server textEdit (e.g.
-          // case-insensitive "ST" -> "status"): replay <BS> + commitText inside
-          // the batch so dot-repeat (.) replays the completion (Finding 2.6).
-          while (editor.cursor > startByte) {
-            const prev = editor.cursor;
+        // What is already typed and stays: usually the whole prefix.
+        const kept = commonPrefix(existing, newText);
+        const keptEnd = startByte + utf8Length(kept);
+        if (endByte === cursor && keptEnd >= rowStart) {
+          // The range ends at the cursor, so it can be typed: <BS> over what
+          // differs, then the rest of the text. Keys are what `.` and macros
+          // replay, with or without a server textEdit (Finding 2.6, B8).
+          let at = cursor;
+          while (at > keptEnd) {
             editor.dispatch("<BS>", { autoIndent: false });
-            if (editor.cursor >= prev) break;
+            if (editor.cursor >= at) break;
+            at = editor.cursor;
           }
-          if (newText) editor.commitText(newText);
+          // <BS> takes a whole grapheme, which can begin before the range or
+          // inside the kept text (`e` before a combining accent): put back
+          // what it took too much of.
+          const overshot = at < keptEnd ? sliceToByte(text, keptEnd).slice(sliceToByte(text, at).length) : "";
+          const tail = overshot + newText.slice(kept.length);
+          if (tail) editor.commitText(tail);
         } else {
-          // Arbitrary ranges (multi-line, ending before the cursor, …)
-          // replace atomically; relative <Right>/<BS> replay cannot reach
-          // them across lines and corrupts the buffer and dot-repeat
-          // (review Findings 2.2.4, 3.1).
+          // Arbitrary ranges (multi-line, reaching past the cursor or ending
+          // before it) replace atomically; relative <Right>/<BS> replay
+          // cannot reach them across lines and corrupts the buffer and
+          // dot-repeat (review Findings 2.2.4, 3.1).
           editor.replaceRange(startByte, endByte, newText);
         }
       });

@@ -1983,6 +1983,66 @@ test("case-insensitive prefix completion without textEdit preserves dot-repeat a
   assert.equal(await page("editor.text()"), "a status\nb status\nc status status");
 });
 
+for (const withEdit of [true, false]) {
+  test(`dot repeats an accepted completion that replaces what was typed, ${withEdit ? "with" : "without"} a textEdit (B8)`, async () => {
+    await mountAsks(`{ wordPattern: /[.a-z]+$/ }`);
+    await page("editor.handle('<Esc>'); editor.setText('\\n'); window.asks.length = 0; editor.handle('i')");
+    for (const ch of ".fl") await page(`editor.handle(${JSON.stringify(ch)})`);
+    await waitFor("asks.at(-1)?.text === '.fl\\n'");
+    await page(`window.changes = 0; editor.addHook({ onEdit: () => { changes += 1; } });
+      asks.at(-1).resolve([{ label: ".payload.flow", ${withEdit
+        ? `textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } }, newText: ".payload.flow" }`
+        : ""} }])`);
+    await waitFor("comp.isOpen");
+    await key("Tab", "Tab", 9);
+    await assertState("editor", "insert", ".payload.flow\n");
+    assert.equal(await page("changes"), 1, "one logical edit");
+    await key("Escape", "Escape", 27);
+    await key("j", "KeyJ", 74, "j");
+    await key(".", "Period", 190, ".");
+    await assertState("editor", "normal", ".payload.flow\n.payload.flow");
+    await key("u", "KeyU", 85, "u");
+    await key("u", "KeyU", 85, "u");
+    await assertState("editor", "normal", "\n");
+  });
+}
+
+test("an accepted replacement deletes only what differs, so dot leaves text before the cursor alone (B8)", async () => {
+  // The prefix was there before this insert session: `.` on another line must
+  // not take five characters off it to put the same five back.
+  await mountAsks();
+  await page("editor.setText('statsx\\nabcdefx'); editor.handle('f'); editor.handle('x'); editor.handle('i'); comp.open()");
+  await waitFor("asks.length > 0");
+  await page(`asks.at(-1).resolve([{ label: "status", textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } }, newText: "status" } }])`);
+  await waitFor("comp.isOpen");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "insert", "statusx\nabcdefx");
+  await key("Escape", "Escape", 27);
+  await page("for (const k of ['j', '0', 'f', 'x', '.']) editor.handle(k)");
+  assert.equal(await page("editor.text()"), "statusx\nabcdeusx");
+});
+
+test("an accepted replacement whose range starts inside a grapheme keeps the rest of it (B8)", async () => {
+  await mountAsks();
+  // A server range over the combining accent alone: <BS> takes the `e` too.
+  await page("editor.setText('cafe\\u0301'); editor.handle('A'); comp.open()");
+  await waitFor("asks.length > 0");
+  await page(`asks.at(-1).resolve([{ label: "s", textEdit: { range: { start: { line: 0, character: 4 }, end: { line: 0, character: 5 } }, newText: "s" } }])`);
+  await waitFor("comp.isOpen");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "insert", "cafes");
+});
+
+test("an accepted replacement reaching past the cursor still replaces its whole range (B8)", async () => {
+  await mountAsks();
+  await page("editor.setText('resflow end'); for (const k of 'lll') editor.handle(k); editor.handle('i'); comp.open()");
+  await waitFor("asks.length > 0");
+  await page(`asks.at(-1).resolve([{ label: "result", textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 7 } }, newText: "result" } }])`);
+  await waitFor("comp.isOpen");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "insert", "result end");
+});
+
 test("setText/replaceAll inside batch does not emit a stale onEdited afterward (Finding 2.7)", async () => {
   await page(`window.seen = [];
     mount({ text: "abc" });
