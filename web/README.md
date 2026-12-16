@@ -231,7 +231,8 @@ discards it.
 
 The editor view is `contenteditable`, so extensions such as Vimium, which pass
 keys through only when focus is in an editable element, leave its keys alone.
-The guard cancels browser edits, including paste, cut, drop and browser undo.
+The guard cancels browser edits (including cut, drop and browser undo) and
+routes plain-text paste through vici without letting the browser mutate the DOM.
 Standalone `beforeinput` text commits and completed IME text go through vici
 at the editor cursor in insert and replace modes. Live IME preedit survives
 idle reparses. The view redraws from the buffer when composition ends.

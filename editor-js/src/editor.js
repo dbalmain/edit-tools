@@ -23,7 +23,7 @@
 
 import { EditError, Editor, editsBetween, keys, keyText } from "@dbalmain/vici";
 import { splitAroundCaret } from "./caret-edits.js";
-import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "@dbalmain/vici";
+import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, L_NORMAL, L_VISUAL, L_INSERT } from "@dbalmain/vici";
 import {
   keyOf,
   continuation,
@@ -172,9 +172,11 @@ export class VimEditor {
    * See `EDITABLE` in `host.js` for why, and for why not a hidden textarea.
    *
    * Cancel browser mutations. Standalone text commits are fed through vici
-   * in insert and replace modes. The browser draws live IME preedit and the
-   * editor redraws from the buffer when it ends or after a noncancelable edit.
-   * Copy uses the native selection.
+   * in insert and replace modes, and plain-text pastes are routed through
+   * vici in insert, replace and normal modes while still preventing native
+   * DOM mutation. The browser draws live IME preedit and the editor redraws
+   * from the buffer when it ends or after a noncancelable edit. Copy uses
+   * the native selection.
    */
   guardEditable() {
     const view = this.view;
@@ -198,7 +200,7 @@ export class VimEditor {
       }
       if (this.commitText(event.data) || endedPreedit) this.render();
     });
-    view.addEventListener("paste", refuse);
+    view.addEventListener("paste", (event) => this.#onPaste(event));
     view.addEventListener("cut", refuse);
     view.addEventListener("drop", refuse);
     view.addEventListener("input", (event) => {
@@ -256,17 +258,57 @@ export class VimEditor {
   }
 
   /**
+   * Route plain-text clipboard pastes through vici without letting the browser
+   * mutate the DOM. Insert and replace modes commit through vici's insert
+   * session (no auto-indent, one undoable edit, `.` replays the pasted text);
+   * normal mode inserts at the cursor as one undo step via `applyEdits` so a
+   * user landing on a page and pressing Ctrl+V gets their text without a
+   * spurious mode transition. Empty or non-text (e.g. image) clipboards do
+   * nothing.
+   */
+  #onPaste(event) {
+    event.preventDefault();
+    if (this.ex !== null) return;
+    const raw = event.clipboardData?.getData("text/plain");
+    if (!raw) return;
+    const text = raw.replace(/\r\n?/g, "\n");
+    if (this.composing) {
+      this.composing = false;
+      this.committed = false;
+      this.forgetView();
+    }
+    const mode = this.editor.mode;
+    if (mode === INSERT || mode === REPLACE) {
+      if (this.commitText(text)) this.render();
+    } else if (mode === NORMAL) {
+      const at = this.editor.cursor;
+      this.applyEdits([{ from: at, to: at, text }], { cursorAfter: 0 });
+      this.render();
+    }
+  }
+
+  /** Whether vici's keymap binds `key` in the current mode's layer. */
+  #hasBinding(key) {
+    const mode = this.editor.mode;
+    const layer = mode === NORMAL ? L_NORMAL : mode === VISUAL || mode === VISUAL_LINE ? L_VISUAL : L_INSERT;
+    return Boolean(this.editor.keymap.walk(layer, [key], 0));
+  }
+
+  /**
    * Type committed browser text at the vici cursor in insert or replace
    * mode, keeping the supplied indentation. Return whether the text was accepted.
    */
   commitText(text) {
     const mode = this.editor.mode;
     if (!text || this.ex !== null || (mode !== INSERT && mode !== REPLACE)) return false;
+    const normalized = text.replace(/\r\n?/g, "\n");
     // One logical insertion: batching means `onChange`, the highlight hook
     // and extension `onEdit` hooks fire once with the final text, not once
     // per committed character (review Finding 3.5).
     this.batch(() => {
-      for (const key of keys(text.replaceAll("<", "<lt>"))) this.dispatch(key, { autoIndent: false });
+      for (const key of keys(normalized.replaceAll("<", "<lt>").replaceAll("\n", "<CR>"))) {
+        this.dispatch(key, { autoIndent: false });
+      }
     });
     return true;
   }
@@ -594,8 +636,20 @@ export class VimEditor {
     if (key === null) return;
     // A browser shortcut the page has no business eating. Ctrl-r is vici's
     // redo and is claimed; the rest of the ctrl range that browsers use for
-    // navigation is left to the browser on purpose.
+    // navigation is left to the browser on purpose. When vici has no binding
+    // for <C-v> in the current mode, let the browser fire its paste event.
     if ((event.metaKey || event.altKey) && (key.length === 1 || key === "<lt>")) return;
+    if (
+      key === "<C-v>" &&
+      !event.metaKey &&
+      !event.altKey &&
+      this.ex === null &&
+      !this.leaderPending &&
+      this.editor.pendingKeys().length === 0 &&
+      !this.#hasBinding(key)
+    ) {
+      return;
+    }
     event.preventDefault();
     this.handle(key);
   }

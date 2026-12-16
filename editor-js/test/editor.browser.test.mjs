@@ -704,7 +704,7 @@ for (const name of ["language", "markdown"]) {
   });
 }
 
-for (const type of ["paste", "cut", "drop"]) {
+for (const type of ["cut", "drop"]) {
   test(`the mounted editable view cancels ${type}`, async () => {
     await page("editor.focus()");
     await key("i", "KeyI", 73, "i");
@@ -721,6 +721,138 @@ for (const type of ["paste", "cut", "drop"]) {
     await assertState("editor", "insert", initial);
   });
 }
+
+test("paste in insert mode inserts normalised multiline text without auto-indent, as one undoable edit replayed by dot", async () => {
+  await page(`window.changes = [];
+    mount({ text: "  # keep\\n", indent: 4, lineComment: "#", onChange: (t) => window.changes.push(t) });
+    editor.focus()`);
+  await key("A", "KeyA", 65, "A");
+  const pasted = " {\r\n# note\r\n<Esc>line\rnext";
+  const expectedLine = "  # keep {\n# note\n<Esc>line\nnext\n";
+  assert.equal(await page(`(() => {
+    window.browserInputs = 0;
+    editor.view.addEventListener("input", () => window.browserInputs++);
+    const data = new DataTransfer();
+    data.setData("text/plain", ${JSON.stringify(pasted)});
+    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data });
+    editor.view.dispatchEvent(event);
+    return event.defaultPrevented;
+  })()`), true);
+  assert.equal(await page("window.browserInputs"), 0, "browser must never mutate the DOM on paste");
+  await assertState("editor", "insert", expectedLine);
+  assert.deepEqual(await page("window.changes"), [expectedLine], "paste fires onChange once");
+
+  await key("Escape", "Escape", 27);
+  // Dot-repeat replays the insert session including the pasted multiline text without auto-indent.
+  await key("G", "KeyG", 71, "G", 8);
+  await key(".", "Period", 190, ".");
+  assert.equal(await page("editor.text()"), expectedLine + " {\n# note\n<Esc>line\nnext");
+
+  // One u undoes the dot-repeat; one more u undoes the entire paste session.
+  await key("u", "KeyU", 85, "u");
+  assert.equal(await page("editor.text()"), expectedLine);
+  await key("u", "KeyU", 85, "u");
+  await assertState("editor", "normal", "  # keep\n");
+});
+
+test("paste in replace mode replaces on-line text, normalises CRLF without eating after newlines, undoes as one step, and replays with dot", async () => {
+  await page(`mount({ text: "abcdef\\nghijkl" }); editor.focus()`);
+  await key("R", "KeyR", 82, "R", 8);
+  assert.equal(await page(`(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "XY\\r\\nZ");
+    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data });
+    editor.view.dispatchEvent(event);
+    return event.defaultPrevented;
+  })()`), true);
+  await assertState("editor", "replace", "XY\nZdef\nghijkl");
+  await key("Escape", "Escape", 27);
+  await key("u", "KeyU", 85, "u");
+  await assertState("editor", "normal", "abcdef\nghijkl");
+  await key("r", "KeyR", 82, undefined, 2);
+  await assertState("editor", "normal", "XY\nZdef\nghijkl");
+  await key("j", "KeyJ", 74, "j");
+  await key("0", "Digit0", 48, "0");
+  await key(".", "Period", 190, ".");
+  await assertState("editor", "normal", "XY\nZdef\nXY\nZjkl");
+});
+
+test("paste in normal mode inserts at cursor as one undo step without leaving normal mode", async () => {
+  await page(`window.modes = [];
+    mount({ text: "world" });
+    editor.addHook({ onModeChange: (m, p) => window.modes.push([p, m]) });
+    editor.focus()`);
+  assert.equal(await page(`(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "hello\\r\\n");
+    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data });
+    editor.view.dispatchEvent(event);
+    return event.defaultPrevented;
+  })()`), true);
+  await assertState("editor", "normal", "hello\nworld");
+  assert.deepEqual(await page("window.modes"), [], "normal-mode paste must not trigger spurious mode transitions");
+  await key("u", "KeyU", 85, "u");
+  await assertState("editor", "normal", "world");
+});
+
+test("pasting an empty or image-only clipboard does nothing while text/plain still pastes", async () => {
+  await page(`window.changes = [];
+    mount({ text: "hello", onChange: (t) => window.changes.push(t) });
+    editor.focus()`);
+  await key("i", "KeyI", 73, "i");
+  const prevented = await page(`(() => {
+    const empty = new DataTransfer();
+    const e1 = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: empty });
+    editor.view.dispatchEvent(e1);
+    const imgData = new DataTransfer();
+    imgData.items.add(new File([new Uint8Array([137, 80, 78, 71])], "a.png", { type: "image/png" }));
+    const e2 = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: imgData });
+    editor.view.dispatchEvent(e2);
+    return [e1.defaultPrevented, e2.defaultPrevented];
+  })()`);
+  assert.deepEqual(prevented, [true, true]);
+  await assertState("editor", "insert", "hello");
+  assert.deepEqual(await page("window.changes"), []);
+
+  // Discriminating check: a real text/plain paste on the same view does insert.
+  await page(`(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "ok ");
+    editor.view.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+  })()`);
+  await assertState("editor", "insert", "ok hello");
+  assert.deepEqual(await page("window.changes"), ["ok hello"]);
+});
+
+test("Ctrl+V is left to the browser when vici has no binding for <C-v> in the current mode, and claimed when bound", async () => {
+  await page(`editor.focus();
+    window.keydowns = [];
+    editor.view.addEventListener("keydown", (e) => window.keydowns.push([e.key, e.ctrlKey, e.defaultPrevented]))`);
+  // Unbound in normal mode and insert mode: browser may fire paste.
+  await key("v", "KeyV", 86, undefined, 2);
+  await key("i", "KeyI", 73, "i");
+  await key("v", "KeyV", 86, undefined, 2);
+  await key("Escape", "Escape", 27);
+  assert.deepEqual(await page("window.keydowns.filter(([k, c]) => k === 'v' && c)"), [
+    ["v", true, false],
+    ["v", true, false],
+  ]);
+
+  // If vici binds <C-v> in normal mode, onKeyDown claims it there while still leaving insert mode to the browser.
+  await page(`(async () => {
+    const { L_NORMAL } = await import("@dbalmain/vici");
+    const moveRight = editor.editor.keymap.layers[L_NORMAL].get("l");
+    editor.editor.keymap.bind(L_NORMAL, "<C-v>", moveRight);
+    window.keydowns = [];
+  })()`);
+  await key("v", "KeyV", 86, undefined, 2);
+  await key("i", "KeyI", 73, "i");
+  await key("v", "KeyV", 86, undefined, 2);
+  assert.deepEqual(await page("window.keydowns.filter(([k, c]) => k === 'v' && c)"), [
+    ["v", true, true],
+    ["v", true, false],
+  ]);
+});
 
 test("an opted-in host can deliberately blur the editor", async () => {
   await page('mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i"); editor.blur()');
