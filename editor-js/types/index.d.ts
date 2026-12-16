@@ -142,7 +142,9 @@ export class VimEditor {
    * Apply edits whose offsets are all in the current buffer's coordinates,
    * through vici's `applyEdits`. Each edit is trimmed to the bytes it
    * changes; a batch that changes nothing leaves no undo step. The caret
-   * stays on its character, or goes after `edits[cursorAfter]`. The batch is
+   * stays on its character, even under an edit that covers it (the edit is
+   * split into the changes it makes; past 1,000 changed characters the caret
+   * keeps its row and column), or goes after `edits[cursorAfter]`. The batch is
    * one undo step of its own unless `joinInsert` folds it into the open
    * insert session. Hooks see it as one edit; the caller redraws.
    *
@@ -286,8 +288,8 @@ export interface AttachLspOptions {
   triggerCharacters?: string[];
   wordPattern?: RegExp;
   /**
-   * On leaving insert mode for normal mode, ask the server to format the
-   * buffer and apply its edits as one undo step. The answer is dropped if
+   * On leaving insert or Replace mode for normal mode, ask the server to
+   * format the buffer and apply its edits as one undo step. The answer is dropped if
    * the buffer or the mode changed while it was out. Needs the server's
    * `documentFormattingProvider`. Default false.
    */

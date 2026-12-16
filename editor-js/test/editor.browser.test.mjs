@@ -2113,6 +2113,21 @@ test("formatOnInsertLeave: a replacement elsewhere leaves the caret on its chara
   assert.deepEqual(result, ['"cart" login', 11, 4, "Cart total", 4]);
 });
 
+test("formatOnInsertLeave formats on leaving Replace mode too", async () => {
+  const result = await page(`(async () => {
+    ${FORMAT_LSP}
+    ${QUOTE}
+    mount({ text: "xx" });
+    const lsp = await attachFormatLsp();
+    press("0", "R", "l", "o", "<Esc>");
+    const asked = formatCalls.map((call) => call.text);
+    formatCalls[0]?.resolve([whole(0, 2, '"lo"')]); await settle();
+    lsp.destroy();
+    return [asked, editor.text(), editor.cursor];
+  })()`);
+  assert.deepEqual(result, [["lo"], '"lo"', 2]);
+});
+
 test("formatOnInsertLeave: an answer that changes nothing leaves no undo step, and a server without formatting is never asked", async () => {
   const result = await page(`(async () => {
     ${FORMAT_LSP}

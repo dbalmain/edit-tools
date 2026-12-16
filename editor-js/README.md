@@ -172,9 +172,18 @@ that changes nothing leaves no undo step.
 
 The batch is one undo step of its own, even in insert mode, unless
 `{ joinInsert: true }` makes it part of the insert session (as an accepted
-completion is). The caret stays on its character, or goes to the end of
-`edits[i]` with `{ cursorAfter: i }`. Marks, the jump list and highlight spans
-move with the text, and hooks see one edit. It does not redraw; call `render()`.
+completion is). Marks, the jump list and highlight spans move with the text,
+and hooks see one edit. It does not redraw; call `render()`.
+
+The caret stays on its character, or goes to the end of `edits[i]` with
+`{ cursorAfter: i }`. That holds even when an edit covers it: servers often
+replace a whole word or line to change a character or two (quoting `lo` as
+`"lo"` is one edit over the word), so the edit over the caret is split into the
+line and character changes it makes before it is applied. After `i` `lo` Esc
+and that format, the caret is on the `o`, as Vim leaves it. A caret whose
+character was deleted goes to the next one. One limit: past 1,000 changed
+characters in the caret's hunk the split is skipped, and the caret keeps its
+row and column instead.
 
 Edits that break those rules throw vici's `EditError` (`name` `"EditError"`,
 `kind` one of `Malformed`, `Reversed`, `PastEnd`, `SplitsChar`, `Overlap`,
@@ -205,8 +214,7 @@ was moved to.
 
 The result goes back as line edits through `applyEdits`, so `u` undoes the
 format alone and marks and the jump list survive it. The caret stays on its
-character. One exception for now: vici 0.4.0 turns a run of changed lines into
-one edit, so a caret inside a reindented block keeps its row and column instead.
+character, as `applyEdits` describes.
 
 ```js
 const editor = new VimEditor(host, {
@@ -231,7 +239,9 @@ replacement at the same start, as VS Code does, because servers may list the
 replacement first.
 
 `attachLsp(editor, client, { formatOnInsertLeave: true })` does this on every
-return from insert to normal mode, as one undo step after the typing's. An
+return to normal mode from insert or Replace mode (Vim's InsertLeave), as one
+undo step after the typing's. `.` repeating an insert never leaves insert mode,
+so its text is not formatted until the next Esc. An
 answer is dropped if the buffer or the mode changed while it was out, and a
 server without `documentFormattingProvider` is never asked.
 

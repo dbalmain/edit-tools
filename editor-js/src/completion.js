@@ -755,7 +755,10 @@ export async function attachLsp(editor, client, options = {}) {
     options.formatOnInsertLeave && client.capabilities?.documentFormattingProvider
       ? editor.addHook({
           onModeChange(mode, previous) {
-            if (!destroyed && previous === "insert" && mode === "normal") formatAfterInsert();
+            // Replace mode is insert mode's sibling, and Vim's InsertLeave
+            // fires for both.
+            const typed = previous === "insert" || previous === "replace";
+            if (!destroyed && typed && mode === "normal") formatAfterInsert();
           },
         })
       : () => {};
