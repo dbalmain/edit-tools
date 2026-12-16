@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@dbalmain/vici':
-        specifier: ^0.4.0
-        version: 0.4.0
+        specifier: ^0.4.2
+        version: 0.4.2
     devDependencies:
       typescript:
         specifier: ^5.9.3
@@ -18,8 +18,8 @@ importers:
 
 packages:
 
-  '@dbalmain/vici@0.4.0':
-    resolution: {integrity: sha512-r5tbsy8XXpkZ0feDMq9Mh35QxoWqSAy9xOTWvGE8ymTWsrCepdhMLbVFLSoN/LZb0cqsRLH8MZsy+0theXfahg==}
+  '@dbalmain/vici@0.4.2':
+    resolution: {integrity: sha512-j5orSsYX3P7rPAKbDZbyk4AW/RQe9y9exi4FwyqcV5IFwp9TaPqvX1HMMpiGK+xneVmP8/ZMLaZCuXq4ftbTNg==}
 
   typescript@5.9.3:
     resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
@@ -28,6 +28,6 @@ packages:
 
 snapshots:
 
-  '@dbalmain/vici@0.4.0': {}
+  '@dbalmain/vici@0.4.2': {}
 
   typescript@5.9.3: {}

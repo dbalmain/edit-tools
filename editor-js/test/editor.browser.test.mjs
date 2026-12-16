@@ -2179,15 +2179,31 @@ test("runFormat past the character diff's bound keeps the caret's row and column
   const result = await page(`(async () => {
     ${DEFERRED_FORMAT}
     const rows = Array.from({ length: 700 }, (_, i) => "line " + i);
+    rows[399] = "id " + "a".repeat(1200);
+    mount({ text: rows.join("\\n"), leader: ",", format: deferredFormat });
+    press("4", "0", "0", "G", "w", "l", "l", ",", "F");
+    // One 1,200-character token replaced by another: vici keeps it one hunk,
+    // and its 2,400 character changes are over the diff's bound of 1,000.
+    rows[399] = "id " + "b".repeat(1200);
+    calls[0].resolve(rows.join("\\n")); await settle();
+    return editor.editor.cursorPoint();
+  })()`);
+  // Row 399, column 5, where the caret was; without the fallback vici puts it
+  // at the start of the hunk, column 3.
+  assert.deepEqual(result, { row: 399, col: 5 });
+});
+
+test("runFormat keeps the caret on its character across a 700-line reindent (vici 0.4.2 splits it per line)", async () => {
+  const result = await page(`(async () => {
+    ${DEFERRED_FORMAT}
+    const rows = Array.from({ length: 700 }, (_, i) => "line " + i);
     mount({ text: rows.join("\\n"), leader: ",", format: deferredFormat });
     press("4", "0", "0", "G", "w", ",", "F");
-    // 1,400 inserted characters in one hunk: over the diff's bound of 1,000.
     calls[0].resolve(rows.map((r) => "  " + r).join("\\n")); await settle();
     return editor.editor.cursorPoint();
   })()`);
-  // Row 399, column 5 ("line 399" had the caret on "399"); without the
-  // fallback vici puts it at the top of the hunk.
-  assert.deepEqual(result, { row: 399, col: 5 });
+  // The caret was on the "3" of "line 399"; two spaces in, it is still there.
+  assert.deepEqual(result, { row: 399, col: 7 });
 });
 
 test("runFormat is its own undo step: u undoes the format, then the typing; a format that changes nothing leaves none", async () => {
