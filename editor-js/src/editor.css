@@ -85,6 +85,9 @@
 .vici-diag-warning { text-decoration: underline wavy var(--editor-warning, #8a5a15); text-decoration-skip-ink: none; }
 .vici-diag-info { text-decoration: underline dotted var(--editor-accent, #2c5b48); text-decoration-skip-ink: none; }
 .vici-diag-hint { text-decoration: underline dotted var(--editor-ink-faint, #838878); text-decoration-skip-ink: none; }
+/* A zero-width diagnostic on an empty line has no character to underline.
+   Generated content, so a native copy never picks it up. */
+.vici-diag-mark:empty::before { content: "\00a0"; }
 
 .vici-diag-bar {
   display: flex;

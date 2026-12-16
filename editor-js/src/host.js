@@ -198,6 +198,52 @@ export function shiftSpans(spans, edit) {
   return out;
 }
 
+// Built on demand: constructing one costs milliseconds an ASCII buffer never needs.
+let segmenter = null;
+
+/**
+ * Where to paint `diagnostics` (sorted, byte offsets into `bytes`, the UTF-8
+ * text). A zero-width one ("expected a value here") covers nothing to
+ * underline, so it is widened, for display only, to the whole grapheme before
+ * it on its line, or at a line's start to the first one after it. An empty
+ * line has neither: its offset goes in `marks`, for a marker of its own.
+ */
+export function displayDiagnostics(bytes, diagnostics) {
+  if (!diagnostics.some((diag) => diag.start === diag.end)) return { ranges: diagnostics, marks: [] };
+  const ranges = [];
+  const severities = new Map();
+  for (const diag of diagnostics) {
+    if (diag.start !== diag.end) {
+      ranges.push(diag);
+      continue;
+    }
+    let at = Math.max(0, Math.min(bytes.length, diag.start));
+    while (at < bytes.length && (bytes[at] & 0xc0) === 0x80) at -= 1;
+    const lineStart = at === 0 ? 0 : bytes.lastIndexOf(0x0a, at - 1) + 1;
+    const newline = bytes.indexOf(0x0a, at);
+    const line = bytes.subarray(lineStart, newline < 0 ? bytes.length : newline);
+    if (line.length === 0) {
+      const severity = diag.severity ?? 1;
+      severities.set(at, Math.min(severity, severities.get(at) ?? severity));
+      continue;
+    }
+    let start = Math.max(0, at - lineStart - 1);
+    let size = 1;
+    if (line.some((byte) => byte >= 0x80)) {
+      segmenter ??= new Intl.Segmenter();
+      const text = decoder.decode(line);
+      const index = Math.max(0, decoder.decode(line.subarray(0, at - lineStart)).length - 1);
+      const grapheme = segmenter.segment(text).containing(index);
+      start = encoder.encode(text.slice(0, grapheme.index)).length;
+      size = encoder.encode(grapheme.segment).length;
+    }
+    ranges.push({ ...diag, start: lineStart + start, end: lineStart + start + size });
+  }
+  ranges.sort((a, b) => a.start - b.start || a.end - b.end);
+  const marks = [...severities].map(([at, severity]) => ({ at, severity })).sort((a, b) => a.at - b.at);
+  return { ranges, marks };
+}
+
 /**
  * Partition `[0, byteLength)` into disjoint pieces merging sorted highlight
  * `spans` (`{ start, end, scope }`) and `diagnostics` (`{ start, end, severity }`).

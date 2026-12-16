@@ -34,6 +34,7 @@ import {
   diagClass,
   shiftSpans,
   decorationPieces,
+  displayDiagnostics,
 } from "./host.js";
 
 const encoder = new TextEncoder();
@@ -567,10 +568,19 @@ export class VimEditor {
    */
   drawDecorated(into, text, cursor) {
     const bytes = encoder.encode(text);
-    const pieces = decorationPieces(bytes.length, this.#spans, this.#diagnostics);
+    const { ranges, marks } = displayDiagnostics(bytes, this.#diagnostics);
+    let pieces = decorationPieces(bytes.length, this.#spans, ranges);
     if (pieces === null) {
-      this.drawText(into, text, cursor);
-      return;
+      if (marks.length === 0) {
+        this.drawText(into, text, cursor);
+        return;
+      }
+      pieces = bytes.length > 0 ? [{ start: 0, end: bytes.length, scope: null, severity: null }] : [];
+    }
+    // A marker on an empty line sits between two pieces: cut there.
+    for (const { at } of marks) {
+      const i = pieces.findIndex((piece) => piece.start < at && at < piece.end);
+      if (i >= 0) pieces.splice(i, 1, { ...pieces[i], end: at }, { ...pieces[i], start: at });
     }
     const texts = pieces.map(({ start, end }) => decoder.decode(bytes.subarray(start, end)));
     if (texts.join("") !== text) {
@@ -578,12 +588,24 @@ export class VimEditor {
       return;
     }
     const frag = document.createDocumentFragment();
+    const markAt = new Map(marks.map(({ at, severity }) => [at, severity]));
+    // The marker holds the caret when it is on that line, so the line never
+    // shows two cells; empty, the stylesheet gives it a width.
+    const drawMark = (at) => {
+      if (!markAt.has(at)) return false;
+      const mark = document.createElement("span");
+      mark.className = `vici-diag-mark ${diagClass(markAt.get(at))}`;
+      if (cursor === at) mark.append(this.caret(" "));
+      frag.append(mark);
+      return cursor === at;
+    };
     for (let i = 0; i < pieces.length; i += 1) {
       const { start, end, scope, severity } = pieces[i];
+      const caretDrawn = drawMark(start);
       // An EOF cursor (`cursor === bytes.length` === the last piece's end)
       // is drawn after the loop, outside the final decorated span (review
       // Finding 2.1.4); every other cursor belongs to exactly one piece.
-      const here = cursor !== null && cursor >= start && cursor < end;
+      const here = cursor !== null && cursor >= start && cursor < end && !caretDrawn;
       const cls =
         scope && severity !== null
           ? `${scopeClass(scope)} ${diagClass(severity)}`
@@ -600,7 +622,7 @@ export class VimEditor {
       }
       this.drawText(target, texts[i], here ? cursor - start : null);
     }
-    if (cursor !== null && cursor === bytes.length) frag.append(this.caret(" "));
+    if (!drawMark(bytes.length) && cursor !== null && cursor === bytes.length) frag.append(this.caret(" "));
     into.append(frag);
   }
 

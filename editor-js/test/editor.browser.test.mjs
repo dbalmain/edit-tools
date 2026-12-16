@@ -102,6 +102,18 @@ async function key(key, code, windowsVirtualKeyCode, text, modifiers = 0) {
   await command("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
 }
 
+/** The fixture is bare; a test about looks loads the stylesheet itself. */
+async function loadSheet() {
+  await page(`new Promise((resolve, reject) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "../../src/editor.css";
+    link.onload = resolve;
+    link.onerror = () => reject(new Error("editor.css did not load"));
+    document.head.append(link);
+  })`);
+}
+
 async function click(selector) {
   const [x, y] = await page(`(() => {
     const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
@@ -1444,6 +1456,46 @@ test("a mid-surrogate zero-width diagnostic does not wipe out every decoration (
   assert.equal(await page("editor.code.querySelector('.vici-diag-error')?.textContent"), "😀");
 });
 
+test("a zero-width diagnostic is drawn, on the character before it or as a marker on an empty line, and its own range is unchanged (B10)", async () => {
+  await loadSheet();
+  await page(`(async () => {
+    const { attachDiagnostics } = await import("../../src/completion.js");
+    mount({ text: "a =\\n\\nb" });
+    window.diagnostics = attachDiagnostics(editor);
+  })()`);
+  const drawn = () => page(`[...editor.code.querySelectorAll(".vici-diag-error")].map((el) => {
+    const { width, height } = el.getBoundingClientRect();
+    return [el.textContent, width > 2 && height > 2];
+  })`);
+  await page("diagnostics.setDiagnostics([{ start: 3, end: 3, severity: 1, message: 'expected a value' }])");
+  assert.deepEqual(await drawn(), [["=", true]]);
+  assert.deepEqual(await page("editor.getDiagnostics()"), [{ start: 3, end: 3, severity: 1, message: "expected a value" }]);
+  assert.equal(await page("diagnostics.barEl.textContent"), "errorexpected a value");
+
+  // The empty second line: a marker with a width and no text of its own, and
+  // the caret in it, not beside it, when the cursor is there.
+  await page("diagnostics.setDiagnostics([{ start: 4, end: 4, severity: 1, message: 'm' }])");
+  assert.deepEqual(await drawn(), [["", true]]);
+  assert.equal(await page("editor.code.textContent"), "a =\n\nb");
+  const left = () => page("[editor.code.getBoundingClientRect().left, editor.cursorEl.getBoundingClientRect().left]");
+  await page("editor.jumpTo(4)");
+  assert.deepEqual(await drawn(), [[" ", true]]);
+  assert.equal(await page("document.querySelectorAll('.vici-cursor').length"), 1);
+  const [lineLeft, caretLeft] = await left();
+  assert.equal(caretLeft, lineLeft, "the caret is still in the first column");
+  assert.equal(await page("diagnostics.barEl.hidden"), false);
+
+  // An empty buffer, and the empty line after a final newline.
+  for (const [text, at] of [["", 0], ["ab\n", 3]]) {
+    await page(`editor.setText(${JSON.stringify(text)}); diagnostics.setDiagnostics([{ start: ${at}, end: ${at}, severity: 1 }])`);
+    assert.deepEqual((await drawn()).map(([, visible]) => visible), [true], JSON.stringify(text));
+    assert.equal(await page("document.querySelectorAll('.vici-cursor').length"), 1);
+    await page("editor.handle('G'); editor.handle('A')");
+    await page(`diagnostics.setDiagnostics([{ start: ${at}, end: ${at}, severity: 1 }])`);
+    assert.equal(await page("document.querySelectorAll('.vici-cursor').length"), 1);
+  }
+});
+
 test("the insert-mode EOF caret is drawn outside the final decorated span (Finding 2.1.4)", async () => {
   await page(`mount({ text: 'def 日本 = "😀"' });
     const enc = new TextEncoder();
@@ -2537,14 +2589,7 @@ test("jumpTo moves and redraws the cursor, clamps, joins the jump list, and leav
 });
 
 test("editor.css sizes and colours the editor from --editor-* variables a host sets, on an ancestor or on :root in dark mode", async () => {
-  await page(`new Promise((resolve, reject) => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = "../../src/editor.css";
-    link.onload = resolve;
-    link.onerror = () => reject(new Error("editor.css did not load"));
-    document.head.append(link);
-  })`);
+  await loadSheet();
   await page(`mount({ text: "cart qty sku if", spans: [
     { start: 0, end: 4, scope: "property" },
     { start: 5, end: 8, scope: "parameter" },

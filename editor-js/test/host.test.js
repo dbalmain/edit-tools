@@ -16,6 +16,7 @@ import {
   diagClass,
   shiftSpans,
   decorationPieces,
+  displayDiagnostics,
 } from "../src/host.js";
 
 const rust = { indent: 4, lineComment: "//" };
@@ -164,4 +165,45 @@ test("decorationPieces returns null when empty and merges overlapping spans and 
     { start: 10, end: 11, scope: null, severity: 1 },
     { start: 11, end: 12, scope: null, severity: null },
   ]);
+});
+
+test("displayDiagnostics widens a zero-width diagnostic to a whole grapheme of its line, and marks an empty line", () => {
+  const bytes = (text) => new TextEncoder().encode(text);
+  // `|` is where the diagnostic is.
+  for (const [marked, expected] of [
+    ["ab|\ncd", "b"],
+    ["ab|", "b"],
+    ["a|b", "a"],
+    ["ab\n|cd", "c"], // a line's start: the character after, never the newline
+    ["|ab", "a"],
+    ["é|", "é"],
+    ["x😀|", "😀"],
+    ["cafe\u0301|", "e\u0301"],
+    ["cafe|\u0301", "e\u0301"], // inside a grapheme
+    ["👩‍👩‍👧|\n", "👩‍👩‍👧"],
+    ["日\n本|語", "本"],
+  ]) {
+    const at = marked.indexOf("|");
+    const text = marked.replace("|", "");
+    const start = bytes(marked.slice(0, at)).length;
+    const { ranges, marks } = displayDiagnostics(bytes(text), [{ start, end: start, severity: 2, message: "m" }]);
+    assert.deepEqual(marks, [], marked);
+    assert.equal(ranges.length, 1);
+    assert.equal(new TextDecoder().decode(bytes(text).subarray(ranges[0].start, ranges[0].end)), expected, marked);
+    assert.deepEqual([ranges[0].severity, ranges[0].message], [2, "m"]);
+  }
+  // An offset inside a character belongs to that character's start.
+  assert.deepEqual(displayDiagnostics(bytes("a😀"), [{ start: 3, end: 3 }]).ranges, [{ start: 0, end: 1 }]);
+
+  const at = (start, severity) => ({ start, end: start, severity });
+  assert.deepEqual(displayDiagnostics(bytes(""), [at(0, 1)]), { ranges: [], marks: [{ at: 0, severity: 1 }] });
+  assert.deepEqual(displayDiagnostics(bytes("a\n\nb\n"), [at(2, 3), at(2, 2), at(5, 1), at(99, 2)]), {
+    ranges: [],
+    marks: [{ at: 2, severity: 2 }, { at: 5, severity: 1 }],
+  });
+  // Widening can move a start ahead of its neighbour's; the pieces need order.
+  assert.deepEqual(
+    displayDiagnostics(bytes("👩‍👩‍👧x"), [{ start: 4, end: 7 }, { start: 18, end: 18 }]).ranges.map((d) => d.start),
+    [0, 4],
+  );
 });
