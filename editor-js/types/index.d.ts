@@ -167,7 +167,10 @@ export class VimEditor {
   /** Replace the highlight spans. */
   setSpans(spans: Span[]): void;
   getSpans(): readonly Span[];
-  /** Replace the diagnostics. */
+  /**
+   * Replace the diagnostics. A zero-width one is drawn on the character before
+   * it, or as a marker on an empty line; its own range is unchanged.
+   */
   setDiagnostics(diagnostics: Diagnostic[]): void;
   getDiagnostics(): readonly Diagnostic[];
 }
@@ -218,7 +221,10 @@ export interface CompletionOptions {
   complete(
     context: CompletionContext,
   ): CompletionItem[] | { items: CompletionItem[] } | null | Promise<CompletionItem[] | { items: CompletionItem[] } | null>;
-  /** Characters that open the popup. Default `.` and `:`. */
+  /**
+   * Characters that open the popup when typed, or when an accepted item ends
+   * in one. A space counts if listed. Default `.` and `:`.
+   */
   triggerCharacters?: string[];
   /** Default 80. */
   debounceMs?: number;
@@ -226,11 +232,16 @@ export interface CompletionOptions {
   minPrefix?: number;
   /** What counts as the word before the cursor; must end in `$`. */
   wordPattern?: RegExp;
-  /** Filter items by prefix client-side. Default true. */
+  /**
+   * Filter items by prefix client-side. Default true. When false, an open list
+   * stays visible but stale while the answer for newly typed text is awaited;
+   * a stale item is never selected or accepted.
+   */
   filter?: boolean;
 }
 
 export interface CompletionHandle {
+  /** Whether the list is showing, stale or not. */
   readonly isOpen: boolean;
   readonly items: readonly CompletionItem[];
   /** -1 when nothing is selected. */
@@ -238,10 +249,11 @@ export interface CompletionHandle {
   readonly popupEl: HTMLElement;
   /** Request completions now, selecting the first item. */
   open(options?: { triggerKind?: number; triggerCharacter?: string | null }): void;
+  /** Close the list and cancel any request for one. */
   close(): void;
-  /** Step the selection by `delta`, wrapping. */
+  /** Step the selection by `delta`, wrapping. Does nothing while the list is stale. */
   select(delta: number): void;
-  /** Accept the selected item (or the first). Returns whether anything was accepted. */
+  /** Accept the selected item (or the first). Returns whether anything was accepted: never a stale item. */
   accept(): boolean;
   setTriggerCharacters(chars: string[]): void;
   destroy(): void;

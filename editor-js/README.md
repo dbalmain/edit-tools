@@ -199,6 +199,58 @@ if (editor.text() === text) {
 }
 ```
 
+### Paste
+
+The clipboard's `text/plain` goes through vici; the browser never edits the
+view. CRLF and lone CR become LF, and pasted lines get no autoindent and no
+continued comment marker. Cut and drop are refused.
+
+- **Insert and Replace mode**: typed at the cursor as part of the session, so
+  one `u` takes back the session and `.` types the pasted text again. Replace
+  mode overwrites characters, but a pasted line break only inserts.
+- **Normal mode**: inserted before the cursor as one undo step, the caret left
+  after it, as gvim's Ctrl+V does. The mode does not change, so
+  `formatOnInsertLeave` does not run, and `.` still repeats the last vi edit.
+- **Visual mode, the ex line, or a half-typed command** (`d`, `/pattern`, the
+  leader): ignored.
+
+Ctrl+V is left to the browser, which answers with its paste event, unless vici
+has a binding for `<C-v>` in the current mode or a command is half typed.
+
+### The completion popup
+
+While an answer for the current text is awaited, in the debounce or at the
+server:
+
+- typing never waits for it;
+- `<Tab>` or `<C-y>` asks at once and accepts the first item when it lands. Any
+  other input takes that back: a key, a click, a paste, a cursor move, blur or
+  `setText`. A second `<Tab>` stops waiting and is a literal tab, so a server
+  that never answers cannot hold the key;
+- `<C-e>` cancels it, and the popup stays closed until the next edit.
+
+With `filter: false` the open list stays up, dimmed, until the new answer
+replaces it or, if it is empty, closes it. A stale item cannot be selected or
+accepted, so `accept()` returns `false` then even though `isOpen` is true.
+
+Accepting an item whose text ends in a trigger character (`stream:`) asks again,
+as if that character had been typed. A space works as a trigger character when
+the server or the `triggerCharacters` option declares it.
+
+`.` repeats an accepted completion, with or without a `textEdit`, when its range
+is on the cursor's line and ends at the cursor. A range reaching past the cursor
+(completing in the middle of a word), ending before it, or starting on an
+earlier line replaces text that no typed key could, so `.` then repeats only
+what was typed.
+
+### Zero-width diagnostics
+
+A diagnostic whose `start` equals its `end` ("expected a value here") is drawn
+under the character before it on its line, or the first one when it is at the
+line's start; on an empty line it is a marker one cell wide. Only the drawing is
+widened: `getDiagnostics()` and the diagnostic bar keep the range they were
+given.
+
 ### `format` and `:w`
 
 `options.format(text)` is what `:w` and `<leader>F` run over the whole buffer.
