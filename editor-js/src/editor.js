@@ -22,6 +22,7 @@
 // of them needs from it should be visible in one place.
 
 import { EditError, Editor, editsBetween, keys, keyText } from "@dbalmain/vici";
+import { splitAroundCaret } from "./caret-edits.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE } from "@dbalmain/vici";
 import {
   keyOf,
@@ -302,18 +303,37 @@ export class VimEditor {
    * `joinInsert` folds it into the open insert session. Decorations, hooks
    * and the highlight follow as for a typed edit; the caller redraws.
    *
+   * vici pulls a caret that an edit covers to the edit's start, and servers
+   * often replace a whole word or line to change a character or two of it
+   * (quoting `lo` as `"lo"` is one edit over the word). So the edit over the
+   * caret is first split into the line and character changes it makes,
+   * which vici then carries the caret through. Past the diff's size bounds
+   * the caret keeps its row and column instead.
+   *
    * Returns the edits that changed something, in the order applied (last
    * first). Throws vici's `EditError`, having changed nothing, when an edit
    * is malformed, reversed, past the end, splits a character or overlaps
    * another.
    */
   applyEdits(edits, options = undefined) {
-    const beforeText = this.editor.text();
+    const ed = this.editor;
+    const beforeText = ed.text();
+    const { cursorAfter = null } = options ?? {};
+    const split =
+      cursorAfter === null
+        ? splitAroundCaret(edits, ed.cursor, (from, to) => ed.buffer.textIn(from, to), ed.buffer.length)
+        : { edits, exact: true };
+    const point = split.exact ? null : ed.cursorPoint();
     const applied = [];
-    for (const effect of this.editor.applyEdits(edits, options)) {
+    for (const effect of ed.applyEdits(split.edits, options)) {
       if (effect.type !== "edit") continue;
       this.#shiftDecorations(effect.edit);
       applied.push(effect.edit);
+    }
+    if (point !== null) {
+      const buffer = ed.buffer;
+      const row = Math.min(point.row, buffer.rowCount - 1);
+      ed.jumpTo(Math.min(buffer.rowStart(row) + point.col, buffer.rowContentEnd(row)));
     }
     this.#afterEdit(applied, beforeText);
     return applied;
@@ -801,24 +821,12 @@ export class VimEditor {
   }
 
   /**
-   * Put the formatter's output back as edits, so marks, the jump list and
-   * decorations ride through it and `u` undoes it alone. The caret stays on
-   * its character -- except that vici 0.4.0's `editsBetween` makes a run of
-   * changed lines one edit, which pulls a caret inside it to the run's start
-   * (a reindent sends it to the top). There it is put back on its row and
-   * column instead, read when the result arrives so a cursor moved during
-   * the await stays moved. vici 0.4.1 pairs the lines; drop this then.
+   * Put the formatter's output back as line edits, so marks, the jump list
+   * and decorations ride through it, `u` undoes it alone, and the caret
+   * stays on its character (`applyEdits` splits the edit over it).
    */
   #putFormatted(after) {
-    const ed = this.editor;
-    const caret = ed.cursor;
-    const { row, col } = ed.cursorPoint();
-    const edits = editsBetween(ed.text(), after);
-    this.applyEdits(edits);
-    if (!edits.some(({ from, to }) => from <= caret && caret < to)) return;
-    const buffer = ed.buffer;
-    const target = Math.min(row, buffer.rowCount - 1);
-    ed.jumpTo(Math.min(buffer.rowStart(target) + col, buffer.rowContentEnd(target)));
+    this.applyEdits(editsBetween(this.editor.text(), after));
   }
 
   // -- host access -----------------------------------------------------
