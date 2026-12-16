@@ -2661,3 +2661,107 @@ test("Ctrl-E cancels debounced and in-flight completion requests, stays closed u
   await waitFor("comp.isOpen");
   assert.equal(await page("comp.items[0].label"), "flow");
 });
+
+test("accepting a completion ending in a trigger character re-triggers completion, and server-declared space triggers only when declared (B2)", async () => {
+  await page(`(async () => {
+    const { attachLsp, LspClient } = await import("../../src/index.js");
+    window.attachLsp = attachLsp;
+    window.LspClient = LspClient;
+  })()`);
+
+  // 1. Server declares [":", " "]: accepting "stream:" re-triggers with triggerCharacter ":",
+  //    accepting "login" does not, and typing " " triggers with triggerCharacter " ".
+  await page(`(async () => {
+    mount({ text: "" });
+    window.seenContexts = [];
+    const ch = new MessageChannel();
+    let doc = "";
+    ch.port2.onmessage = ({ data: msg }) => {
+      if (msg.method === "initialize") {
+        ch.port2.postMessage({
+          jsonrpc: "2.0",
+          id: msg.id,
+          result: { capabilities: { completionProvider: { triggerCharacters: [":", " "] } } },
+        });
+      } else if (msg.method === "textDocument/didOpen") {
+        doc = msg.params.textDocument.text;
+      } else if (msg.method === "textDocument/didChange") {
+        doc = msg.params.contentChanges[0].text;
+      } else if (msg.method === "textDocument/completion") {
+        window.seenContexts.push({ doc, ctx: msg.params.context });
+        let items = [];
+        if (doc === "str") items = [{ label: "stream:" }];
+        else if (doc === "stream:") items = [{ label: "checkout" }, { label: "login" }];
+        else if (doc.endsWith(" ")) items = [{ label: "where" }];
+        ch.port2.postMessage({ jsonrpc: "2.0", id: msg.id, result: { isIncomplete: false, items } });
+      }
+    };
+    window.client1 = new LspClient(ch.port1);
+    window.lsp1 = await attachLsp(editor, window.client1, {
+      uri: "file:///b2.kk",
+      semanticTokens: false,
+      debounceMs: 0,
+      filter: false,
+    });
+    editor.focus();
+  })()`);
+  await page('editor.handle("i"); editor.handle("s"); editor.handle("t"); editor.handle("r")');
+  await waitFor("lsp1.completion.isOpen && lsp1.completion.items[0]?.label === 'stream:'");
+  await page('editor.handle("<Tab>")');
+  assert.equal(await page("editor.text()"), "stream:");
+  // Re-triggered automatically as if ":" had been typed.
+  await waitFor("lsp1.completion.isOpen && lsp1.completion.items[0]?.label === 'checkout'");
+  assert.deepEqual(await page("window.seenContexts.at(-1)"), {
+    doc: "stream:",
+    ctx: { triggerKind: 2, triggerCharacter: ":" },
+  });
+
+  // Accepting a non-trigger completion ("checkout") stays closed and does not re-trigger.
+  await page("window.beforeAccept = window.seenContexts.length; editor.handle('<Tab>')");
+  assert.equal(await page("editor.text()"), "stream:checkout");
+  await delay(40);
+  assert.equal(await page("lsp1.completion.isOpen"), false);
+  assert.equal(await page("window.seenContexts.length"), await page("window.beforeAccept"));
+
+  // Typing space when declared in triggerCharacters triggers completion with triggerCharacter " ".
+  await page('editor.handle(" ")');
+  await waitFor("lsp1.completion.isOpen && lsp1.completion.items[0]?.label === 'where'");
+  assert.deepEqual(await page("window.seenContexts.at(-1)"), {
+    doc: "stream:checkout ",
+    ctx: { triggerKind: 2, triggerCharacter: " " },
+  });
+  await page("lsp1.destroy(); client1.dispose()");
+
+  // 2. Host/server that does NOT declare " " sees no change: space closes and does not request.
+  await page(`(async () => {
+    mount({ text: "" });
+    window.noSpaceCalls = [];
+    const ch = new MessageChannel();
+    ch.port2.onmessage = ({ data: msg }) => {
+      if (msg.method === "initialize") {
+        ch.port2.postMessage({
+          jsonrpc: "2.0",
+          id: msg.id,
+          result: { capabilities: { completionProvider: { triggerCharacters: [":"] } } },
+        });
+      } else if (msg.method === "textDocument/completion") {
+        window.noSpaceCalls.push(msg.params.context);
+        ch.port2.postMessage({ jsonrpc: "2.0", id: msg.id, result: { isIncomplete: false, items: [{ label: "status" }] } });
+      }
+    };
+    window.client2 = new LspClient(ch.port1);
+    window.lsp2 = await attachLsp(editor, window.client2, {
+      uri: "file:///b2-nospace.kk",
+      semanticTokens: false,
+      debounceMs: 0,
+    });
+    editor.focus();
+  })()`);
+  await page('editor.handle("i"); editor.handle("s")');
+  await waitFor("lsp2.completion.isOpen");
+  await page("window.callsBeforeSpace = window.noSpaceCalls.length; editor.handle(' ')");
+  await delay(40);
+  assert.equal(await page("lsp2.completion.isOpen"), false, "undeclared space must close the popup");
+  assert.equal(await page("window.noSpaceCalls.length"), await page("window.callsBeforeSpace"), "undeclared space must not request completion");
+  await page("lsp2.destroy(); client2.dispose()");
+});

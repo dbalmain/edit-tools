@@ -341,6 +341,17 @@ export function attachCompletion(editor, options) {
       accepting = false;
     }
     editor.render();
+    // If the accepted completion ends in a trigger character (e.g. `stream:`),
+    // request completions again as if that character had just been typed.
+    const acceptedLast = newText.length > 0 ? ([...newText].at(-1) ?? "") : "";
+    if (
+      editor.mode === "insert" &&
+      acceptedLast &&
+      triggerCharacters.has(acceptedLast) &&
+      prefixInfo().lastChar === acceptedLast
+    ) {
+      request({ triggerKind: 2, triggerCharacter: acceptedLast });
+    }
     return true;
   }
 
