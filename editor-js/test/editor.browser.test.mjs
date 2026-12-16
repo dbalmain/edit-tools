@@ -2489,3 +2489,117 @@ test("a live editor and its attach handles have every member types/index.d.ts de
   // Positive control: the check sees declared members at all.
   assert.ok(members.VimEditor.includes("jumpTo") && members.LspBinding.includes("refreshTokens"));
 });
+
+test("filter: false keeps the popup visible as stale on typing, never commits stale items, and closes on empty fresh response (B5)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../src/completion.js");
+    mount({ text: "" });
+    window.pendingResolve = null;
+    window.comp = attachCompletion(editor, {
+      filter: false,
+      debounceMs: 250,
+      triggerCharacters: ["."],
+      complete: ({ text }) => new Promise((resolve) => {
+        window.pendingResolve = () => {
+          if (text === ".p.") resolve([{ label: ".p.event" }, { label: ".p.flow" }]);
+          else if (text === ".p.f") resolve([{ label: ".p.flow", textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }, newText: ".p.flow" } }]);
+          else resolve([]);
+        };
+      }),
+    });
+    editor.focus();
+  })()`);
+  await key("i", "KeyI", 73, "i");
+  await key(".", "Period", 190, ".");
+  await key("p", "KeyP", 80, "p");
+  await key(".", "Period", 190, ".");
+  await waitFor("typeof window.pendingResolve === 'function'");
+  await page("window.pendingResolve(); window.pendingResolve = null");
+  await waitFor("comp.isOpen && !comp.popupEl.hidden && comp.popupEl.dataset.stale === undefined");
+
+  // Narrow with 'f': popup stays open and visible, marked stale, and refuses commit.
+  await key("f", "KeyF", 70, "f");
+  assert.deepEqual(await page(`({
+    open: comp.isOpen,
+    hidden: comp.popupEl.hidden,
+    stale: comp.popupEl.dataset.stale,
+    accepted: comp.accept(),
+  })`), { open: true, hidden: false, stale: "true", accepted: false });
+  await click(".vici-completion-item");
+  assert.equal(await page("editor.text()"), ".p.f", "clicking a stale item must not commit it");
+
+  // Type 'z' so fresh response is empty -> popup closes when fresh response lands.
+  await key("z", "KeyZ", 90, "z");
+  await waitFor("typeof window.pendingResolve === 'function'");
+  await page("window.pendingResolve(); window.pendingResolve = null");
+  await waitFor("!comp.isOpen");
+  assert.equal(await page("comp.popupEl.hidden"), true);
+});
+
+test("Tab and Ctrl-Y while a completion request is pending send at once and accept top item; another key cancels deferred accept without waiting (B5)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../src/completion.js");
+    window.attachCompletion = attachCompletion;
+  })()`);
+
+  for (const [label, pressAccept] of [
+    ["Tab", () => key("Tab", "Tab", 9)],
+    ["Ctrl-Y", () => key("y", "KeyY", 89, undefined, 2)],
+  ]) {
+    await page(`mount({ text: "" });
+      window.calls = [];
+      window.comp = attachCompletion(editor, {
+        filter: false,
+        debounceMs: 5000,
+        triggerCharacters: ["."],
+        complete: ({ text }) => {
+          window.calls.push(text);
+          if (text === ".") return [{ label: ".event" }, { label: ".flow" }];
+          if (text === ".fl") return [{
+            label: ".flow",
+            textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } }, newText: ".flow" },
+          }];
+          return [];
+        },
+      });
+      editor.focus();`);
+    await key("i", "KeyI", 73, "i");
+    await key(".", "Period", 190, ".");
+    await page("comp.open()");
+    await waitFor("comp.isOpen");
+
+    // Fast type 'f', 'l' during 5000ms debounce, then press Tab / Ctrl-Y.
+    await key("f", "KeyF", 70, "f");
+    await key("l", "KeyL", 76, "l");
+    assert.equal(await page("comp.popupEl.dataset.stale"), "true", `${label}: popup marked stale`);
+    await pressAccept();
+    // Must resolve immediately without waiting for the 5000ms debounce!
+    await waitFor("editor.text() === '.flow'");
+    assert.equal(await page("comp.isOpen"), false, `${label}: popup closes after deferred accept`);
+    assert.deepEqual(await page("window.calls.at(-1)"), ".fl");
+  }
+
+  // Any other key cancels the deferred accept and acts immediately without waiting.
+  await page(`mount({ text: "" });
+    window.resolvers = [];
+    window.comp = attachCompletion(editor, {
+      filter: false,
+      debounceMs: 5000,
+      complete: ({ text }) => new Promise((resolve) => {
+        window.resolvers.push({ text, resolve });
+      }),
+    });
+    editor.focus();`);
+  await key("i", "KeyI", 73, "i");
+  await key("f", "KeyF", 70, "f");
+  await key("l", "KeyL", 76, "l");
+  await key("Tab", "Tab", 9);
+  await waitFor("window.resolvers.length === 1 && window.resolvers[0].text === 'fl'");
+  // Type 'o' while the deferred-accept request for 'fl' is still in flight.
+  await key("o", "KeyO", 79, "o");
+  assert.equal(await page("editor.text()"), "flo", "ordinary typing must never wait on a pending completion");
+  // Resolving the old 'fl' request must NOT accept it.
+  await page(`window.resolvers[0].resolve([{ label: "flow" }])`);
+  await delay(30);
+  assert.equal(await page("editor.text()"), "flo");
+});

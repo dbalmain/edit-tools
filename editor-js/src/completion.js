@@ -114,8 +114,10 @@ export function attachCompletion(editor, options) {
   let items = [];
   let selectedIndex = -1;
   let open = false;
+  let stale = false;
   let requestId = 0;
   let timer = null;
+  let pendingRequest = null;
   let accepting = false;
 
   function prefixInfo() {
@@ -132,6 +134,9 @@ export function attachCompletion(editor, options) {
     clearTimeout(timer);
     timer = null;
     requestId += 1;
+    pendingRequest = null;
+    stale = false;
+    delete popupEl.dataset.stale;
     if (!open && items.length === 0) return;
     open = false;
     items = [];
@@ -140,13 +145,41 @@ export function attachCompletion(editor, options) {
     popupEl.textContent = "";
   }
 
+  function markStale() {
+    if (!open) return;
+    stale = true;
+    selectedIndex = -1;
+    popupEl.dataset.stale = "true";
+    for (const row of popupEl.children) {
+      if (row.getAttribute("aria-selected") === "true") {
+        row.setAttribute("aria-selected", "false");
+      }
+    }
+  }
+
+  function hasCurrentPending() {
+    return (
+      pendingRequest !== null &&
+      pendingRequest.text === editor.text() &&
+      pendingRequest.cursor === editor.cursor
+    );
+  }
+
   /** Synchronously drop open items that no longer match the buffer (Findings 2.2.3, 2.4). */
-  function refilterOpenItems() {
+  function refilterOpenItems(willRequest) {
     const { prefix, lastChar } = prefixInfo();
+    if (!filterItems) {
+      // With server-side filtering (`filter: false`), keep the popup visible
+      // but marked stale while the fresh request is pending so typing does not
+      // flicker the popup closed on every keystroke. Stale items can never be
+      // committed.
+      if (willRequest) markStale();
+      else close();
+      return;
+    }
     if (
       prefix.length === 0 ||
       prefix.length < minPrefix ||
-      !filterItems ||
       (lastChar && triggerCharacters.has(lastChar))
     ) {
       close();
@@ -221,6 +254,7 @@ export function attachCompletion(editor, options) {
       row.addEventListener("mousedown", (event) => {
         // Keep focus inside `.vici-view` so clicking an item never fires a blur.
         event.preventDefault();
+        if (stale) return;
         selectedIndex = index;
         accept();
       });
@@ -246,7 +280,7 @@ export function attachCompletion(editor, options) {
   }
 
   function accept() {
-    if (!open || items.length === 0) return false;
+    if (!open || stale || items.length === 0) return false;
     // No explicit selection means item 0 for Tab/C-y/click/programmatic
     // accepts; <CR> never reaches here in that state (see onKey).
     const item = items[selectedIndex >= 0 ? selectedIndex : 0];
@@ -319,11 +353,37 @@ export function attachCompletion(editor, options) {
     tabFallback = false,
   } = {}) {
     clearTimeout(timer);
+    timer = null;
     const id = ++requestId;
+    const req = {
+      id,
+      text: editor.text(),
+      cursor: editor.cursor,
+      sent: false,
+      acceptOnArrive: false,
+      selectFirst,
+      selectLast,
+      tabFallback,
+      sendNow() {
+        if (req.sent || req.id !== requestId) return;
+        req.sent = true;
+        clearTimeout(timer);
+        timer = null;
+        run();
+      },
+    };
+    pendingRequest = req;
     const run = async () => {
-      if (id !== requestId || editor.mode !== "insert") return;
+      if (id !== requestId || editor.mode !== "insert") {
+        if (pendingRequest === req) pendingRequest = null;
+        return;
+      }
       const text = editor.text();
       const cursor = editor.cursor;
+      if (text !== req.text || cursor !== req.cursor) {
+        if (pendingRequest === req) pendingRequest = null;
+        return;
+      }
       const position = byteOffsetToPosition(text, cursor);
       const { prefix } = prefixInfo();
       let raw;
@@ -332,7 +392,7 @@ export function attachCompletion(editor, options) {
       } catch {
         if (id === requestId) {
           const canFallBack =
-            tabFallback && editor.mode === "insert" && editor.text() === text && editor.cursor === cursor;
+            req.tabFallback && editor.mode === "insert" && editor.text() === text && editor.cursor === cursor;
           close();
           if (canFallBack) {
             editor.dispatch("<Tab>", { autoIndent: false });
@@ -341,6 +401,7 @@ export function attachCompletion(editor, options) {
         }
         return;
       }
+      if (pendingRequest === req) pendingRequest = null;
       if (id !== requestId || editor.mode !== "insert" || editor.text() !== text || editor.cursor !== cursor) {
         return;
       }
@@ -358,7 +419,7 @@ export function attachCompletion(editor, options) {
         // tab, not a swallowed keystroke (review Finding 3.4) -- but only
         // when nothing has been typed over it in the meantime.
         const canFallBack =
-          tabFallback && editor.mode === "insert" && editor.text() === text && editor.cursor === cursor;
+          req.tabFallback && editor.mode === "insert" && editor.text() === text && editor.cursor === cursor;
         close();
         if (canFallBack) {
           editor.dispatch("<Tab>", { autoIndent: false });
@@ -366,8 +427,19 @@ export function attachCompletion(editor, options) {
         }
         return;
       }
+      if (req.acceptOnArrive) {
+        items = list;
+        open = true;
+        stale = false;
+        delete popupEl.dataset.stale;
+        selectedIndex = 0;
+        accept();
+        return;
+      }
       const prevSelected =
-        !selectLast && !selectFirst && open && selectedIndex >= 0 ? items[selectedIndex] : undefined;
+        !req.selectLast && !req.selectFirst && open && !stale && selectedIndex >= 0
+          ? items[selectedIndex]
+          : undefined;
       // Identity among duplicate labels is the nth occurrence in the list
       // the user navigated (possibly refiltered), not the first match.
       let prevOccurrence = -1;
@@ -379,15 +451,17 @@ export function attachCompletion(editor, options) {
       }
       items = list;
       open = true;
+      stale = false;
+      delete popupEl.dataset.stale;
       // Manual triggers select; auto-opened (typing) popups select
       // nothing until the user navigates (Finding 3.3). If the user
       // navigated during a pending debounce window, preserve that choice.
       // If that item (or its occurrence) is gone in the refreshed list,
       // fall back to noselect (-1) rather than clamping onto an unseen
       // item, so <CR> inserts a newline (report-03 Finding 2.1).
-      if (selectLast) {
+      if (req.selectLast) {
         selectedIndex = items.length - 1;
-      } else if (selectFirst) {
+      } else if (req.selectFirst) {
         selectedIndex = 0;
       } else if (prevSelected !== undefined) {
         selectedIndex = -1;
@@ -406,19 +480,23 @@ export function attachCompletion(editor, options) {
       renderPopup();
     };
     if (immediate || debounceMs <= 0) {
-      Promise.resolve().then(run);
+      Promise.resolve().then(() => req.sendNow());
     } else {
-      timer = setTimeout(run, debounceMs);
+      timer = setTimeout(() => req.sendNow(), debounceMs);
     }
   }
 
   const removeHook = editor.addHook({
     onKey(key) {
       if (editor.mode !== "insert") {
-        if (open) close();
+        if (open || pendingRequest) close();
         return false;
       }
-      if (open) {
+      if (pendingRequest && key !== "<Tab>" && key !== "<C-y>") {
+        pendingRequest.acceptOnArrive = false;
+        pendingRequest.tabFallback = false;
+      }
+      if (open && !stale) {
         if (key === "<C-n>" || key === "<Down>") {
           select(1);
           return true;
@@ -456,6 +534,46 @@ export function attachCompletion(editor, options) {
         return false;
       }
 
+      if ((key === "<Tab>" || key === "<C-y>") && hasCurrentPending()) {
+        pendingRequest.acceptOnArrive = true;
+        if (!open && key === "<Tab>") pendingRequest.tabFallback = true;
+        pendingRequest.sendNow();
+        return true;
+      }
+      if (open && stale) {
+        if (key === "<C-e>") {
+          close();
+          return true;
+        }
+        if (key === "<Esc>" || key === "<C-c>" || key === "<CR>") {
+          close();
+          return false;
+        }
+        if (
+          key === "<Left>" ||
+          key === "<Right>" ||
+          key === "<Home>" ||
+          key === "<End>" ||
+          key === "<Up>" ||
+          key === "<Down>"
+        ) {
+          close();
+          return false;
+        }
+        if (key === "<C-n>" && hasCurrentPending()) {
+          pendingRequest.selectFirst = true;
+          pendingRequest.selectLast = false;
+          pendingRequest.sendNow();
+          return true;
+        }
+        if (key === "<C-p>" && hasCurrentPending()) {
+          pendingRequest.selectLast = true;
+          pendingRequest.selectFirst = false;
+          pendingRequest.sendNow();
+          return true;
+        }
+      }
+
       // Popup closed in insert mode: vi completion triggers.
       if (key === "<C-n>") {
         request({ triggerKind: 1, selectFirst: true, immediate: true });
@@ -483,16 +601,17 @@ export function attachCompletion(editor, options) {
         close();
         return;
       }
+      const { prefix, lastChar } = prefixInfo();
+      const isTrigger = Boolean(lastChar && triggerCharacters.has(lastChar));
+      const shouldRequest = isTrigger || (prefix.length > 0 && prefix.length >= minPrefix);
       // While a debounced re-request is pending, the open items are stale
       // against the new buffer: accepting one now would commit the wrong
       // item (or apply a textEdit range computed before this keystroke).
-      // Re-filter synchronously against the new prefix -- dropping
-      // textEdit items outright, and everything when the host asked for
-      // server-side ranking (`filter: false`) -- until the fresh response
-      // for the current buffer arrives (review Finding 2.2.3).
-      if (open) refilterOpenItems();
-      const { prefix, lastChar } = prefixInfo();
-      if (lastChar && triggerCharacters.has(lastChar)) {
+      // With `filter: true`, re-filter synchronously (dropping textEdit items).
+      // With `filter: false`, keep the popup visible as stale until the fresh
+      // response arrives, never letting a stale item be committed.
+      if (open) refilterOpenItems(shouldRequest);
+      if (isTrigger) {
         request({ triggerKind: 2, triggerCharacter: lastChar });
       } else if (prefix.length > 0 && prefix.length >= minPrefix) {
         // Never auto-request at empty prefix, even with minPrefix: 0: a
@@ -508,7 +627,7 @@ export function attachCompletion(editor, options) {
 
     onRender() {
       if (editor.mode !== "insert") {
-        if (open) close();
+        if (open || pendingRequest) close();
         return;
       }
       if (open) positionPopup();
@@ -519,7 +638,7 @@ export function attachCompletion(editor, options) {
     if (open) positionPopup();
   };
   const onBlur = () => {
-    if (open) close();
+    if (open || pendingRequest) close();
   };
   editor.view.addEventListener("scroll", onScroll);
   editor.view.addEventListener("blur", onBlur);

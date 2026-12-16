@@ -132,6 +132,7 @@
   line-height: 1.45;
 }
 .vici-completion[hidden] { display: none; }
+.vici-completion[data-stale="true"] { opacity: .6; }
 .vici-completion-item {
   display: flex;
   align-items: baseline;
