@@ -82,7 +82,13 @@ function linePrefixAtCursor(editor) {
  *   * `<CR>` accepts the selected item; `<Tab>` / `<C-y>` accept the
  *     selected item, or the first item when nothing is selected.
  *   * `<Esc>` and `<C-c>` dismiss the popup and leave insert mode, as in Vim.
- *   * `<C-e>` dismisses the popup without leaving insert mode.
+ *   * `<C-e>` dismisses the popup, or the request about to open one, without
+ *     leaving insert mode. It stays closed until the next edit.
+ *   * While an answer for the current buffer is awaited, `<Tab>` / `<C-y>` ask
+ *     for it at once and accept its first item when it lands. Any other input
+ *     takes that back, and a second `<Tab>` is a literal tab.
+ *   * With `filter: false` the open list stays up, marked stale, until the
+ *     server has answered for the new text. A stale item is never accepted.
  *
  * @param {import('./editor.js').VimEditor} editor
  * @param {object} options
@@ -119,6 +125,8 @@ export function attachCompletion(editor, options) {
   let timer = null;
   let pendingRequest = null;
   let accepting = false;
+  /** The buffer and caret the list was last requested for; it holds for no others. */
+  let asked = { text: "", cursor: 0 };
 
   function prefixInfo() {
     const before = linePrefixAtCursor(editor);
@@ -163,6 +171,13 @@ export function attachCompletion(editor, options) {
       pendingRequest.text === editor.text() &&
       pendingRequest.cursor === editor.cursor
     );
+  }
+
+  /** Anything but the awaited answer takes back a Tab or <C-y> still waiting for it. */
+  function cancelDeferred() {
+    if (pendingRequest === null) return;
+    pendingRequest.acceptOnArrive = false;
+    pendingRequest.tabFallback = false;
   }
 
   /** Synchronously drop open items that no longer match the buffer (Findings 2.2.3, 2.4). */
@@ -267,7 +282,7 @@ export function attachCompletion(editor, options) {
   }
 
   function select(delta) {
-    if (!open || items.length === 0) return;
+    if (!open || stale || items.length === 0) return;
     // From the no-selection state, forward selects the first item and
     // backward the last (Finding 3.3); otherwise step with wraparound.
     selectedIndex =
@@ -366,10 +381,10 @@ export function attachCompletion(editor, options) {
     clearTimeout(timer);
     timer = null;
     const id = ++requestId;
+    asked = { text: editor.text(), cursor: editor.cursor };
     const req = {
       id,
-      text: editor.text(),
-      cursor: editor.cursor,
+      ...asked,
       sent: false,
       acceptOnArrive: false,
       selectFirst,
@@ -385,16 +400,12 @@ export function attachCompletion(editor, options) {
     };
     pendingRequest = req;
     const run = async () => {
-      if (id !== requestId || editor.mode !== "insert") {
-        if (pendingRequest === req) pendingRequest = null;
-        return;
-      }
-      const text = editor.text();
-      const cursor = editor.cursor;
-      if (text !== req.text || cursor !== req.cursor) {
-        if (pendingRequest === req) pendingRequest = null;
-        return;
-      }
+      const { text, cursor } = req;
+      const current = () => editor.mode === "insert" && editor.text() === text && editor.cursor === cursor;
+      if (id !== requestId) return;
+      // Closed, not merely dropped: with no answer to come, a stale list
+      // would stay on screen for good.
+      if (!current()) return close();
       const position = byteOffsetToPosition(text, cursor);
       const { prefix } = prefixInfo();
       let raw;
@@ -402,8 +413,7 @@ export function attachCompletion(editor, options) {
         raw = await options.complete({ text, cursor, position, prefix, triggerKind, triggerCharacter });
       } catch {
         if (id === requestId) {
-          const canFallBack =
-            req.tabFallback && editor.mode === "insert" && editor.text() === text && editor.cursor === cursor;
+          const canFallBack = req.tabFallback && current();
           close();
           if (canFallBack) {
             editor.dispatch("<Tab>", { autoIndent: false });
@@ -412,10 +422,9 @@ export function attachCompletion(editor, options) {
         }
         return;
       }
-      if (pendingRequest === req) pendingRequest = null;
-      if (id !== requestId || editor.mode !== "insert" || editor.text() !== text || editor.cursor !== cursor) {
-        return;
-      }
+      if (id !== requestId) return;
+      if (!current()) return close();
+      pendingRequest = null;
       let list = Array.isArray(raw) ? raw : (raw?.items ?? []);
       if (filterItems && prefix.length > 0) {
         const needle = prefix.toLowerCase();
@@ -429,10 +438,8 @@ export function attachCompletion(editor, options) {
         // A Tab that asked for completions and found none is a literal
         // tab, not a swallowed keystroke (review Finding 3.4) -- but only
         // when nothing has been typed over it in the meantime.
-        const canFallBack =
-          req.tabFallback && editor.mode === "insert" && editor.text() === text && editor.cursor === cursor;
         close();
-        if (canFallBack) {
+        if (req.tabFallback) {
           editor.dispatch("<Tab>", { autoIndent: false });
           editor.render();
         }
@@ -503,10 +510,7 @@ export function attachCompletion(editor, options) {
         if (open || pendingRequest) close();
         return false;
       }
-      if (pendingRequest && key !== "<Tab>" && key !== "<C-y>") {
-        pendingRequest.acceptOnArrive = false;
-        pendingRequest.tabFallback = false;
-      }
+      if (key !== "<Tab>" && key !== "<C-y>") cancelDeferred();
       if (key === "<C-e>" && (open || pendingRequest !== null)) {
         close();
         return true;
@@ -546,6 +550,12 @@ export function attachCompletion(editor, options) {
       }
 
       if ((key === "<Tab>" || key === "<C-y>") && hasCurrentPending()) {
+        if (key === "<Tab>" && pendingRequest.acceptOnArrive) {
+          // A second Tab stops waiting and is a literal tab, so a server that
+          // never answers cannot hold the key.
+          close();
+          return false;
+        }
         pendingRequest.acceptOnArrive = true;
         if (!open && key === "<Tab>") pendingRequest.tabFallback = true;
         pendingRequest.sendNow();
@@ -556,24 +566,19 @@ export function attachCompletion(editor, options) {
           close();
           return false;
         }
-        if (
-          key === "<Left>" ||
-          key === "<Right>" ||
-          key === "<Home>" ||
-          key === "<End>" ||
-          key === "<Up>" ||
-          key === "<Down>"
-        ) {
+        if (key === "<Left>" || key === "<Right>" || key === "<Home>" || key === "<End>") {
           close();
           return false;
         }
-        if (key === "<C-n>" && hasCurrentPending()) {
+        // Stepping through a list that is being refreshed selects in the
+        // fresh one; the arrows do as they do on any visible list.
+        if ((key === "<C-n>" || key === "<Down>") && hasCurrentPending()) {
           pendingRequest.selectFirst = true;
           pendingRequest.selectLast = false;
           pendingRequest.sendNow();
           return true;
         }
-        if (key === "<C-p>" && hasCurrentPending()) {
+        if ((key === "<C-p>" || key === "<Up>") && hasCurrentPending()) {
           pendingRequest.selectLast = true;
           pendingRequest.selectFirst = false;
           pendingRequest.sendNow();
@@ -637,6 +642,9 @@ export function attachCompletion(editor, options) {
         if (open || pendingRequest) close();
         return;
       }
+      // A host's jumpTo moves the caret with no key and no edit. (A changed
+      // text is an edit drawn before its `onEdit`, which deals with it.)
+      if ((open || pendingRequest) && editor.cursor !== asked.cursor && editor.text() === asked.text) close();
       if (open) positionPopup();
     },
   });
@@ -649,6 +657,11 @@ export function attachCompletion(editor, options) {
   };
   editor.view.addEventListener("scroll", onScroll);
   editor.view.addEventListener("blur", onBlur);
+  // Input that never reaches `onKey` and need not edit: a click, the start of
+  // an IME composition, a paste of nothing.
+  const DEFERRED_CANCELS = ["mousedown", "compositionstart", "paste"];
+  for (const type of DEFERRED_CANCELS) editor.view.addEventListener(type, cancelDeferred);
+  popupEl.addEventListener("mousedown", cancelDeferred);
 
   return {
     get isOpen() {
@@ -676,6 +689,7 @@ export function attachCompletion(editor, options) {
       removeHook();
       editor.view.removeEventListener("scroll", onScroll);
       editor.view.removeEventListener("blur", onBlur);
+      for (const type of DEFERRED_CANCELS) editor.view.removeEventListener(type, cancelDeferred);
       popupEl.remove();
     },
   };

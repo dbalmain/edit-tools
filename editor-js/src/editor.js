@@ -261,30 +261,39 @@ export class VimEditor {
    * Route plain-text clipboard pastes through vici without letting the browser
    * mutate the DOM. Insert and replace modes commit through vici's insert
    * session (no auto-indent, one undoable edit, `.` replays the pasted text);
-   * normal mode inserts at the cursor as one undo step via `applyEdits` so a
-   * user landing on a page and pressing Ctrl+V gets their text without a
-   * spurious mode transition. Empty or non-text (e.g. image) clipboards do
+   * normal mode inserts before the cursor as one undo step via `applyEdits`,
+   * leaving the caret after the text (gvim's Ctrl+V, `"+gP`), so a user
+   * landing on a page and pressing Ctrl+V gets their text without a spurious
+   * mode transition. Nothing is pasted in visual mode, on the ex line, or
+   * while a command is half typed: `/` patterns and leader sequences live in
+   * pending keys, and text landing in the buffer under them is not what the
+   * user was typing at. An empty or non-text (e.g. image) clipboard does
    * nothing.
    */
   #onPaste(event) {
     event.preventDefault();
-    if (this.ex !== null) return;
+    if (this.ex !== null || this.leaderPending || this.editor.pendingKeys().length > 0) return;
     const raw = event.clipboardData?.getData("text/plain");
     if (!raw) return;
-    const text = raw.replace(/\r\n?/g, "\n");
+    const mode = this.editor.mode;
+    if (mode !== INSERT && mode !== REPLACE && mode !== NORMAL) return;
     if (this.composing) {
+      // The paste replaces the preedit, which the redraw below takes off the
+      // screen. Marked committed, so that a compositionend still to come
+      // cannot add it after the pasted text.
       this.composing = false;
-      this.committed = false;
+      this.committed = true;
       this.forgetView();
     }
-    const mode = this.editor.mode;
-    if (mode === INSERT || mode === REPLACE) {
-      if (this.commitText(text)) this.render();
-    } else if (mode === NORMAL) {
+    this.message = "";
+    if (mode === NORMAL) {
       const at = this.editor.cursor;
+      const text = raw.replace(/\r\n?/g, "\n");
       this.applyEdits([{ from: at, to: at, text }], { cursorAfter: 0 });
-      this.render();
+    } else {
+      this.commitText(raw);
     }
+    this.render();
   }
 
   /** Whether vici's keymap binds `key` in the current mode's layer. */
@@ -416,11 +425,15 @@ export class VimEditor {
     }
   }
 
-  /** Report the edits of one dispatch, unless they left the text unchanged. */
+  /**
+   * Report the edits of one dispatch, unless they left the text unchanged.
+   * Inside a batch that comparison is left to the batch's end: making the
+   * whole text for every key of a large paste is quadratic in its length.
+   */
   #afterEdit(edits, beforeText) {
-    if (edits.length === 0 || this.editor.text() === beforeText) return;
+    if (edits.length === 0) return;
     if (this.#batchDepth > 0) this.#batchEdits.push(...edits);
-    else this.onEdited(edits);
+    else if (this.editor.text() !== beforeText) this.onEdited(edits);
   }
 
   focus() {
@@ -675,7 +688,7 @@ export class VimEditor {
     // Before the key, not after: `>>` shifts by the width in force where the
     // cursor already is, the same way it would in a file of that language.
     this.applySyntax();
-    const beforeText = this.editor.text();
+    const beforeText = this.#batchDepth > 0 ? null : this.editor.text();
     const wasInsert = this.editor.mode === INSERT;
     const effects = this.editor.handleKey(key);
     const edits = [];

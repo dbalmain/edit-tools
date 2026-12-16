@@ -854,6 +854,99 @@ test("Ctrl+V is left to the browser when vici has no binding for <C-v> in the cu
   ]);
 });
 
+/** Dispatch a paste event holding `text`, as a browser menu's Paste does. */
+async function paste(text) {
+  await page(`(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", ${JSON.stringify(text)});
+    editor.view.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+  })()`);
+}
+
+/** Press Ctrl+V with the editing command Chromium binds to it, so it pastes the real clipboard. */
+async function ctrlV() {
+  const event = { key: "v", code: "KeyV", windowsVirtualKeyCode: 86, modifiers: 2 };
+  await command("Input.dispatchKeyEvent", { ...event, type: "keyDown", commands: ["paste"] });
+  await command("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
+}
+
+test("Ctrl+V pastes the real clipboard in insert, replace and normal mode, and nothing in visual mode, on the ex line or mid-command", async () => {
+  await page(`(() => {
+    const area = document.createElement("textarea");
+    area.value = "X\\n  Y";
+    document.body.append(area);
+    area.select();
+  })()`.replaceAll("\\", "\\"));
+  const copy = { key: "c", code: "KeyC", windowsVirtualKeyCode: 67, modifiers: 2 };
+  await command("Input.dispatchKeyEvent", { ...copy, type: "keyDown", commands: ["copy"] });
+  await command("Input.dispatchKeyEvent", { ...copy, type: "keyUp" });
+
+  for (const [keys, mode, expected] of [
+    [["i"], "insert", "X\n  Yabcd"],
+    [["R"], "replace", "X\n  Y"],
+    [[], "normal", "X\n  Yabcd"],
+    [["v"], "visual", "abcd"],
+    [[":"], "normal", "abcd"],
+    [["\\"], "normal", "abcd"],
+    [["/", "b"], "normal", "abcd"],
+    [["d"], "normal", "abcd"],
+  ]) {
+    await page(`mount({ text: "abcd" }); editor.focus(); for (const k of ${JSON.stringify(keys)}) editor.handle(k)`);
+    await ctrlV();
+    assert.deepEqual([await page("editor.mode"), await page("editor.text()")], [mode, expected], `after ${keys.join("")}`);
+    assert.equal(await page("editor.code.textContent.includes('X')"), expected !== "abcd", "the view shows the buffer");
+  }
+});
+
+test("a menu paste mid-command is ignored rather than landing under the pending keys", async () => {
+  for (const keys of [["\\"], ["/", "b"], ["d"]]) {
+    await page(`mount({ text: "abcd" }); editor.focus(); for (const k of ${JSON.stringify(keys)}) editor.handle(k)`);
+    await paste("X");
+    assert.equal(await page("editor.text()"), "abcd", keys.join(""));
+  }
+});
+
+test("normal-mode pastes follow one another: the caret is left after the text", async () => {
+  await page(`mount({ text: "world" }); editor.focus(); editor.message = "old"; editor.render()`);
+  await paste("a ");
+  assert.equal(await page("editor.messageEl.textContent"), "", "a paste clears the status message, as a key does");
+  await paste("b ");
+  assert.equal(await page("editor.text()"), "a b world");
+});
+
+test("a paste during an IME composition replaces the preedit, and the composition's end adds nothing", async () => {
+  for (const [keys, mode, expected] of [["A", "insert", "abcX"], ["", "normal", "Xabc"]]) {
+    await page(`mount({ text: "abc" }); editor.focus(); if (${JSON.stringify(keys)}) editor.handle(${JSON.stringify(keys)});
+      getSelection().collapseToStart();`);
+    await preedit("漢");
+    assert.equal(await page("editor.composing"), true);
+    await paste("X");
+    assert.equal(await page("editor.code.textContent.includes('漢')"), false, `${mode}: the preedit is gone from the view`);
+    await page(`editor.view.dispatchEvent(new CompositionEvent("compositionend", { data: "漢", bubbles: true }))`);
+    await assertState("editor", mode, expected);
+    // The next composition is a new one and does commit.
+    if (mode === "insert") {
+      await page("getSelection().collapseToStart()");
+      await preedit("字");
+      await command("Input.insertText", { text: "字" });
+      await assertState("editor", mode, "abcX字");
+    }
+  }
+});
+
+test("a paste does not build the whole text once per pasted character", async () => {
+  const calls = (length) => page(`(() => {
+    mount({ text: "" });
+    editor.handle("i");
+    const real = editor.editor.text;
+    let calls = 0;
+    editor.editor.text = function () { calls += 1; return real.call(this); };
+    editor.commitText("x".repeat(${length}));
+    return calls;
+  })()`);
+  assert.equal(await calls(400), await calls(4));
+});
+
 test("an opted-in host can deliberately blur the editor", async () => {
   await page('mount({ extensionEscapeFallback: true }); editor.focus(); editor.handle("i"); editor.blur()');
   await delay(40);
@@ -2602,6 +2695,126 @@ test("Tab and Ctrl-Y while a completion request is pending send at once and acce
   await page(`window.resolvers[0].resolve([{ label: "flow" }])`);
   await delay(30);
   assert.equal(await page("editor.text()"), "flo");
+});
+
+/** Mount with a completion source the test answers by hand: `asks[i]({ text, resolve })`. */
+async function mountAsks(options = "{}") {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../src/completion.js");
+    mount({ text: "" });
+    window.asks = [];
+    window.comp = attachCompletion(editor, {
+      filter: false,
+      debounceMs: 0,
+      complete: ({ text }) => new Promise((resolve) => window.asks.push({ text, resolve })),
+      ...${options},
+    });
+    editor.focus();
+    editor.handle("i");
+  })()`);
+}
+
+for (const [what, act, expected] of [
+  ["nothing (control)", () => {}, "flow"],
+  ["another key", () => key("o", "KeyO", 79, "o"), "flo"],
+  ["a key vici ignores", () => key("k", "KeyK", 75, undefined, 2), "fl"],
+  ["a click in the view", () => click(".vici-view"), "fl"],
+  ["a click on the stale list", () => click(".vici-completion-item"), "fl"],
+  ["a cursor move by the host", () => page("editor.jumpTo(0); editor.jumpTo(2)"), "fl"],
+  ["a cursor move not yet drawn", () => page("editor.editor.jumpTo(0)"), "fl"],
+  ["blur", () => page("document.querySelector('#outside').focus()"), "fl"],
+  ["setText", () => page("editor.setText('fl'); editor.handle('A')"), "fl"],
+  ["an empty paste", () => paste(""), "fl"],
+  ["a paste", () => paste("x"), "flx"],
+  ["the start of a composition", () => page("getSelection().collapseToStart()").then(() => preedit("漢")), "fl"],
+]) {
+  test(`a deferred accept and ${what}`, async () => {
+    await mountAsks();
+    await key("f", "KeyF", 70, "f");
+    await waitFor("asks.length === 1");
+    await page("asks[0].resolve([{ label: 'first' }])");
+    await waitFor("comp.isOpen");
+    await key("l", "KeyL", 76, "l");
+    assert.equal(await page("comp.popupEl.dataset.stale"), "true");
+    await key("Tab", "Tab", 9);
+    await waitFor("asks.length === 2");
+    await act();
+    await page("asks[1].resolve([{ label: 'flow' }])");
+    await delay(30);
+    assert.equal(await page("editor.text()"), expected);
+    assert.equal(await page("comp.isOpen && comp.popupEl.dataset.stale === 'true' && asks.length === 2"), false,
+      "no list is left stale with no answer to come");
+  });
+}
+
+test("completion answers that arrive out of order: only the one for the current buffer counts", async () => {
+  await mountAsks();
+  await key("f", "KeyF", 70, "f");
+  await waitFor("asks.length === 1");
+  await key("l", "KeyL", 76, "l");
+  await waitFor("asks.length === 2");
+  await key("Tab", "Tab", 9);
+  await page("asks[0].resolve([{ label: 'first' }])");
+  await delay(30);
+  await assertState("editor", "insert", "fl");
+  assert.equal(await page("comp.isOpen"), false);
+  await page("asks[1].resolve([{ label: 'flow' }])");
+  await waitFor("editor.text() === 'flow'");
+
+  await mountAsks();
+  await key("f", "KeyF", 70, "f");
+  await waitFor("asks.length === 1");
+  await key("l", "KeyL", 76, "l");
+  await waitFor("asks.length === 2");
+  await page("asks[1].resolve([{ label: 'flow' }])");
+  await waitFor("comp.isOpen");
+  await page("asks[0].resolve([{ label: 'first' }])");
+  await delay(30);
+  assert.deepEqual(await page("comp.items.map((i) => i.label)"), ["flow"]);
+});
+
+test("a server that never answers does not hold Tab: the second press is a literal tab", async () => {
+  await mountAsks();
+  await key("f", "KeyF", 70, "f");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "insert", "f");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "insert", "f\t");
+  await key("Tab", "Tab", 9);
+  await assertState("editor", "insert", "f\t\t");
+});
+
+test("stepping through a stale list selects nothing stale: Down and Ctrl-N select the fresh list's first item, Up its last", async () => {
+  for (const [name, code, vk, modifiers, picked] of [
+    ["ArrowDown", "ArrowDown", 40, 0, 0], ["n", "KeyN", 78, 2, 0], ["ArrowUp", "ArrowUp", 38, 0, 1],
+  ]) {
+    await mountAsks();
+    await key("f", "KeyF", 70, "f");
+    await waitFor("asks.length === 1");
+    await page("asks[0].resolve([{ label: 'a' }, { label: 'b' }])");
+    await waitFor("comp.isOpen");
+    await key("l", "KeyL", 76, "l");
+    await page("comp.select(1)");
+    assert.equal(await page("comp.selectedIndex"), -1, "a stale item is never selected");
+    await key(name, code, vk, undefined, modifiers);
+    await waitFor("asks.length === 2");
+    await page("asks[1].resolve([{ label: 'flow' }, { label: 'flag' }])");
+    await waitFor("comp.isOpen && comp.popupEl.dataset.stale === undefined");
+    assert.equal(await page("comp.selectedIndex"), picked, name);
+    assert.equal(await page("editor.text()"), "fl");
+  }
+});
+
+test("a host that redraws from onChange does not close the stale list between keys", async () => {
+  await page(`window.remount = window.mount;
+    window.mount = (o) => window.remount({ ...o, onChange: () => window.editor?.render() })`);
+  await mountAsks();
+  await key("f", "KeyF", 70, "f");
+  await waitFor("asks.length === 1");
+  await page("asks[0].resolve([{ label: 'first' }])");
+  await waitFor("comp.isOpen");
+  await key("l", "KeyL", 76, "l");
+  assert.equal(await page("comp.isOpen"), true);
 });
 
 test("Ctrl-E cancels debounced and in-flight completion requests, stays closed until next edit, and passes through when idle (B4)", async () => {
