@@ -496,6 +496,10 @@ export function attachCompletion(editor, options) {
         pendingRequest.acceptOnArrive = false;
         pendingRequest.tabFallback = false;
       }
+      if (key === "<C-e>" && (open || pendingRequest !== null)) {
+        close();
+        return true;
+      }
       if (open && !stale) {
         if (key === "<C-n>" || key === "<Down>") {
           select(1);
@@ -519,10 +523,6 @@ export function attachCompletion(editor, options) {
           accept();
           return true;
         }
-        if (key === "<C-e>") {
-          close();
-          return true;
-        }
         if (key === "<Esc>" || key === "<C-c>") {
           close();
           return false;
@@ -541,10 +541,6 @@ export function attachCompletion(editor, options) {
         return true;
       }
       if (open && stale) {
-        if (key === "<C-e>") {
-          close();
-          return true;
-        }
         if (key === "<Esc>" || key === "<C-c>" || key === "<CR>") {
           close();
           return false;

@@ -2603,3 +2603,61 @@ test("Tab and Ctrl-Y while a completion request is pending send at once and acce
   await delay(30);
   assert.equal(await page("editor.text()"), "flo");
 });
+
+test("Ctrl-E cancels debounced and in-flight completion requests, stays closed until next edit, and passes through when idle (B4)", async () => {
+  await page(`(async () => {
+    const { attachCompletion } = await import("../../src/completion.js");
+    window.attachCompletion = attachCompletion;
+  })()`);
+
+  // 1. During debounce window: Ctrl-E cancels before complete() is ever called.
+  await page(`mount({ text: "" });
+    window.calls = 0;
+    window.seenKeys = [];
+    window.comp = attachCompletion(editor, {
+      debounceMs: 60,
+      complete: () => { window.calls += 1; return [{ label: "flow" }]; },
+    });
+    editor.addHook({ onKey: (k) => { window.seenKeys.push(k); } });
+    editor.focus();`);
+  await key("i", "KeyI", 73, "i");
+  // Idle in insert mode (nothing pending or open): Ctrl-E is left alone and reaches downstream hooks.
+  await key("e", "KeyE", 69, undefined, 2);
+  assert.deepEqual(await page("window.seenKeys"), ["i", "<C-e>"]);
+
+  await page("window.seenKeys = []");
+  await key("f", "KeyF", 70, "f");
+  await key("e", "KeyE", 69, undefined, 2);
+  await delay(120);
+  assert.equal(await page("comp.isOpen"), false, "popup must not open after Ctrl-E during debounce");
+  assert.equal(await page("window.calls"), 0, "debounced request must be cancelled before firing");
+  assert.equal(await page("window.seenKeys.includes('<C-e>')"), false, "Ctrl-E is consumed while cancelling");
+
+  // Next edit opens completions again.
+  await key("l", "KeyL", 76, "l");
+  await waitFor("comp.isOpen");
+  assert.equal(await page("comp.items[0].label"), "flow");
+
+  // 2. During an in-flight async request: Ctrl-E cancels it so late arrival stays closed.
+  await page(`mount({ text: "" });
+    window.resolvers = [];
+    window.comp = attachCompletion(editor, {
+      debounceMs: 0,
+      complete: () => new Promise((resolve) => window.resolvers.push(resolve)),
+    });
+    editor.focus();`);
+  await key("i", "KeyI", 73, "i");
+  await key("f", "KeyF", 70, "f");
+  await waitFor("window.resolvers.length === 1");
+  await key("e", "KeyE", 69, undefined, 2);
+  await page(`window.resolvers[0]([{ label: "flow" }])`);
+  await delay(30);
+  assert.equal(await page("comp.isOpen"), false, "late response after in-flight Ctrl-E must stay closed");
+
+  // Next edit opens again once resolved.
+  await key("l", "KeyL", 76, "l");
+  await waitFor("window.resolvers.length === 2");
+  await page(`window.resolvers[1]([{ label: "flow" }])`);
+  await waitFor("comp.isOpen");
+  assert.equal(await page("comp.items[0].label"), "flow");
+});
