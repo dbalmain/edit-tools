@@ -2042,6 +2042,77 @@ test("formatOnInsertLeave drops an answer when keys changed the buffer or the mo
   assert.deepEqual(result, ['{"cart":[1,2],  "total":}', "", '{"cart":[1,2],  "total":3}', "insert"]);
 });
 
+// A server that quotes a word sends one edit over the whole word, which
+// covers the caret Esc left on the word's last character.
+const QUOTE = `
+  window.whole = (a, b, newText) => ({ range: { start: { line: 0, character: a }, end: { line: 0, character: b } }, newText });
+`;
+
+test("formatOnInsertLeave keeps the caret on the last typed character when a whole-word replacement quotes it, and u undoes only the format", async () => {
+  const result = await page(`(async () => {
+    ${FORMAT_LSP}
+    ${QUOTE}
+    const out = [];
+    for (const word of ["login", "café"]) {
+      formatCalls.length = 0;
+      mount({ text: "" });
+      const lsp = await attachFormatLsp();
+      press("i", ...word, "<Esc>");
+      formatCalls[0].resolve([whole(0, word.length, '"' + word + '"')]); await settle();
+      out.push(editor.text(), editor.cursor);
+      press("u"); out.push(editor.text());
+      lsp.destroy();
+    }
+    return out;
+  })()`);
+  // Vim leaves the caret on the last inserted character: n, and é (bytes 4-5).
+  assert.deepEqual(result, ['"login"', 5, "login", '"café"', 4, "café"]);
+});
+
+test("formatOnInsertLeave: i lo Esc, then a gin Esc, appends after the o", async () => {
+  const result = await page(`(async () => {
+    ${FORMAT_LSP}
+    ${QUOTE}
+    mount({ text: "" });
+    const lsp = await attachFormatLsp();
+    press("i", "l", "o", "<Esc>");
+    formatCalls[0].resolve([whole(0, 2, '"lo"')]); await settle();
+    press("a", "g", "i", "n", "<Esc>");
+    formatCalls[1].resolve([]); await settle();
+    lsp.destroy();
+    return [editor.text(), editor.cursor];
+  })()`);
+  // With the caret pulled to the opening quote, "a" appends there: "ginlo".
+  assert.deepEqual(result, ['"login"', 5]);
+});
+
+test("formatOnInsertLeave: a replacement elsewhere leaves the caret on its character; one that deletes it puts the caret on the next", async () => {
+  const result = await page(`(async () => {
+    ${FORMAT_LSP}
+    ${QUOTE}
+    const out = [];
+    mount({ text: "cart logi" });
+    let lsp = await attachFormatLsp();
+    press("A", "n", "<Esc>");
+    formatCalls[0].resolve([whole(0, 4, '"cart"')]); await settle();
+    out.push(editor.text(), editor.cursor);
+    lsp.destroy();
+
+    formatCalls.length = 0;
+    mount({ text: "cart total" });
+    lsp = await attachFormatLsp();
+    press("0", "e", "a", ";", "<Esc>");
+    out.push(editor.cursor);
+    // One edit that recases the word and drops the ";": trimming keeps both
+    // changes, so the edit still covers the caret.
+    formatCalls[0].resolve([whole(0, 11, "Cart total")]); await settle();
+    out.push(editor.text(), editor.cursor);
+    lsp.destroy();
+    return out;
+  })()`);
+  assert.deepEqual(result, ['"cart" login', 11, 4, "Cart total", 4]);
+});
+
 test("formatOnInsertLeave: an answer that changes nothing leaves no undo step, and a server without formatting is never asked", async () => {
   const result = await page(`(async () => {
     ${FORMAT_LSP}
@@ -2078,15 +2149,15 @@ test("runFormat keeps the caret on its character across changes above and below 
   assert.deepEqual(result, ["# cart\na b\nqty 2\nc d", "2", { row: 2, col: 4 }, true]);
 });
 
-test("runFormat keeps the caret's row across a reindent of every line (vici 0.4.0 makes it one edit)", async () => {
+test("runFormat keeps the caret on its character across a reindent of every line (vici 0.4.0 makes it one edit)", async () => {
   const result = await page(`(async () => {
     ${DEFERRED_FORMAT}
     mount({ text: "fn f() {\\nx\\ny\\nz\\n}", leader: ",", format: deferredFormat });
     press("j", "j", ",", "F");
     calls[0].resolve("fn f() {\\n  x\\n  y\\n  z\\n}"); await settle();
-    return [editor.text(), editor.editor.cursorPoint().row];
+    return [editor.text(), editor.editor.cursorPoint()];
   })()`);
-  assert.deepEqual(result, ["fn f() {\n  x\n  y\n  z\n}", 2]);
+  assert.deepEqual(result, ["fn f() {\n  x\n  y\n  z\n}", { row: 2, col: 2 }]);
 });
 
 test("runFormat is its own undo step: u undoes the format, then the typing; a format that changes nothing leaves none", async () => {
