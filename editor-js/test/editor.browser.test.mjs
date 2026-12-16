@@ -2922,6 +2922,36 @@ test("a host that redraws from onChange does not close the stale list between ke
   assert.equal(await page("comp.isOpen"), true);
 });
 
+for (const width of [1440, 800, 400]) {
+  test(`the completion popup fits a ${width} px viewport, at the caret when there is room (B11)`, async () => {
+    await command("Emulation.setDeviceMetricsOverride", { width, height: 600, deviceScaleFactor: 1, mobile: false });
+    try {
+      await loadSheet();
+      const item = { label: ".payload.amount_total", kind: 5, detail: "100% of rows, number, for example 1250 or 99" };
+      // The caret at the first column, then near the right edge.
+      for (const columns of [0, Math.floor(width / 8) - 4]) {
+        await mountAsks();
+        await page(`editor.setText("x".repeat(${columns})); editor.handle("A")`);
+        await key("n", "KeyN", 78, undefined, 2);
+        await waitFor("asks.length > 0");
+        await page(`asks.at(-1).resolve([${JSON.stringify(item)}, { label: "b" }])`);
+        await waitFor("comp.isOpen");
+        const { popup, caret, view } = await page(`({
+          popup: comp.popupEl.getBoundingClientRect().toJSON(),
+          caret: editor.cursorEl.getBoundingClientRect().toJSON(),
+          view: document.documentElement.clientWidth,
+        })`);
+        assert.ok(popup.width > 220, `the popup is wider than the old guess: ${popup.width}`);
+        assert.ok(popup.left >= 0 && popup.right <= view, `${popup.left}..${popup.right} in ${view}`);
+        if (caret.left + popup.width < view - 4) assert.equal(popup.left, Math.max(4, caret.left));
+        else assert.ok(popup.right >= view - 5, "no further left than it has to be");
+      }
+    } finally {
+      await command("Emulation.clearDeviceMetricsOverride");
+    }
+  });
+}
+
 test("Ctrl-E cancels debounced and in-flight completion requests, stays closed until next edit, and passes through when idle (B4)", async () => {
   await page(`(async () => {
     const { attachCompletion } = await import("../../src/completion.js");

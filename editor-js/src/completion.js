@@ -233,9 +233,10 @@ export function attachCompletion(editor, options) {
   function positionPopup() {
     if (!open || !editor.cursorEl) return;
     const rect = editor.cursorEl.getBoundingClientRect();
-    const vw = window.innerWidth || document.documentElement.clientWidth || 800;
+    // `clientWidth` first: `innerWidth` counts a vertical scrollbar.
+    const vw = document.documentElement.clientWidth || window.innerWidth || 800;
     const vh = window.innerHeight || document.documentElement.clientHeight || 600;
-    popupEl.style.left = `${Math.max(4, Math.min(rect.left, vw - 220))}px`;
+    popupEl.style.left = `${Math.max(4, Math.min(rect.left, vw - popupEl.offsetWidth - 4))}px`;
     const belowTop = rect.bottom + 2;
     const popupHeight = popupEl.offsetHeight || 160;
     if (belowTop + popupHeight > vh - 8 && rect.top - popupHeight - 2 > 4) {
