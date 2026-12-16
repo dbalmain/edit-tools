@@ -2160,6 +2160,21 @@ test("runFormat keeps the caret on its character across a reindent of every line
   assert.deepEqual(result, ["fn f() {\n  x\n  y\n  z\n}", { row: 2, col: 2 }]);
 });
 
+test("runFormat past the character diff's bound keeps the caret's row and column", async () => {
+  const result = await page(`(async () => {
+    ${DEFERRED_FORMAT}
+    const rows = Array.from({ length: 700 }, (_, i) => "line " + i);
+    mount({ text: rows.join("\\n"), leader: ",", format: deferredFormat });
+    press("4", "0", "0", "G", "w", ",", "F");
+    // 1,400 inserted characters in one hunk: over the diff's bound of 1,000.
+    calls[0].resolve(rows.map((r) => "  " + r).join("\\n")); await settle();
+    return editor.editor.cursorPoint();
+  })()`);
+  // Row 399, column 5 ("line 399" had the caret on "399"); without the
+  // fallback vici puts it at the top of the hunk.
+  assert.deepEqual(result, { row: 399, col: 5 });
+});
+
 test("runFormat is its own undo step: u undoes the format, then the typing; a format that changes nothing leaves none", async () => {
   const result = await page(`(async () => {
     ${DEFERRED_FORMAT}
