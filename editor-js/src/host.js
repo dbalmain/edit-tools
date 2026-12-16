@@ -57,6 +57,9 @@ export function keyOf(event) {
   return event.key === "<" ? "<lt>" : event.key;
 }
 
+/** Whether `key` is Escape, under either of its spellings: Ctrl-[ is the same key to vi. */
+export const isEscape = (key) => key === "<Esc>" || key === "<C-[>";
+
 /**
  * The attributes that make the view an editable element to the page, and the
  * ones that stop anything treating it as a text field it may write into.

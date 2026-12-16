@@ -5,7 +5,7 @@
 // `setSpans`, `setDiagnostics`) and places its DOM chrome outside `.vici-view`
 // so `contenteditable`, native copy, and IME preedit stay untouched.
 
-import { sliceToByte } from "./host.js";
+import { isEscape, sliceToByte } from "./host.js";
 import {
   byteOffsetToPosition,
   rangeToByteSpan,
@@ -95,7 +95,8 @@ function commonPrefix(a, b) {
  *     literal tab, Finding 3.4).
  *   * `<CR>` accepts the selected item; `<Tab>` / `<C-y>` accept the
  *     selected item, or the first item when nothing is selected.
- *   * `<Esc>` and `<C-c>` dismiss the popup and leave insert mode, as in Vim.
+ *   * `<Esc>`, `<C-[>` and `<C-c>` dismiss the popup and go on to vici, which
+ *     leaves insert mode, as in Vim.
  *   * `<C-e>` dismisses the popup, or the request about to open one, without
  *     leaving insert mode. It stays closed until the next edit.
  *   * While an answer for the current buffer is awaited, `<Tab>` / `<C-y>` ask
@@ -529,6 +530,10 @@ export function attachCompletion(editor, options) {
         return false;
       }
       if (key !== "<Tab>" && key !== "<C-y>") cancelDeferred();
+      if ((isEscape(key) || key === "<C-c>") && (open || pendingRequest !== null)) {
+        close();
+        return false;
+      }
       if (key === "<C-e>" && (open || pendingRequest !== null)) {
         close();
         return true;
@@ -556,10 +561,6 @@ export function attachCompletion(editor, options) {
           accept();
           return true;
         }
-        if (key === "<Esc>" || key === "<C-c>") {
-          close();
-          return false;
-        }
         if (key === "<Left>" || key === "<Right>" || key === "<Home>" || key === "<End>") {
           close();
           return false;
@@ -580,7 +581,7 @@ export function attachCompletion(editor, options) {
         return true;
       }
       if (open && stale) {
-        if (key === "<Esc>" || key === "<C-c>" || key === "<CR>") {
+        if (key === "<CR>") {
           close();
           return false;
         }

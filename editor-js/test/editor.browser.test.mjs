@@ -2952,6 +2952,36 @@ for (const width of [1440, 800, 400]) {
   });
 }
 
+test("Ctrl-[ is Escape to the host: it closes the list, cancels a pending request, and leaves the ex line and a leader sequence (B7)", async () => {
+  // vici decides whether the mode ends; only the host's half is asserted.
+  const ctrlBracket = () => key("[", "BracketLeft", 219, undefined, 2);
+  await mountAsks();
+  await key("f", "KeyF", 70, "f");
+  await waitFor("asks.length === 1");
+  await page("asks[0].resolve([{ label: 'first' }])");
+  await waitFor("comp.isOpen");
+  await ctrlBracket();
+  assert.equal(await page("comp.isOpen"), false, "an open list closes");
+
+  await mountAsks();
+  await key("f", "KeyF", 70, "f");
+  await waitFor("asks.length === 1");
+  await ctrlBracket();
+  await page("asks[0].resolve([{ label: 'first' }])");
+  await delay(30);
+  assert.equal(await page("comp.isOpen"), false, "an awaited list never opens");
+
+  await page("mount(); editor.focus()");
+  await key(":", "Semicolon", 186, ":", 8);
+  await key("w", "KeyW", 87, "w");
+  await ctrlBracket();
+  assert.equal(await page("editor.ex"), null);
+  await key("\\", "Backslash", 220, "\\");
+  assert.equal(await page("editor.leaderPending"), true);
+  await ctrlBracket();
+  assert.deepEqual(await page("[editor.leaderPending, editor.message]"), [false, ""]);
+});
+
 test("Ctrl-E cancels debounced and in-flight completion requests, stays closed until next edit, and passes through when idle (B4)", async () => {
   await page(`(async () => {
     const { attachCompletion } = await import("../../src/completion.js");

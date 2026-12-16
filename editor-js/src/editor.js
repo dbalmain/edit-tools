@@ -26,6 +26,7 @@ import { splitAroundCaret } from "./caret-edits.js";
 import { NORMAL, INSERT, REPLACE, VISUAL, VISUAL_LINE, L_NORMAL, L_VISUAL, L_INSERT } from "@dbalmain/vici";
 import {
   keyOf,
+  isEscape,
   continuation,
   sliceToByte,
   EDITABLE,
@@ -807,7 +808,7 @@ export class VimEditor {
     this.leaderPending = false;
     if (key === "F") {
       this.runFormat();
-    } else if (key !== "<Esc>") {
+    } else if (!isEscape(key)) {
       this.message = `no mapping for ${this.options.leader}${keyText(key) ?? key}`;
     }
     this.render();
@@ -816,7 +817,7 @@ export class VimEditor {
   // -- the ex line -----------------------------------------------------
 
   exKey(key) {
-    if (key === "<Esc>") {
+    if (isEscape(key)) {
       this.ex = null;
     } else if (key === "<CR>") {
       const line = this.ex;
