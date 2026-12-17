@@ -228,8 +228,9 @@ server:
 - typing never waits for it;
 - `<Tab>` or `<C-y>` asks at once and accepts the first item when it lands. Any
   other input takes that back: a key, a click, a paste, a cursor move, blur or
-  `setText`. A second `<Tab>` stops waiting and is a literal tab, so a server
-  that never answers cannot hold the key;
+  `setText`. A second `<Tab>` stops waiting and is a literal tab; a second
+  `<C-y>` stops waiting and types nothing. A server that never answers cannot
+  hold the key;
 - `<C-e>` cancels it, and the popup stays closed until the next edit.
 
 With `filter: false` the open list stays up, dimmed, until the new answer

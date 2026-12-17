@@ -2938,6 +2938,18 @@ test("a server that never answers does not hold Tab: the second press is a liter
   await assertState("editor", "insert", "f\t\t");
 });
 
+test("a second Ctrl-Y while the server is silent cancels the wait and types nothing", async () => {
+  await mountAsks("{ debounceMs: 5000 }");
+  await key("s", "KeyS", 83, "s");
+  await key("y", "KeyY", 89, undefined, 2);
+  await key("y", "KeyY", 89, undefined, 2);
+  await assertState("editor", "insert", "s");
+  await page(`asks.at(-1).resolve([{ label: "NO", insertText: "NO" }])`);
+  await delay(30);
+  await assertState("editor", "insert", "s");
+  assert.equal(await page("comp.isOpen"), false);
+});
+
 test("stepping through a stale list selects nothing stale: Down and Ctrl-N select the fresh list's first item, Up its last", async () => {
   for (const [name, code, vk, modifiers, picked] of [
     ["ArrowDown", "ArrowDown", 40, 0, 0], ["n", "KeyN", 78, 2, 0], ["ArrowUp", "ArrowUp", 38, 0, 1],

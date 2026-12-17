@@ -199,7 +199,8 @@ function commonPrefix(a, b) {
  *     leaving insert mode. It stays closed until the next edit.
  *   * While an answer for the current buffer is awaited, `<Tab>` / `<C-y>` ask
  *     for it at once and accept its first item when it lands. Any other input
- *     takes that back, and a second `<Tab>` is a literal tab.
+ *     takes that back. A second `<Tab>` is a literal tab; a second `<C-y>`
+ *     cancels the wait and types nothing.
  *   * With `filter: false` the open list stays up, marked stale, until the
  *     server has answered for the new text. A stale item is never accepted.
  *
@@ -732,11 +733,11 @@ export function attachCompletion(editor, options) {
       }
 
       if ((key === "<Tab>" || key === "<C-y>") && hasCurrentPending()) {
-        if (key === "<Tab>" && pendingRequest.acceptOnArrive) {
-          // A second Tab stops waiting and is a literal tab, so a server that
-          // never answers cannot hold the key.
+        if (pendingRequest.acceptOnArrive) {
+          // A second Tab stops waiting and is a literal tab. A second <C-y>
+          // stops waiting and types nothing, so the unseen item never lands.
           close();
-          return false;
+          return key === "<C-y>";
         }
         pendingRequest.acceptOnArrive = true;
         if (!open && key === "<Tab>") pendingRequest.tabFallback = true;
