@@ -2971,6 +2971,32 @@ test("stepping through a stale list selects nothing stale: Down and Ctrl-N selec
   }
 });
 
+test("repeated Down or Up on a stale list counts into the fresh one", async () => {
+  for (const [keys, picked] of [
+    [["ArrowDown", "ArrowDown"], 1],
+    [["ArrowDown", "ArrowUp"], 1],
+    [["ArrowUp", "ArrowUp"], 0],
+  ]) {
+    await mountAsks();
+    await page(`editor.handle("<Esc>"); editor.setText("a\\nb\\nc"); editor.handle("i"); editor.handle("s")`);
+    await waitFor("asks.length >= 1");
+    await page(`asks.at(-1).resolve([{ label: "one" }, { label: "two" }])`);
+    await waitFor("comp.isOpen && comp.popupEl.dataset.stale === undefined");
+    assert.equal(await page("comp.selectedIndex"), -1, "an auto-opened list selects nothing");
+    await key("t", "KeyT", 84, "t");
+    assert.equal(await page("comp.popupEl.dataset.stale"), "true");
+    assert.equal(await page("editor.text()"), "sta\nb\nc");
+    for (const name of keys) {
+      await key(name, name, name === "ArrowDown" ? 40 : 38);
+    }
+    await waitFor("asks.length >= 2");
+    await page(`asks.at(-1).resolve([{ label: "one" }, { label: "two" }])`);
+    await waitFor("comp.isOpen && comp.popupEl.dataset.stale === undefined");
+    assert.equal(await page("comp.selectedIndex"), picked, keys.join(" "));
+    assert.equal(await page("editor.text()"), "sta\nb\nc");
+  }
+});
+
 test("a host that redraws from onChange does not close the stale list between keys", async () => {
   await page(`window.remount = window.mount;
     window.mount = (o) => window.remount({ ...o, onChange: () => window.editor?.render() })`);

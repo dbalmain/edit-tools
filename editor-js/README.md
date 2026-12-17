@@ -236,6 +236,8 @@ server:
 With `filter: false` the open list stays up, dimmed, until the new answer
 replaces it or, if it is empty, closes it. A stale item cannot be selected or
 accepted, so `accept()` returns `false` then even though `isOpen` is true.
+`<Down>` and `<Up>` while it is stale still count: two Downs select the second
+item of the fresh list. `<C-n>` and `<C-p>` select its first and last.
 
 Accepting an item whose text ends in a trigger character (`stream:`) asks again,
 as if that character had been typed. A space works as a trigger character when

@@ -572,6 +572,8 @@ export function attachCompletion(editor, options) {
       acceptOnArrive: false,
       selectFirst,
       selectLast,
+      /** Steps taken with Up/Down while this answer was still out. Replayed from nothing-selected. */
+      nav: [],
       tabFallback,
       sendNow() {
         if (req.sent || req.id !== requestId) return;
@@ -660,7 +662,19 @@ export function attachCompletion(editor, options) {
       // If that item (or its occurrence) is gone in the refreshed list,
       // fall back to noselect (-1) rather than clamping onto an unseen
       // item, so <CR> inserts a newline (report-03 Finding 2.1).
-      if (req.selectLast) {
+      if (req.nav.length > 0) {
+        // The same rule as `select`, from nothing selected. A net count is
+        // wrong: Down lands on the first item, and Up from there wraps.
+        selectedIndex = -1;
+        for (const delta of req.nav) {
+          selectedIndex =
+            selectedIndex < 0
+              ? delta > 0
+                ? 0
+                : items.length - 1
+              : (selectedIndex + delta + items.length) % items.length;
+        }
+      } else if (req.selectLast) {
         selectedIndex = items.length - 1;
       } else if (req.selectFirst) {
         selectedIndex = 0;
@@ -753,17 +767,20 @@ export function attachCompletion(editor, options) {
           close();
           return false;
         }
-        // Stepping through a list that is being refreshed selects in the
-        // fresh one; the arrows do as they do on any visible list.
-        if ((key === "<C-n>" || key === "<Down>") && hasCurrentPending()) {
-          pendingRequest.selectFirst = true;
+        // Arrows on a list that is being refreshed count, even after the
+        // request was sent, and select that far into the fresh list.
+        // Ctrl-N and Ctrl-P still mean its first and last item.
+        if ((key === "<Down>" || key === "<Up>") && hasCurrentPending()) {
+          pendingRequest.selectFirst = false;
           pendingRequest.selectLast = false;
+          pendingRequest.nav.push(key === "<Down>" ? 1 : -1);
           pendingRequest.sendNow();
           return true;
         }
-        if ((key === "<C-p>" || key === "<Up>") && hasCurrentPending()) {
-          pendingRequest.selectLast = true;
-          pendingRequest.selectFirst = false;
+        if ((key === "<C-n>" || key === "<C-p>") && hasCurrentPending()) {
+          pendingRequest.nav = [];
+          pendingRequest.selectFirst = key === "<C-n>";
+          pendingRequest.selectLast = key === "<C-p>";
           pendingRequest.sendNow();
           return true;
         }
