@@ -23,7 +23,7 @@ const caret = d.box(610, 715, 180, 90, "caret-edits.js\nkeeps the caret on\nits 
 
 d.zone(940, 470, 560, 400, "", { fill: "violet" });
 d.text(956, 832, "Language layer: parse, format, highlight", { size: 20, colour: "#6d28d9" });
-const langjs = d.box(970, 500, 500, 100, "web/js/lang.js\nparse(), formatText(), guestSpans(), syntaxOf()", { fill: "white", size: 17 });
+const langjs = d.box(970, 500, 500, 100, "web/js/lang.js, the browser adapter: parse(), formatText(),\nguestSpans(), syntaxOf() (editing rules), review cases", { fill: "white", size: 15 });
 const parser = d.box(970, 695, 150, 110, "Parser\nharness/\nts_*.mjs", { fill: "white", size: 16 });
 const fmt = d.box(1145, 695, 150, 110, "Formatter\nruntime-js/\nbundle.js", { fill: "white", size: 16 });
 const hl = d.box(1320, 695, 150, 110, "Highlighter\nruntime-js/\nhighlight.js", { fill: "white", size: 16 });

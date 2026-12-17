@@ -8,7 +8,7 @@ d.zone(0, 70, 1560, 520, "In the browser: web/js/lang.js", { fill: "violet" });
 const text = d.box(30, 150, 160, 110, "Text", { fill: "amber", size: 20 });
 const parse = d.box(270, 150, 240, 110, "parseDoc()\ntable-driven parser", W);
 const sec = d.box(590, 150, 260, 110, "attachSecondaries()\nmarkdown's inline text,\nwhen asked or needed", { ...W, dashed: true });
-const inj = d.box(930, 150, 260, 110, "injectAll()\ncode fences, each in\nits own language", { ...W, dashed: true });
+const inj = d.box(930, 150, 260, 110, "injectAll()\ncode fences in their own\nlanguage, where it can", { ...W, dashed: true });
 const tree = d.box(1270, 150, 250, 110, "Tree\nnode types and\nbyte offsets", { fill: "white", size: 18 });
 d.arrow(text, parse); d.arrow(parse, sec); d.arrow(sec, inj); d.arrow(inj, tree);
 const out = d.box(320, 420, 200, 110, "Formatted text,\nor a Refusal", { fill: "amber", size: 18 });

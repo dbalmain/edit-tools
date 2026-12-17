@@ -5,8 +5,9 @@ The browser editor is three layers:
 1. **vici** holds the text and decides what each key does. It draws nothing.
 2. **`editor-js/`** puts vici in a web page: the view, the `:` line, completion,
    diagnostics and a language-server client.
-3. **The language layer** parses, formats and highlights source text. It knows
-   nothing about editing.
+3. **The language layer** parses, formats and highlights source text. Its
+   browser adapter, `lang.js`, also supplies each language's indent width and
+   comment marker, and the formatter review data the demo pages show.
 
 The editor imports vici directly. The editor and the language layer meet only in
 a host page.
@@ -17,19 +18,21 @@ The code in `editor-js/` and the language layer never imports the other. A host
 page connects them, usually by passing a function such as `formatText` to the
 editor. Only their tests and the web pages use both.
 
-| Part                   | Where                                      | Runs in               | How a consumer gets it                           |
-| ---------------------- | ------------------------------------------ | --------------------- | ------------------------------------------------ |
-| vici                   | its own repo, [vici][vici]                 | anything; no DOM      | npm, `@dbalmain/vici`; also a Rust crate         |
-| The editor             | `editor-js/`                               | the browser           | git install of `editor-js/` at a pinned commit   |
-| Parser                 | `harness/ts_*.mjs`                         | browser and Node      | not packaged; `web/gen.py` copies it             |
-| Formatter, highlighter | `runtime-js/`, with a Rust twin in `rust/` | browser, Node, native | not packaged; `web/gen.py` copies the JavaScript |
-| Language registry      | `web/js/lang.js`                           | the browser           | not packaged                                     |
-| Markdown editor        | `web/js/markdown.js`                       | the browser           | not packaged                                     |
+| Part                   | Where                                                                    | Runs in               | How a consumer gets it                           |
+| ---------------------- | ------------------------------------------------------------------------ | --------------------- | ------------------------------------------------ |
+| vici                   | its own repo; [JS API][vici]                                             | anything; no DOM      | npm, `@dbalmain/vici`; also a Rust crate         |
+| The editor             | `editor-js/`                                                             | the browser           | git install of `editor-js/` at a pinned commit   |
+| Parser                 | `harness/ts_*.mjs`, with a Rust port in `rust/src/ts/` for corpus checks | browser and Node      | not packaged; `web/gen.py` copies it             |
+| Formatter, highlighter | `runtime-js/`, with a Rust twin in `rust/`                               | browser, Node, native | not packaged; `web/gen.py` copies the JavaScript |
+| Language registry      | `web/js/lang.js`                                                         | the browser           | not packaged                                     |
+| Markdown editor        | `web/js/markdown.js`                                                     | the browser           | not packaged                                     |
 
-[vici]: https://github.com/dbalmain/vici
+[vici]: https://github.com/dbalmain/vici/blob/main/js/README.md#api
 
-All layers count offsets in UTF-8 bytes. Only the language-server messages use
-UTF-16 positions, and `lsp-client.js` converts them.
+All layers count offsets in UTF-8 bytes. Positions shaped like LSP's
+(`{ line, character }`) count UTF-16 units wherever they appear, including the
+`position` that `attachCompletion` passes to your `complete` function beside the
+byte `cursor`. `lsp-client.js` converts between them.
 
 ## vici: the editing core
 
@@ -62,7 +65,8 @@ comment continuation and `\F` are all in `editor-js/`.
 
 The public API is [`types/index.d.ts`](../editor-js/types/index.d.ts), explained
 in [the package README](../editor-js/README.md). Anything not declared there is
-internal. `index.js` lists the exports; the rest of `src/` is:
+internal, except the stylesheet `editor.css` and the `--editor-*` variables it
+reads. `index.js` lists the exports; the rest of `src/` is:
 
 | File             | What it does                                                            | Uses                                    |
 | ---------------- | ----------------------------------------------------------------------- | --------------------------------------- |
@@ -109,16 +113,17 @@ browser test checks that `lsp.html` fetches none of it.
 
 ![LANGUAGE-LAYER: from text to formatted text and colours](diagrams/language-layer.svg)
 
-`web/js/lang.js` is the entry point in the browser. It fetches each language's
-files when first needed and keeps them.
+[`web/js/lang.js`](../web/js/lang.js) is the entry point in the browser. It
+fetches each language's files when first needed and keeps them, so all its
+functions return promises.
 
-| Function                                     | Returns                                                                                                     |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `parse(text, language, options)`             | a syntax tree, with code fences parsed in their own language                                                |
-| `formatText(text, language, width, options)` | formatted text; throws `Refusal` if the tree can't be formatted, or another error if a file can't be loaded |
-| `guestSpans(tree, guests)`                   | colours for code fences and other embedded regions only                                                     |
-| `syntaxOf(language)`                         | the language's name, indent width and line-comment marker, or `null`                                        |
-| `languages()`, `language(name)`              | the list of languages, or one entry                                                                         |
+| Function                                     | Returns                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `parse(text, language, options)`             | a syntax tree, with each code fence parsed in its own language when that language has a parse table and the fence parses |
+| `formatText(text, language, width, options)` | formatted text; throws `Refusal` if the tree can't be formatted, or another error if a file can't be loaded              |
+| `guestSpans(tree, guests)`                   | colours for code fences and other embedded regions only                                                                  |
+| `syntaxOf(language)`                         | the language's name, indent width and line-comment marker, or `null`                                                     |
+| `languages()`, `language(name)`              | the list of languages, or one entry                                                                                      |
 
 Behind it:
 
@@ -193,6 +198,17 @@ depends on its undo journal (point 3). Today the editor takes vici from npm, so
 when the editor needs new vici code, vici is released first and the editor
 updated after.
 
+A pinned editor commit does not pin vici. The editor asks for `^0.5.0` and its
+tests run against the version in `editor-js/pnpm-lock.yaml`. A project gets
+whatever vici its own lockfile records, so a vici patch release reaches it
+without a new editor commit.
+
+Keeping vici's JavaScript beside its Rust matters too. The JS tests read the
+Rust crate's fixture file and snapshots by relative path, and those are what
+keep the two implementations the same. So moving `editor-js/` into the vici repo
+keeps that, while moving vici's JS out to join the editor would split the tests
+from their data.
+
 **`editor-js/` and the language layer are separate at run time.** Projects already
 install `editor-js/` alone, at a pinned commit, without the language layer. But
 they share a layout, so moving `editor-js/` out would mean changing:
@@ -211,7 +227,8 @@ Wherever it lives, it needs both:
 - **`VimEditor`'s internals, and the editor's CSS classes.** It can stay in the
   same repo as `editor-js/`, or those internals can become a supported API, or
   compatible versions of both can be pinned and upgraded together.
-- **The language layer**: `lang.js` for parsing, embedded languages and colours,
+- **The language layer**: `lang.js` for parsing, embedded languages, colours and
+  each embedded language's editing rules,
   the shape of the parse tree, `formatText` for its page, and the generated
   parser files and data. These could be shipped to another repo as generated
   files, without making a new package.
