@@ -918,6 +918,33 @@ test("a menu paste mid-command is ignored rather than landing under the pending 
   }
 });
 
+test("Ctrl+V during a half-typed command leaves the command alone", async () => {
+  await page(`(() => {
+    const area = document.createElement("textarea");
+    area.value = "NO";
+    document.body.append(area);
+    area.select();
+  })()`);
+  const copy = { key: "c", code: "KeyC", windowsVirtualKeyCode: 67, modifiers: 2 };
+  await command("Input.dispatchKeyEvent", { ...copy, type: "keyDown", commands: ["copy"] });
+  await command("Input.dispatchKeyEvent", { ...copy, type: "keyUp" });
+
+  const cases = [
+    { keys: ["d"], pending: ["d"], leader: false },
+    { keys: ["\\"], pending: [], leader: true },
+    { keys: ["/", "q"], pending: ["/", "q"], leader: false },
+  ];
+  for (const { keys, pending, leader } of cases) {
+    await page(`mount({ text: "ab\\ncd" }); editor.focus(); for (const k of ${JSON.stringify(keys)}) editor.handle(k)`);
+    assert.deepEqual(await page("editor.editor.pendingKeys()"), pending, `before ${keys.join("")}`);
+    assert.equal(await page("editor.leaderPending"), leader, `before ${keys.join("")}`);
+    await ctrlV();
+    assert.equal(await page("editor.text()"), "ab\ncd", keys.join(""));
+    assert.deepEqual(await page("editor.editor.pendingKeys()"), pending, `after ${keys.join("")}`);
+    assert.equal(await page("editor.leaderPending"), leader, `after ${keys.join("")}`);
+  }
+});
+
 test("normal-mode pastes follow one another: the caret is left after the text", async () => {
   await page(`mount({ text: "world" }); editor.focus(); editor.message = "old"; editor.render()`);
   await paste("a ");

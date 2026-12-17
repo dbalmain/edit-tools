@@ -218,7 +218,8 @@ continued comment marker. Cut and drop are refused.
   leader): ignored.
 
 Ctrl+V is left to the browser, which answers with its paste event, unless vici
-has a binding for `<C-v>` in the current mode or a command is half typed.
+has a binding for `<C-v>` in the current mode. While a command is half typed,
+Ctrl+V is ignored and that command stays.
 
 ### The completion popup
 

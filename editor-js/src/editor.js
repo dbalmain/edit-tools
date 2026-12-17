@@ -703,16 +703,13 @@ export class VimEditor {
     // redo and is claimed; the rest of the ctrl range that browsers use for
     // navigation is left to the browser on purpose. When vici has no binding
     // for <C-v> in the current mode, let the browser fire its paste event.
+    // A half-typed command is the exception: the paste is ignored, and vici
+    // must not see an unbound <C-v>, which would cancel the command.
     if ((event.metaKey || event.altKey) && (key.length === 1 || key === "<lt>")) return;
-    if (
-      key === "<C-v>" &&
-      !event.metaKey &&
-      !event.altKey &&
-      this.ex === null &&
-      !this.leaderPending &&
-      this.editor.pendingKeys().length === 0 &&
-      !this.#hasBinding(key)
-    ) {
+    if (key === "<C-v>" && !event.metaKey && !event.altKey && !this.#hasBinding(key)) {
+      if (this.ex !== null || this.leaderPending || this.editor.pendingKeys().length > 0) {
+        event.preventDefault();
+      }
       return;
     }
     event.preventDefault();
