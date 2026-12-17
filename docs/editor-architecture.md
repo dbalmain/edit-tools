@@ -18,14 +18,14 @@ The code in `editor-js/` and the language layer never imports the other. A host
 page connects them, usually by passing a function such as `formatText` to the
 editor. Only their tests and the web pages use both.
 
-| Part                   | Where                                                                    | Runs in               | How a consumer gets it                           |
-| ---------------------- | ------------------------------------------------------------------------ | --------------------- | ------------------------------------------------ |
-| vici                   | its own repo; [JS API][vici]                                             | anything; no DOM      | npm, `@dbalmain/vici`; also a Rust crate         |
-| The editor             | `editor-js/`                                                             | the browser           | git install of `editor-js/` at a pinned commit   |
-| Parser                 | `harness/ts_*.mjs`, with a Rust port in `rust/src/ts/` for corpus checks | browser and Node      | not packaged; `web/gen.py` copies it             |
-| Formatter, highlighter | `runtime-js/`, with a Rust twin in `rust/`                               | browser, Node, native | not packaged; `web/gen.py` copies the JavaScript |
-| Language registry      | `web/js/lang.js`                                                         | the browser           | not packaged                                     |
-| Markdown editor        | `web/js/markdown.js`                                                     | the browser           | not packaged                                     |
+| Part                   | Where                                                                    | Runs in                               | How a consumer gets it                           |
+| ---------------------- | ------------------------------------------------------------------------ | ------------------------------------- | ------------------------------------------------ |
+| vici                   | its own repo; [JS API][vici]                                             | anything; no DOM                      | npm, `@dbalmain/vici`; also a Rust crate         |
+| The editor             | `editor-js/`                                                             | the browser                           | git install of `editor-js/` at a pinned commit   |
+| Parser                 | `harness/ts_*.mjs`, with a Rust port in `rust/src/ts/` for corpus checks | browser, Node, native (corpus checks) | not packaged; `web/gen.py` copies it             |
+| Formatter, highlighter | `runtime-js/`, with a Rust twin in `rust/`                               | browser, Node, native                 | not packaged; `web/gen.py` copies the JavaScript |
+| Language registry      | `web/js/lang.js`                                                         | the browser                           | not packaged                                     |
+| Markdown editor        | `web/js/markdown.js`                                                     | the browser                           | not packaged                                     |
 
 [vici]: https://github.com/dbalmain/vici/blob/main/js/README.md#api
 
@@ -114,16 +114,16 @@ browser test checks that `lsp.html` fetches none of it.
 ![LANGUAGE-LAYER: from text to formatted text and colours](diagrams/language-layer.svg)
 
 [`web/js/lang.js`](../web/js/lang.js) is the entry point in the browser. It
-fetches each language's files when first needed and keeps them, so all its
-functions return promises.
+fetches each language's files when first needed and keeps them, so the functions
+listed below return promises.
 
-| Function                                     | Returns                                                                                                                  |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `parse(text, language, options)`             | a syntax tree, with each code fence parsed in its own language when that language has a parse table and the fence parses |
-| `formatText(text, language, width, options)` | formatted text; throws `Refusal` if the tree can't be formatted, or another error if a file can't be loaded              |
-| `guestSpans(tree, guests)`                   | colours for code fences and other embedded regions only                                                                  |
-| `syntaxOf(language)`                         | the language's name, indent width and line-comment marker, or `null`                                                     |
-| `languages()`, `language(name)`              | the list of languages, or one entry                                                                                      |
+| Function                                     | Returns                                                                                                                             |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `parse(text, language, options)`             | a syntax tree, by default with each code fence parsed in its own language when that language has a parse table and the fence parses |
+| `formatText(text, language, width, options)` | formatted text; throws `Refusal` if the tree can't be formatted, or another error if a file can't be loaded                         |
+| `guestSpans(tree, guests)`                   | colours for code fences and other embedded regions only                                                                             |
+| `syntaxOf(language)`                         | the language's name, indent width and line-comment marker, or `null`                                                                |
+| `languages()`, `language(name)`              | the list of languages, or one entry                                                                                                 |
 
 Behind it:
 
