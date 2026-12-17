@@ -2971,6 +2971,31 @@ test("a host that redraws from onChange does not close the stale list between ke
   assert.equal(await page("comp.isOpen"), true);
 });
 
+test("the completion popup stays inside the page when a scrollbar covers part of the viewport", async () => {
+  await command("Emulation.setDeviceMetricsOverride", { width: 400, height: 300, deviceScaleFactor: 1, mobile: false });
+  try {
+    await loadSheet();
+    await page(`document.body.style.height = "4000px"`);
+    const label = "W".repeat(40);
+    const detail = "D".repeat(40);
+    await mountAsks();
+    await page(`editor.handle("x"); editor.handle(".")`);
+    await waitFor("asks.length > 0");
+    await page(`asks.at(-1).resolve([{ label: ${JSON.stringify(label)}, detail: ${JSON.stringify(detail)} }])`);
+    await waitFor("comp.isOpen");
+    const box = await page(`({
+      popup: comp.popupEl.getBoundingClientRect().toJSON(),
+      clientWidth: document.documentElement.clientWidth,
+      innerWidth: window.innerWidth,
+    })`);
+    assert.ok(box.clientWidth < box.innerWidth, `scrollbar should narrow the page: client ${box.clientWidth}, inner ${box.innerWidth}`);
+    assert.ok(box.popup.left >= 0 && box.popup.right <= box.clientWidth + 0.5, `${box.popup.left}..${box.popup.right} in ${box.clientWidth}`);
+    assert.ok(box.popup.width <= box.clientWidth - 8 + 0.5, `width ${box.popup.width} exceeds the page`);
+  } finally {
+    await command("Emulation.clearDeviceMetricsOverride");
+  }
+});
+
 for (const width of [1440, 800, 400]) {
   test(`the completion popup fits a ${width} px viewport, at the caret when there is room (B11)`, async () => {
     await command("Emulation.setDeviceMetricsOverride", { width, height: 600, deviceScaleFactor: 1, mobile: false });

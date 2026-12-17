@@ -381,10 +381,15 @@ export function attachCompletion(editor, options) {
   function positionPopup() {
     if (!open || !editor.cursorEl) return;
     const rect = editor.cursorEl.getBoundingClientRect();
-    // `clientWidth` first: `innerWidth` counts a vertical scrollbar.
+    // `clientWidth` excludes a classic page scrollbar. `100vw` and `innerWidth` include it,
+    // and moving `left` cannot pull a popup back once it is already at the 4px margin.
     const vw = document.documentElement.clientWidth || window.innerWidth || 800;
     const vh = window.innerHeight || document.documentElement.clientHeight || 600;
-    popupEl.style.left = `${Math.max(4, Math.min(rect.left, vw - popupEl.offsetWidth - 4))}px`;
+    const cap = Math.max(0, vw - 8);
+    popupEl.style.maxWidth = `min(28rem, ${cap}px)`;
+    popupEl.style.minWidth = `min(12rem, ${cap}px)`;
+    const width = Math.min(popupEl.offsetWidth, cap);
+    popupEl.style.left = `${Math.max(4, Math.min(rect.left, vw - width - 4))}px`;
     const belowTop = rect.bottom + 2;
     const popupHeight = popupEl.offsetHeight || 160;
     if (belowTop + popupHeight > vh - 8 && rect.top - popupHeight - 2 > 4) {
