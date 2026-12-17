@@ -169,7 +169,9 @@ export class VimEditor {
   getSpans(): readonly Span[];
   /**
    * Replace the diagnostics. A zero-width one is drawn on the character before
-   * it, or as a marker on an empty line; its own range is unchanged.
+   * it, or the first one when the point is at the start of a non-empty line.
+   * A point inside a multibyte character marks that character. An empty line
+   * is a marker. Only the drawing is widened; the stored range is unchanged.
    */
   setDiagnostics(diagnostics: Diagnostic[]): void;
   getDiagnostics(): readonly Diagnostic[];
