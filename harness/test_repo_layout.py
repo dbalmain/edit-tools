@@ -72,6 +72,8 @@ UNRESOLVED_BY_DESIGN = {
     ("DESIGN.md", "web/data/blobs/"),
     ("README.md", "web/data/blobs/"),
     ("REVIEW.md", "web/vendor/"),
+    ("docs/editor-architecture.md", "web/data/"),
+    ("docs/editor-architecture.md", "web/vendor/"),
     ("web/README.md", "web/data/"),
     ("web/README.md", "web/vendor/"),
     (".ai/done-header-silence.md", "rust/target/debug/docfmt"),

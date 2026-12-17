@@ -11,7 +11,7 @@ The repo also holds a [browser editor](editor-js/README.md) built on vici, and
 the pages in `web/` that use it.
 
 **The formatter works** for 17 languages. Both runtimes produce byte-identical
-output across the corpus, and a language's layout rules are one JSON file rather
+output across the scored corpus, and a language's layout rules are one JSON file rather
 than code in either runtime. The highlighter runs in both runtimes too, and has
 rules for 39 languages.
 

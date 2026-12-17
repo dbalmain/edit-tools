@@ -8,7 +8,7 @@ d.title(0, 0, "EDITOR-MAP", "What the parts are, and who uses whom");
 d.text(0, 46, "An arrow points from a part to what it uses. Red means it reaches past the public API.", { size: 17 });
 
 d.zone(0, 90, 1500, 230, "Host pages: web/ here, or another project's page", { fill: "amber" });
-const any = d.box(40, 145, 360, 150, "lsp.html, or any host page\n\nnew VimEditor(el, options)\nattachLsp(editor, client)", { fill: "white", size: 17 });
+const any = d.box(40, 145, 360, 150, "lsp.html, or any host page\n\nnew VimEditor(el, options)\nnew LspClient(worker)\nattachLsp(editor, client)", { fill: "white", size: 17 });
 const lang = d.box(470, 145, 260, 150, "language.html\n\nour formatter's output\nbeside the reference's", { fill: "white", size: 17 });
 const md = d.box(830, 145, 300, 150, "markdown.html\nMarkdownEditor\n\nraw block at the caret,\nthe rest drawn", { fill: "white", size: 17 });
 const dash = d.box(1230, 145, 230, 150, "index.html\n\ndifference counts,\nno editor", { fill: "white", size: 17 });
@@ -18,7 +18,8 @@ d.text(16, 832, "editor-js/, the package @dbalmain/editor-tools", { size: 20, co
 const comp = d.box(40, 500, 290, 130, "completion.js\nattachCompletion\nattachDiagnostics\nattachLsp", { fill: "white", size: 17 });
 const ed = d.box(490, 500, 290, 130, "editor.js\nVimEditor\n\nview, ex line, hooks", { fill: "white", size: 17 });
 const client = d.box(40, 715, 290, 90, "lsp-client.js\nLspClient, offset conversion", { fill: "white", size: 16 });
-const host = d.box(490, 715, 290, 90, "host.js, caret-edits.js\nhelpers with no DOM", { fill: "white", size: 16 });
+const host = d.box(400, 715, 180, 90, "host.js\nkey, indent and\nspan rules", { fill: "white", size: 16 });
+const caret = d.box(610, 715, 180, 90, "caret-edits.js\nkeeps the caret on\nits character", { fill: "white", size: 16 });
 
 d.zone(940, 470, 560, 400, "", { fill: "violet" });
 d.text(956, 832, "Language layer: parse, format, highlight", { size: 20, colour: "#6d28d9" });
@@ -38,9 +39,9 @@ d.arrow([880, 301], [730, 494], { colour: red });
 d.arrow([1040, 301], [1170, 494]);
 d.arrow([1345, 301], [1345, 494], { label: "languages()" });
 d.arrow([336, 565], [484, 565], { label: "hooks +\ninternals", colour: red });
-d.arrow(comp, client); d.arrow(ed, host); d.arrow([336, 625], [500, 709]);
-d.arrow([410, 876], [410, 984], { label: "Editor, handleKey" });
+d.arrow(comp, client); d.arrow([560, 636], [510, 709]); d.arrow([680, 636], [700, 709]); d.arrow([336, 625], [420, 709]);
+d.arrow([410, 876], [410, 984], { label: "its API, and\nits undo journal", colour: red });
 d.arrow(langjs, parser); d.arrow(langjs, fmt); d.arrow(langjs, hl);
 d.arrow([1220, 876], [1220, 984], { label: "fetches as needed" });
-d.text(0, 1130, "The green and violet boxes never import each other; only host pages join them. language.html passes formatText() to VimEditor\nas its format option. markdown.html does that too, and MarkdownEditor also overrides VimEditor's internal methods (red arrow).", { size: 18 });
+d.text(0, 1130, "The code in the green and violet boxes never imports the other; host pages join them. language.html and markdown.html pass\nformatText() to the editor as its format option. MarkdownEditor also overrides VimEditor's internal methods.", { size: 18 });
 d.save("editor-map.excalidraw");
