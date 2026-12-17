@@ -207,9 +207,10 @@ let segmenter = null;
 /**
  * Where to paint `diagnostics` (sorted, byte offsets into `bytes`, the UTF-8
  * text). A zero-width one ("expected a value here") covers nothing to
- * underline, so it is widened, for display only, to the whole grapheme before
- * it on its line, or at a line's start to the first one after it. An empty
- * line has neither: its offset goes in `marks`, for a marker of its own.
+ * underline, so it is widened, for display only. A point on a boundary marks
+ * the grapheme before it, or the first one when it is at the start of a
+ * non-empty line. A point inside a multibyte character marks that character.
+ * An empty line has neither: its offset goes in `marks`, for a marker of its own.
  */
 export function displayDiagnostics(bytes, diagnostics) {
   if (!diagnostics.some((diag) => diag.start === diag.end)) return { ranges: diagnostics, marks: [] };
@@ -220,8 +221,12 @@ export function displayDiagnostics(bytes, diagnostics) {
       ranges.push(diag);
       continue;
     }
-    let at = Math.max(0, Math.min(bytes.length, diag.start));
-    while (at < bytes.length && (bytes[at] & 0xc0) === 0x80) at -= 1;
+    const origin = Math.max(0, Math.min(bytes.length, diag.start));
+    // A continuation byte belongs to the character that starts at its lead.
+    // Floor at 0: `lastIndexOf` treats a negative index as an offset from the end.
+    let at = origin;
+    while (at > 0 && (bytes[at] & 0xc0) === 0x80) at -= 1;
+    const inside = at !== origin;
     const lineStart = at === 0 ? 0 : bytes.lastIndexOf(0x0a, at - 1) + 1;
     const newline = bytes.indexOf(0x0a, at);
     const line = bytes.subarray(lineStart, newline < 0 ? bytes.length : newline);
@@ -230,16 +235,20 @@ export function displayDiagnostics(bytes, diagnostics) {
       severities.set(at, Math.min(severity, severities.get(at) ?? severity));
       continue;
     }
-    let start = Math.max(0, at - lineStart - 1);
+    let start = inside ? at - lineStart : Math.max(0, at - lineStart - 1);
     let size = 1;
     if (line.some((byte) => byte >= 0x80)) {
       segmenter ??= new Intl.Segmenter();
       const text = decoder.decode(line);
-      const index = Math.max(0, decoder.decode(line.subarray(0, at - lineStart)).length - 1);
+      const upto = decoder.decode(line.subarray(0, at - lineStart)).length;
+      const index = inside ? Math.min(upto, Math.max(0, text.length - 1)) : Math.max(0, upto - 1);
       const grapheme = segmenter.segment(text).containing(index);
       start = encoder.encode(text.slice(0, grapheme.index)).length;
       size = encoder.encode(grapheme.segment).length;
     }
+    // Invalid UTF-8 re-encodes longer than the line. Stay on this line.
+    if (start > line.length) start = line.length;
+    if (start + size > line.length) size = line.length - start;
     ranges.push({ ...diag, start: lineStart + start, end: lineStart + start + size });
   }
   ranges.sort((a, b) => a.start - b.start || a.end - b.end);

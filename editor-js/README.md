@@ -253,9 +253,9 @@ what was typed.
 
 A diagnostic whose `start` equals its `end` ("expected a value here") is drawn
 under the character before it on its line, or the first one when it is at the
-line's start; on an empty line it is a marker one cell wide. Only the drawing is
-widened: `getDiagnostics()` and the diagnostic bar keep the range they were
-given.
+line's start. A point inside a multibyte character marks that character. On an
+empty line it is a marker one cell wide. Only the drawing is widened:
+`getDiagnostics()` and the diagnostic bar keep the range they were given.
 
 ### `format` and `:w`
 

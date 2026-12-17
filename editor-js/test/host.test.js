@@ -192,8 +192,27 @@ test("displayDiagnostics widens a zero-width diagnostic to a whole grapheme of i
     assert.equal(new TextDecoder().decode(bytes(text).subarray(ranges[0].start, ranges[0].end)), expected, marked);
     assert.deepEqual([ranges[0].severity, ranges[0].message], [2, "m"]);
   }
-  // An offset inside a character belongs to that character's start.
-  assert.deepEqual(displayDiagnostics(bytes("a😀"), [{ start: 3, end: 3 }]).ranges, [{ start: 0, end: 1 }]);
+  // An offset inside a character belongs to that character, not the one before it.
+  // "a" is byte 0; the emoji occupies bytes 1–4, so byte 3 is inside it.
+  assert.deepEqual(
+    displayDiagnostics(bytes("a😀"), [{ start: 3, end: 3 }]).ranges.map((d) => [d.start, d.end]),
+    [[1, 5]],
+  );
+  // A point already on the boundary is still the character before it.
+  assert.deepEqual(
+    displayDiagnostics(bytes("a😀"), [{ start: 1, end: 1 }]).ranges.map((d) => [d.start, d.end]),
+    [[0, 1]],
+  );
+  // The only character, entered mid-way, is that character (the walk lands on the line start).
+  assert.deepEqual(
+    displayDiagnostics(bytes("😀"), [{ start: 2, end: 2 }]).ranges.map((d) => [d.start, d.end]),
+    [[0, 4]],
+  );
+  // A continuation byte at offset 0 cannot walk before the buffer. It stays on its own line.
+  const broken = new Uint8Array([0x80, 0x61, 0x0a, 0x62]);
+  const painted = displayDiagnostics(broken, [{ start: 0, end: 0 }]).ranges;
+  assert.equal(painted.length, 1);
+  assert.ok(painted[0].start >= 0 && painted[0].end <= 2 && painted[0].end > painted[0].start, "stays on the first line");
 
   const at = (start, severity) => ({ start, end: start, severity });
   assert.deepEqual(displayDiagnostics(bytes(""), [at(0, 1)]), { ranges: [], marks: [{ at: 0, severity: 1 }] });
