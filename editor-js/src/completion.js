@@ -856,6 +856,12 @@ export function attachCompletion(editor, options) {
     if (open || pendingRequest) close();
   };
   editor.view.addEventListener("scroll", onScroll);
+  // `position: fixed` is relative to the viewport. A page scroll moves the caret
+  // and would leave the popup behind; the view's own scroll already follows.
+  // The viewport's scroll event is fired at the document, and at the window
+  // as well where the browser does that.
+  document.addEventListener("scroll", onScroll);
+  window.addEventListener("scroll", onScroll);
   editor.view.addEventListener("blur", onBlur);
   // Input that never reaches `onKey` and need not edit: a click, the start of
   // an IME composition, a paste of nothing.
@@ -888,6 +894,8 @@ export function attachCompletion(editor, options) {
       close();
       removeHook();
       editor.view.removeEventListener("scroll", onScroll);
+      document.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll);
       editor.view.removeEventListener("blur", onBlur);
       for (const type of DEFERRED_CANCELS) editor.view.removeEventListener(type, cancelDeferred);
       popupEl.remove();

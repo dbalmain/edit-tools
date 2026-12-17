@@ -3036,6 +3036,54 @@ test("a host that redraws from onChange does not close the stale list between ke
   assert.equal(await page("comp.isOpen"), true);
 });
 
+test("the completion popup follows the caret when the page scrolls, and destroy drops that listener", async () => {
+  await loadSheet();
+  await page(`(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "800px";
+    document.body.insertBefore(spacer, document.getElementById("host"));
+  })()`);
+  await mountAsks();
+  await key("f", "KeyF", 70, "f");
+  await waitFor("asks.length >= 1");
+  await page(`asks.at(-1).resolve([{ label: "flow" }, { label: "flag" }])`);
+  await waitFor("comp.isOpen");
+  // Focusing the editor scrolls it into view. Measure from the top of the page,
+  // where the caret is below the spacer, then scroll it up. The scroll event
+  // that moves the popup arrives on the next frame.
+  const frames = () => page("new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+  await page("window.scrollTo(0, 0)");
+  await frames();
+  const before = await page(`({
+    popup: comp.popupEl.getBoundingClientRect().top,
+    caret: editor.cursorEl.getBoundingClientRect().top,
+    windowListeners: getEventListeners(window).scroll?.length ?? 0,
+    documentListeners: getEventListeners(document).scroll?.length ?? 0,
+    scrollY: window.scrollY,
+  })`);
+  assert.equal(before.scrollY, 0);
+  await page("window.scrollTo(0, 400)");
+  await frames();
+  const after = await page(`({
+    popup: comp.popupEl.getBoundingClientRect().top,
+    caret: editor.cursorEl.getBoundingClientRect().top,
+    scrollY: window.scrollY,
+  })`);
+  assert.equal(after.scrollY, 400);
+  assert.ok(Math.abs(before.caret - after.caret - 400) < 2, `caret ${before.caret} -> ${after.caret}`);
+  assert.ok(
+    Math.abs((before.popup - after.popup) - (before.caret - after.caret)) < 2,
+    `popup ${before.popup}->${after.popup} caret ${before.caret}->${after.caret}`,
+  );
+  await page("comp.destroy()");
+  const left = await page(`({
+    window: getEventListeners(window).scroll?.length ?? 0,
+    document: getEventListeners(document).scroll?.length ?? 0,
+  })`);
+  assert.equal(left.window, before.windowListeners - 1);
+  assert.equal(left.document, before.documentListeners - 1);
+});
+
 test("the completion popup stays inside the page when a scrollbar covers part of the viewport", async () => {
   await command("Emulation.setDeviceMetricsOverride", { width: 400, height: 300, deviceScaleFactor: 1, mobile: false });
   try {
