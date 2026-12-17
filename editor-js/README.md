@@ -47,7 +47,7 @@ Without a bundler, a page cannot resolve bare names by itself: map both the
 package and vici with an import map before the first module script. pnpm links
 only your direct dependencies at the top of `node_modules`, and vici is the
 package's dependency, not yours. So add it as a direct dependency at the range
-the package asks for (`pnpm add @dbalmain/vici@^0.4.2`), which links it there
+the package asks for (`pnpm add @dbalmain/vici@^0.5.0`), which links it there
 and keeps one copy:
 
 ```html
