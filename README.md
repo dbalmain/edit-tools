@@ -7,10 +7,13 @@ Sibling to [`vici`](https://github.com/dbalmain/vici), a headless vi editing
 core with the same design constraint: two idiomatic implementations kept honest
 by differential fuzzing, rather than one implementation behind FFI.
 
-**The formatter works.** Two languages are merged (Python against black, JSON
-against prettier), both runtimes produce byte-identical output across the
-corpus, and a language is added by writing one JSON file rather than by touching
-either runtime. The highlighter is not started.
+The repo also holds a [browser editor](editor-js/README.md) built on vici, and
+the pages in `web/` that use it.
+
+**The formatter works** for 17 languages. Both runtimes produce byte-identical
+output across the corpus, and a language's layout rules are one JSON file rather
+than code in either runtime. The highlighter runs in both runtimes too, and has
+rules for 39 languages.
 
 ```sh
 ./build.sh          # compiles the Rust runtime; the JS runtime needs no build
@@ -26,7 +29,7 @@ with `npm ci --prefix harness`, then run `./test.sh`.
 
 Two probes and `harness/lang_format.test.mjs`
 read gitignored parse tables under `web/data/blobs/` and the injection configs
-beside them, written by `./web/gen.py` (sixteen grammars, 22.9 MB raw, so they
+beside them, written by `./web/gen.py` (41 grammars, about 130 MB raw, so they
 are not committed). The script fails at the start if they are missing rather
 than ten minutes later inside a probe. It also needs the editor package's
 dependencies: run `pnpm install` in `editor-js/` once.
@@ -44,6 +47,8 @@ discrepancy for the language page. It also checks paste handling and cut and dro
   measured scores. Start here.
 - [editor-js/README.md](editor-js/README.md) — the browser editor as a package
   other projects install: its API, extension points and CSS variables.
+- [docs/editor-architecture.md](docs/editor-architecture.md) — the parts of the
+  browser editor, their APIs and how they connect, with diagrams.
 - [docs/house-style.md](docs/house-style.md) — what we optimise for when we
   differ from the canonical formatter, and why some divergences are the design
   working rather than defects.
