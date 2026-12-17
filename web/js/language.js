@@ -101,7 +101,6 @@ function select(item) {
   }
   const saved = sessionStorage.getItem(sessionKey(item.id));
   state.editor.setText(saved ?? item.ours);
-  state.editor.options.indent = state.entry.indent ?? 4;
   showRight();
   showVerdict();
   const qs = new URLSearchParams(location.search);
