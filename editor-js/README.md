@@ -208,8 +208,11 @@ continued comment marker. Cut and drop are refused.
 - **Insert and Replace mode**: typed at the cursor as part of the session, so
   one `u` takes back the session and `.` types the pasted text again. Replace
   mode overwrites characters, but a pasted line break only inserts.
-- **Normal mode**: inserted before the cursor as one undo step, the caret left
-  after it, as gvim's Ctrl+V does. The mode does not change, so
+- **Normal mode**: inserted before the cursor as one undo step, and after it
+  when the caret is already on the last character of the line, so a second
+  paste concatenates. That differs from gvim, which inserts before the last
+  character. An empty line has no character to sit past, so the first paste
+  lands at the caret and the next one appends. The mode does not change, so
   `formatOnInsertLeave` does not run, and `.` still repeats the last vi edit.
 - **Visual mode, the ex line, or a half-typed command** (`d`, `/pattern`, the
   leader): ignored.

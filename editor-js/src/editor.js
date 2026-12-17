@@ -41,6 +41,31 @@ import {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
+/**
+ * Byte a normal-mode paste inserts at. The caret sits on a character. When
+ * that character is the last one on its line, insert after it so the next
+ * paste appends instead of splitting it. An empty line returns the caret.
+ * @param {import("@dbalmain/vici").TextBuffer} buf
+ * @param {number} cursor
+ */
+function normalPasteAt(buf, cursor) {
+  const row = buf.rowOf(cursor);
+  const start = buf.rowStart(row);
+  const end = buf.rowContentEnd(row);
+  if (end <= start || cursor < start || cursor >= end) return cursor;
+  if (buf.asciiRow(row)) return cursor + 1 === end ? end : cursor;
+  const text = buf.textIn(start, end);
+  const starts = buf.rowGraphemes(row);
+  const last = starts.length > 0 ? starts[starts.length - 1] : 0;
+  let byte = start;
+  for (let i = 0; i < last; ) {
+    const cp = text.codePointAt(i);
+    byte += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+    i += cp > 0xffff ? 2 : 1;
+  }
+  return cursor === byte ? end : cursor;
+}
+
 function normalizeRanges(list) {
   if (!Array.isArray(list) || list.length === 0) return [];
   return list
@@ -264,9 +289,13 @@ export class VimEditor {
    * mutate the DOM. Insert and replace modes commit through vici's insert
    * session (no auto-indent, one undoable edit, `.` replays the pasted text);
    * normal mode inserts before the cursor as one undo step via `applyEdits`,
-   * leaving the caret after the text (gvim's Ctrl+V, `"+gP`), so a user
-   * landing on a page and pressing Ctrl+V gets their text without a spurious
-   * mode transition. Nothing is pasted in visual mode, on the ex line, or
+   * or after it when the caret is already on the last character of the line.
+   * Normal mode cannot sit past that character, so a paste that ends the line
+   * clamps onto it and the next paste would split it (`hell!o`). Inserting
+   * after it makes two pastes concatenate. That differs from gvim's `"+gP`,
+   * which inserts before the last character. An empty line has nothing to sit
+   * past, so the first paste still clamps and the second then appends. The
+   * mode does not change. Nothing is pasted in visual mode, on the ex line, or
    * while a command is half typed: `/` patterns and leader sequences live in
    * pending keys, and text landing in the buffer under them is not what the
    * user was typing at. An empty or non-text (e.g. image) clipboard does
@@ -289,7 +318,7 @@ export class VimEditor {
     }
     this.message = "";
     if (mode === NORMAL) {
-      const at = this.editor.cursor;
+      const at = normalPasteAt(this.editor.buffer, this.editor.cursor);
       const text = raw.replace(/\r\n?/g, "\n");
       this.applyEdits([{ from: at, to: at, text }], { cursorAfter: 0 });
     } else {

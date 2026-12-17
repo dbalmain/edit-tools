@@ -926,6 +926,25 @@ test("normal-mode pastes follow one another: the caret is left after the text", 
   assert.equal(await page("editor.text()"), "a b world");
 });
 
+test("a normal-mode paste on the last character of a line inserts after it, so two pastes concatenate", async () => {
+  const cases = [
+    ["", ["hello", "!"], "hello!"],
+    ["", ["hello\nworld", "!"], "hello\nworld!"],
+    ["ab\n\ncd", ["hello", "!"], "ab\nhello!\ncd", ["j"]],
+    ["world", ["XY", "Z"], "worldXYZ", ["$"]],
+    ["world", ["XY"], "XYworld", []],
+    ["", ["hello\n", "!"], "hello\n!"],
+    ["ab\ncd", ["hello"], "abhello\ncd", ["$"]],
+    ["a\u{1F600}", ["!"], "a\u{1F600}!", ["$"]],
+  ];
+  for (const [text, pastes, expected, keys = []] of cases) {
+    await page(`mount({ text: ${JSON.stringify(text)} }); editor.focus()`);
+    for (const k of keys) await page(`editor.handle(${JSON.stringify(k)})`);
+    for (const chunk of pastes) await paste(chunk);
+    assert.equal(await page("editor.text()"), expected, JSON.stringify({ text, keys, pastes }));
+  }
+});
+
 test("a paste during an IME composition replaces the preedit, and the composition's end adds nothing", async () => {
   for (const [keys, mode, expected] of [["A", "insert", "abcX"], ["", "normal", "Xabc"]]) {
     await page(`mount({ text: "abc" }); editor.focus(); if (${JSON.stringify(keys)}) editor.handle(${JSON.stringify(keys)});
