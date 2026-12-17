@@ -11,7 +11,7 @@ const br = d.box(x(0), y1, w, h, "Browser keydown\nkeyOf() names the key:\n\"i\"
 const open = d.box(x(1), y1, w, h, "1. Is the : line open,\nor a leader half typed?", G);
 const onkey = d.box(x(2), y1, w, h, "2. onKey hooks\nthe completion popup\ntakes <Tab>, <C-n> …", A);
 const lead = d.box(x(3), y1, w, h, "3. Is it the leader\nkey, in normal mode?", G);
-const r1 = d.box(x(1), y2, w, 80, "the editor runs the\ncommand: :w, :12, \\F", G);
+const r1 = d.box(x(1), y2, w, 100, "the editor collects,\nruns or cancels it:\n:w, :12, \\F", G);
 const r2 = d.box(x(2), y2, w, 80, "the hook has\nhandled it", A);
 const r3 = d.box(x(3), y2, w, 80, "wait for the next key", G);
 d.arrow(br, open); d.arrow(open, onkey, { label: "no" }); d.arrow(onkey, lead, { label: "no" });
@@ -19,7 +19,7 @@ d.arrow(open, r1, { label: "yes: stop" }); d.arrow(onkey, r2, { label: "consumed
 
 const vici = d.box(x(4), y1, w, h, "4. vici\nhandleKey(key)\nreturns effects", B);
 d.arrow(lead, vici, { label: "no" });
-const eff = d.box(x(4), y3, w, h, "5. For each edit effect\nmove colours and\ndiagnostics, autoindent", G);
+const eff = d.box(x(4), y3, w, h, "5. For each edit effect\nmove colours and diag-\nnostics; autoindent a\nnew line in insert mode", G);
 d.arrow(vici, eff);
 const ed = d.box(x(3), y3, w, h, "6. If the text changed\nonChange, then\nonEdit hooks", A);
 const mode = d.box(x(2), y3, w, h, "7. If the mode changed\nonModeChange hooks", A);

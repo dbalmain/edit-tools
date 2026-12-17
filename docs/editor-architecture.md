@@ -1,12 +1,15 @@
 # How the editor fits together
 
-The browser editor is three layers that meet only in a host page:
+The browser editor is three layers:
 
 1. **vici** holds the text and decides what each key does. It draws nothing.
 2. **`editor-js/`** puts vici in a web page: the view, the `:` line, completion,
    diagnostics and a language-server client.
 3. **The language layer** parses, formats and highlights source text. It knows
    nothing about editing.
+
+The editor imports vici directly. The editor and the language layer meet only in
+a host page.
 
 ![EDITOR-MAP: what the parts are, and who uses whom](diagrams/editor-map.svg)
 
@@ -186,25 +189,32 @@ any declared API.
 ## What this means for repo boundaries
 
 **vici and `editor-js/` are closely tied.** The editor uses much of vici's API and
-depends on its undo journal (point 3). They are in separate repos, so when the
-editor needs new vici code, vici must be released first and the editor updated
-after.
+depends on its undo journal (point 3). Today the editor takes vici from npm, so
+when the editor needs new vici code, vici is released first and the editor
+updated after.
 
 **`editor-js/` and the language layer are separate at run time.** Projects already
 install `editor-js/` alone, at a pinned commit, without the language layer. But
 they share a layout, so moving `editor-js/` out would mean changing:
 
 - the editor tests that load files from `web/`
-- `test.sh`, the demo server's list of allowed paths, and the pages' import maps
+- the page scripts' imports of `../../editor-js/src/index.js`, and the pages'
+  import maps
+- `test.sh` and the demo server's list of allowed paths
 - the pages' stylesheet, which imports the editor's
-- every project's install address, which names this repo and `/editor-js`
+- the install address a project uses for its next upgrade; existing pins still
+  work
 
-**`MarkdownEditor` is the hard part of any split.** It needs two things:
+**`MarkdownEditor` is the main tie between the editor and the language layer.**
+Wherever it lives, it needs both:
 
-- **`VimEditor`'s internals.** Either it stays in the same repo as `editor-js/`,
-  or those internals become a supported API, or the two repos are changed in step.
-- **The parser and its data**, which are built here. These could be shipped to
-  another repo as generated files, without making a new package.
+- **`VimEditor`'s internals, and the editor's CSS classes.** It can stay in the
+  same repo as `editor-js/`, or those internals can become a supported API, or
+  compatible versions of both can be pinned and upgraded together.
+- **The language layer**: `lang.js` for parsing, embedded languages and colours,
+  the shape of the parse tree, `formatText` for its page, and the generated
+  parser files and data. These could be shipped to another repo as generated
+  files, without making a new package.
 
 ## See also
 

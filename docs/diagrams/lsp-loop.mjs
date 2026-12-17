@@ -7,10 +7,10 @@ d.box(0, 100, 230, 800, "VimEditor", { fill: "green", size: 22 });
 const rows = [
   ["On attach\nattachLsp opens the document", null, null, "didOpen", "to"],
   ["On every edit\nattachLsp sends the whole text", "onEdit", null, "didChange", "to"],
-  ["Completion popup\n80 ms after typing,\nor at once on <C-n>", "onKey, onEdit", "accepted item", "completion", "both"],
+  ["Completion popup\nafter typing (80 ms by\ndefault), or on <C-n>", "onKey, onEdit", "accepted item", "completion", "both"],
   ["Diagnostics\nunderlines and message bar", null, "underlines", "publishDiagnostics", "from"],
-  ["Semantic tokens\non attach, and 80 ms\nafter an edit", "onEdit", "colours", "semanticTokens/full", "both"],
-  ["Optional: format on leaving\ninsert or replace mode", "onModeChange", "edits", "formatting", "both"],
+  ["Semantic tokens, if the\nserver has them: on attach\nand after edits", "onEdit", "colours", "semanticTokens/full", "both"],
+  ["Optional: format on\nreturn to normal mode\nfrom insert or replace", "onModeChange", "edits", "formatting", "both"],
 ];
 rows.forEach(([text, inn, out, msg, dir], i) => {
   const y = 100 + i * 138, m = y + 55;
