@@ -253,7 +253,12 @@ export interface CompletionHandle {
   close(): void;
   /** Step the selection by `delta`, wrapping. Does nothing while the list is stale. */
   select(delta: number): void;
-  /** Accept the selected item (or the first). Returns whether anything was accepted: never a stale item. */
+  /**
+   * Accept the selected item, or the first when nothing is selected.
+   * Returns whether anything was accepted: never a stale item.
+   * `.` records a backspace only for a character this insert session typed
+   * and still has; the rest of the replaced range is not recorded.
+   */
   accept(): boolean;
   setTriggerCharacters(chars: string[]): void;
   destroy(): void;

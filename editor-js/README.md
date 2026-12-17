@@ -238,9 +238,12 @@ as if that character had been typed. A space works as a trigger character when
 the server or the `triggerCharacters` option declares it.
 
 `.` repeats an accepted completion, with or without a `textEdit`, when its range
-is on the cursor's line and ends at the cursor. A range reaching past the cursor
-(completing in the middle of a word), ending before it, or starting on an
-earlier line replaces text that no typed key could, so `.` then repeats only
+is on the cursor's line and ends at the cursor. A `<BS>` goes into that repeat
+only for a character this insert session typed and still has. The rest of the
+range — a suffix already in the buffer, or a grapheme the session did not type —
+is replaced without being recorded, so `.` on another line never removes more
+than those typed keys would. A range reaching past the cursor, ending before it,
+or starting on an earlier line is replaced the same way, and `.` repeats only
 what was typed.
 
 ### Zero-width diagnostics

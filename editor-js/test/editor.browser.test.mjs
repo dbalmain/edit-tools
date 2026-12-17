@@ -2059,11 +2059,11 @@ for (const withEdit of [true, false]) {
   });
 }
 
-test("an accepted replacement deletes only what differs, so dot leaves text before the cursor alone (B8)", async () => {
-  // The prefix was there before this insert session: `.` on another line must
-  // not take five characters off it to put the same five back.
+test("an untyped suffix is replaced without backspaces, so dot does not delete it on the next line (B8)", async () => {
+  // The word was already in the buffer. Esc first: setText during an open
+  // insert group stays in that group, and those bytes would look typed.
   await mountAsks();
-  await page("editor.setText('statsx\\nabcdefx'); editor.handle('f'); editor.handle('x'); editor.handle('i'); comp.open()");
+  await page("editor.handle('<Esc>'); editor.setText('statsx\\nabcdefx'); editor.handle('f'); editor.handle('x'); editor.handle('i'); comp.open()");
   await waitFor("asks.length > 0");
   await page(`asks.at(-1).resolve([{ label: "status", textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } }, newText: "status" } }])`);
   await waitFor("comp.isOpen");
@@ -2071,7 +2071,37 @@ test("an accepted replacement deletes only what differs, so dot leaves text befo
   await assertState("editor", "insert", "statusx\nabcdefx");
   await key("Escape", "Escape", 27);
   await page("for (const k of ['j', '0', 'f', 'x', '.']) editor.handle(k)");
-  assert.equal(await page("editor.text()"), "statusx\nabcdeusx");
+  assert.equal(await page("editor.text()"), "statusx\nabcdefx");
+});
+
+test("dot after a completion backspaces only text this insert session still has", async () => {
+  // `stationary` is 10 characters. A textEdit end of 11 would swallow the newline.
+  const statusEdit = (end) =>
+    `textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: ${end} } }, newText: "status" }`;
+  const cases = [
+    ["shorter line keeps its break", "stationary\nshort", ["A"], statusEdit(10), "status\nshort", "status\nshort"],
+    ["untyped copy is not rewritten", "stationary\nstationary", ["A"], statusEdit(10), "status\nstationary", "status\nstationary"],
+    ["case change backspaces nothing it did not type", "ST\nx", ["A"], `insertText: "status"`, "status\nx", "status\nx"],
+    ["untyped grapheme is not backspaced", "cafe\u0301\nzz", ["A"], `textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } }, newText: "cafe" }`, "cafe\nzz", "cafe\nzz"],
+    ["typed grapheme overshoot is replayed", "\nx", ["i", "c", "a", "f", "e", "\u0301"], `textEdit: { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } }, newText: "cafe" }`, "cafe\nx", "cafe\ncafex"],
+    ["typed prefix still completes on the next line", "\nx", ["i", "S", "T"], `insertText: "status"`, "status\nx", "status\nstatusx"],
+    ["arrows across existing text record no backspace", "hello\nx", ["i", "<Right>", "<Right>", "<Right>", "<Right>", "<Right>"], `insertText: "status"`, "status\nx", "status\nx"],
+    ["an earlier backspace is not repeated", "PRE\nx", ["A", "a", "b", "<BS>"], `insertText: "status"`, "status\nx", "status\nxstatus"],
+  ];
+  for (const [name, setup, keys, fields, accepted, dotted] of cases) {
+    await mountAsks();
+    await page(`editor.handle("<Esc>"); editor.setText(${JSON.stringify(setup)})`);
+    for (const k of keys) await page(`editor.handle(${JSON.stringify(k)})`);
+    const pending = await page("asks.length");
+    await page("comp.open()");
+    await waitFor(`asks.length > ${pending}`);
+    await page(`asks.at(-1).resolve([{ label: "item", ${fields} }])`);
+    await waitFor("comp.isOpen");
+    await page('editor.handle("<Tab>")');
+    assert.equal(await page("editor.text()"), accepted, `${name}: accepted`);
+    await page('editor.handle("<Esc>"); editor.handle("j"); editor.handle("$"); editor.handle(".")');
+    assert.equal(await page("editor.text()"), dotted, `${name}: dot`);
+  }
 });
 
 test("an accepted replacement whose range starts inside a grapheme keeps the rest of it (B8)", async () => {
